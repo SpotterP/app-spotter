@@ -6,8 +6,10 @@ import '../models/training.dart';
 import '../models/workout.dart';
 import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
+import '../services/rest_timer.dart';
 import '../services/workout_service.dart';
 import '../theme/app_colors.dart';
+import '../widgets/rest_timer_panel.dart';
 import 'exercise_picker_screen.dart';
 
 // Entrenamiento en curso. Si recibe una rutina, enseña sus ejercicios en orden con las series y
@@ -31,13 +33,28 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
 
   bool _saving = false;
 
+  // Temporizador de descanso entre series. Vive mientras dura el entrenamiento
+  final _restTimer = RestTimer();
+
   @override
   void initState() {
     super.initState();
+    _restTimer.load();
     // Con rutina, partimos de sus ejercicios y de lo que tenía previsto en cada uno
     _exercises = (widget.workout?.exercises ?? [])
         .map((e) => ActiveExercise(exercise: e.exercise, plannedSets: e.sets, plannedReps: e.reps))
         .toList();
+  }
+
+  @override
+  void dispose() {
+    _restTimer.dispose();
+    super.dispose();
+  }
+
+  // Al apuntar una serie, el temporizador arranca solo si Marta lo ha activado
+  void _onSetAdded() {
+    if (_restTimer.autoStart) _restTimer.start();
   }
 
   // Abre el selector de ejercicios y añade el elegido al final del entrenamiento
@@ -109,15 +126,24 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
           title: Text(widget.workout?.name ?? 'Entrenamiento libre'),
           leading: IconButton(icon: const Icon(Icons.close), tooltip: 'Cancelar', onPressed: _cancel),
         ),
-        body: ListView(
-          padding: const EdgeInsets.all(16),
+        // El temporizador va fijo abajo, para tenerlo a mano mientras se apuntan las series
+        body: Column(
           children: [
-            if (_exercises.isEmpty) const Text('Entrenamiento vacío. Añade el primer ejercicio.'),
-            for (final exercise in _exercises) _ExerciseCard(key: ValueKey(exercise.exercise.id), exercise: exercise),
-            const SizedBox(height: 8),
-            OutlinedButton.icon(onPressed: _addExercise, icon: const Icon(Icons.add), label: const Text('Añadir ejercicio')),
-            const SizedBox(height: 24),
-            FilledButton(onPressed: _saving ? null : _finish, child: Text(_saving ? 'Guardando…' : 'Finalizar')),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  if (_exercises.isEmpty) const Text('Entrenamiento vacío. Añade el primer ejercicio.'),
+                  for (final exercise in _exercises)
+                    _ExerciseCard(key: ValueKey(exercise.exercise.id), exercise: exercise, onSetAdded: _onSetAdded),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(onPressed: _addExercise, icon: const Icon(Icons.add), label: const Text('Añadir ejercicio')),
+                  const SizedBox(height: 24),
+                  FilledButton(onPressed: _saving ? null : _finish, child: Text(_saving ? 'Guardando…' : 'Finalizar')),
+                ],
+              ),
+            ),
+            SafeArea(child: RestTimerPanel(timer: _restTimer)),
           ],
         ),
       ),
@@ -130,7 +156,10 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
 class _ExerciseCard extends StatefulWidget {
   final ActiveExercise exercise;
 
-  const _ExerciseCard({super.key, required this.exercise});
+  // Se llama al apuntar una serie
+  final VoidCallback onSetAdded;
+
+  const _ExerciseCard({super.key, required this.exercise, required this.onSetAdded});
 
   @override
   State<_ExerciseCard> createState() => _ExerciseCardState();
@@ -163,6 +192,7 @@ class _ExerciseCardState extends State<_ExerciseCard> {
       widget.exercise.sets.add(ActiveSet(reps: reps, weight: weight));
       _error = null;
     });
+    widget.onSetAdded();
   }
 
   @override
