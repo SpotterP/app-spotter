@@ -12,6 +12,21 @@ class WorkoutService {
     return (data['workouts'] as List).map((w) => Workout.fromJson(w)).toList();
   }
 
+  // GET /workout-templates. Las plantillas de rutina (full body, empuje, tirón, pierna), con sus ejercicios
+  static Future<List<WorkoutTemplate>> templates(AuthProvider auth) async {
+    final data = await auth.authorizedRequest('/workout-templates');
+
+    return (data['templates'] as List).map((t) => WorkoutTemplate.fromJson(t)).toList();
+  }
+
+  // POST /workout-templates/:id/copy. Copia una plantilla a las rutinas del usuario y devuelve la rutina nueva.
+  // Si el usuario ya tiene una rutina con ese nombre, la copia se llama "nombre (2)", "(3)"...
+  static Future<Workout> copyTemplate(AuthProvider auth, String templateId) async {
+    final data = await auth.authorizedRequest('/workout-templates/$templateId/copy', method: 'POST');
+
+    return Workout.fromJson(data['workout']);
+  }
+
   // POST /users/me/workouts. Crea una rutina del usuario solo con el nombre
   static Future<void> createMyWorkout(AuthProvider auth, String name) async {
     await auth.authorizedRequest('/users/me/workouts', method: 'POST', body: {'name': name});

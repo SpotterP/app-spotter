@@ -66,3 +66,32 @@ class Workout {
     );
   }
 }
+
+// Una plantilla de rutina (lo que devuelve GET /workout-templates): una rutina ya hecha que el usuario copia a las suyas.
+// No tiene días: al copiarla se crea una rutina normal, del usuario.
+class WorkoutTemplate {
+  final String id;
+  final String name;
+  final String description;
+  final List<WorkoutExercise> exercises;
+
+  WorkoutTemplate({required this.id, required this.name, required this.description, required this.exercises});
+
+  // Los ejercicios llegan completos (populate). Si alguno ya no existe llega como null y se salta
+  factory WorkoutTemplate.fromJson(Map<String, dynamic> json) {
+    final items = (json['exercises'] as List? ?? []).where((item) => item['exercise'] is Map);
+
+    return WorkoutTemplate(
+      id: json['_id'] ?? '',
+      name: json['name'] ?? '',
+      description: json['description'] ?? '',
+      exercises: items
+          .map((item) => WorkoutExercise(
+                exercise: Exercise.fromJson(item['exercise']),
+                sets: item['sets'] ?? 3,
+                reps: item['reps'] ?? 10,
+              ))
+          .toList(),
+    );
+  }
+}
