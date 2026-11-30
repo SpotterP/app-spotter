@@ -14,6 +14,7 @@ Usa la API de [backend-spotter](https://github.com/SpotterP/backend-spotter).
 - Pantalla principal con barra de abajo: **Entrenar**, **Rutinas**, **Calendario**, **Progreso** y **Perfil**. Rutinas y Perfil están hechas; las otras tres son un texto hasta que se hagan sus pantallas.
 - **Mis rutinas**: lista las rutinas del usuario con su número de ejercicios (`GET /users/me/workouts`), crea una nueva con su nombre (`POST /users/me/workouts`) y borra las que ya no usa, pidiendo confirmación (`DELETE /users/me/workouts/:id`). Al tocar una se abre para **editarla**: cambiar el nombre, añadir ejercicios con el selector, elegir series y repeticiones, cambiar el orden arrastrando, quitar ejercicios y guardar (`PUT /users/me/workouts/:id`).
 - **Entrenar**: el botón de play propone las rutinas asignadas al día de hoy en el calendario y deja elegir otra rutina o empezar un entrenamiento vacío. En el entrenamiento se ven los ejercicios con lo previsto, se apuntan las series (repeticiones y peso), se pueden añadir ejercicios con el selector y, al finalizar, se guarda (`POST /users/me/sessions`). Cancelar pide confirmación y descarta el entrenamiento.
+- **Temporizador de descanso**: abajo del entrenamiento hay un temporizador para el descanso entre series, así no hace falta otra app. Se elige el tiempo con los botones 1:00, 1:30, 2:00 y 3:00 (por defecto 3:00) o con "Otro", que pide minutos y segundos (hasta 60 minutos). Tiene Empezar, Pausa/Seguir, Reiniciar y Cancelar; al acabar vibra y sale "¡Descanso terminado!". Con la opción "Arrancar al terminar una serie" empieza solo al apuntar una serie. El último tiempo elegido y esa opción se guardan en el móvil (`shared_preferences`). La cuenta atrás se calcula con la hora en que acaba, así que sigue bien si se bloquea el móvil unos segundos (`RestTimer`, en `services/rest_timer.dart`).
 - **Selector de ejercicios** (`ExercisePickerScreen`): elige un ejercicio del catálogo (`GET /exercises`) con buscador por nombre, filtro por categoría y carga de más ejercicios al llegar al final de la lista. Es solo de lectura y se abre desde la edición de una rutina (y, más adelante, desde un entrenamiento).
 
 ## Estructura
@@ -24,6 +25,8 @@ lib/
   models/user.dart            modelo User (fromJson / toJson)
   models/workout.dart         modelos Exercise, WorkoutExercise y Workout
   services/workout_service.dart  rutinas y ejercicios (rutas protegidas)
+  services/rest_timer.dart    temporizador de descanso entre series (cuenta atrás, pausa, tiempo guardado)
+  widgets/rest_timer_panel.dart  el panel del temporizador dentro del entrenamiento
   services/http_client.dart   función request() para llamar a la API (con token opcional)
   services/auth_service.dart  login y registro
   providers/auth_provider.dart  estado de la sesión (Provider)

@@ -1,0 +1,252 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:app_spotter/models/workout.dart';
+import 'package:app_spotter/providers/auth_provider.dart';
+import 'package:app_spotter/screens/training_session_screen.dart';
+import 'package:app_spotter/services/rest_timer.dart';
+import 'package:app_spotter/widgets/rest_timer_panel.dart';
+
+// Tests del temporizador de descanso. La hora es falsa: se adelanta a mano, sin esperar de verdad.
+void main() {
+  late DateTime clock;
+  late int finishedCount;
+  late RestTimer timer;
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    clock = DateTime(2026, 1, 1, 10, 0, 0);
+    finishedCount = 0;
+    timer = RestTimer(now: () => clock, onFinished: () => finishedCount++);
+  });
+
+  tearDown(() => timer.dispose());
+
+  void pass(int seconds) {
+    clock = clock.add(Duration(seconds: seconds));
+    timer.tick();
+  }
+
+  test('formatRest enseña minutos y segundos', () {
+    expect(formatRest(const Duration(minutes: 3)), '3:00');
+    expect(formatRest(const Duration(seconds: 5)), '0:05');
+    expect(formatRest(const Duration(seconds: 90)), '1:30');
+  });
+
+  test('formatRest redondea hacia arriba: recién empezado enseña el tiempo entero', () {
+    expect(formatRest(const Duration(milliseconds: 89990)), '1:30');
+    expect(formatRest(const Duration(milliseconds: 100)), '0:01');
+    expect(formatRest(Duration.zero), '0:00');
+  });
+
+  test('por defecto son 3 minutos y está parado', () {
+    expect(timer.selected, const Duration(minutes: 3));
+    expect(timer.state, RestTimerState.idle);
+    expect(timer.remaining, const Duration(minutes: 3));
+  });
+
+  test('al empezar cuenta hacia atrás', () {
+    timer.start();
+    expect(timer.state, RestTimerState.running);
+    expect(timer.remaining, const Duration(minutes: 3));
+
+    pass(1);
+    expect(timer.remaining, const Duration(minutes: 2, seconds: 59));
+  });
+
+  test('si pasa mucho tiempo de golpe (móvil bloqueado) el tiempo que queda es el correcto', () {
+    timer.start();
+
+    pass(100);
+
+    expect(timer.remaining, const Duration(seconds: 80));
+  });
+
+  test('al llegar a cero acaba, avisa una sola vez y queda listo para otra vez', () {
+    timer.start();
+
+    pass(179);
+    expect(timer.state, RestTimerState.running);
+    expect(finishedCount, 0);
+
+    pass(1);
+    expect(timer.state, RestTimerState.finished);
+    expect(timer.remaining, Duration.zero);
+    expect(finishedCount, 1);
+
+    // Otro tick no vuelve a avisar
+    pass(5);
+    expect(finishedCount, 1);
+
+    timer.start();
+    expect(timer.state, RestTimerState.running);
+    expect(timer.remaining, const Duration(minutes: 3));
+  });
+
+  test('pausa y seguir conservan lo que quedaba', () {
+    timer.start();
+    pass(30);
+
+    timer.pause();
+    expect(timer.state, RestTimerState.paused);
+
+    // Mientras está en pausa el tiempo no baja
+    pass(60);
+    expect(timer.remaining, const Duration(seconds: 150));
+
+    timer.resume();
+    pass(10);
+    expect(timer.remaining, const Duration(seconds: 140));
+  });
+
+  test('reiniciar vuelve a empezar con el tiempo elegido y cancelar lo cierra', () {
+    timer.start();
+    pass(100);
+
+    timer.reset();
+    expect(timer.state, RestTimerState.running);
+    expect(timer.remaining, const Duration(minutes: 3));
+
+    timer.cancel();
+    expect(timer.state, RestTimerState.idle);
+    expect(timer.remaining, const Duration(minutes: 3));
+    expect(finishedCount, 0);
+  });
+
+  test('el tiempo elegido se guarda y se recupera, y también el arrancar solo', () async {
+    await timer.select(const Duration(minutes: 1, seconds: 30));
+    await timer.setAutoStart(true);
+
+    // Un temporizador nuevo, como en otro entrenamiento, lee lo guardado
+    final reopened = RestTimer(now: () => clock, onFinished: () {});
+    await reopened.load();
+
+    expect(reopened.selected, const Duration(seconds: 90));
+    expect(reopened.autoStart, isTrue);
+    reopened.dispose();
+  });
+
+  test('no deja elegir 0 ni más de 60 minutos, ni cambiar el tiempo en marcha', () async {
+    await timer.select(Duration.zero);
+    await timer.select(const Duration(minutes: 61));
+    expect(timer.selected, const Duration(minutes: 3));
+
+    timer.start();
+    await timer.select(const Duration(minutes: 1));
+    expect(timer.selected, const Duration(minutes: 3));
+  });
+
+  testWidgets('en el panel se elige 1:30 y se empieza', (tester) async {
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: RestTimerPanel(timer: timer))));
+
+    await tester.tap(find.text('1:30'));
+    await tester.pump();
+    expect(find.text('Empezar 1:30'), findsOneWidget);
+
+    await tester.tap(find.text('Empezar 1:30'));
+    await tester.pump();
+    expect(find.text('Descansando'), findsOneWidget);
+    expect(find.text('1:30'), findsOneWidget);
+    expect(find.text('Pausa'), findsOneWidget);
+    // Corta la cuenta atrás para que no quede un reloj sin cerrar al acabar el test
+    timer.cancel();
+  });
+
+  testWidgets('en el panel se ve el aviso al acabar el descanso', (tester) async {
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: RestTimerPanel(timer: timer))));
+
+    timer.start();
+    pass(180);
+    await tester.pump();
+
+    expect(find.text('¡Descanso terminado!'), findsOneWidget);
+    expect(find.text('Otra vez 3:00'), findsOneWidget);
+  });
+
+  testWidgets('en el panel se puede escribir un tiempo propio', (tester) async {
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: RestTimerPanel(timer: timer))));
+
+    await tester.tap(find.text('Otro'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Minutos'), '2');
+    await tester.enterText(find.widgetWithText(TextField, 'Segundos'), '15');
+    await tester.tap(find.text('Aceptar'));
+    await tester.pumpAndSettle();
+
+    expect(timer.selected, const Duration(minutes: 2, seconds: 15));
+    expect(find.text('Empezar 2:15'), findsOneWidget);
+  });
+
+  testWidgets('un tiempo propio de 0 no se acepta', (tester) async {
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: RestTimerPanel(timer: timer))));
+
+    await tester.tap(find.text('Otro'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Aceptar'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Escribe un tiempo entre 0:01 y 60:00'), findsOneWidget);
+    expect(timer.selected, const Duration(minutes: 3));
+  });
+
+  group('dentro del entrenamiento', trainingScreenTests);
+}
+
+// El temporizador dentro del entrenamiento: arranca solo al apuntar una serie si Marta lo ha activado
+void trainingScreenTests() {
+  Workout workout() => Workout(
+        id: 'w1',
+        name: 'Pierna',
+        days: [],
+        exercises: [WorkoutExercise(exercise: Exercise(id: 'e1', name: 'Sentadilla'), sets: 3, reps: 10)],
+      );
+
+  Future<void> open(WidgetTester tester) async {
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AuthProvider>(
+        create: (_) => AuthProvider(),
+        child: MaterialApp(home: TrainingSessionScreen(workout: workout())),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> addSet(WidgetTester tester) async {
+    await tester.enterText(find.widgetWithText(TextField, 'Peso (kg)'), '60');
+    await tester.tap(find.byTooltip('Añadir serie'));
+    await tester.pump();
+  }
+
+  testWidgets('el entrenamiento enseña el temporizador parado, con 3:00 elegido', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await open(tester);
+
+    expect(find.text('Descanso'), findsOneWidget);
+    expect(find.text('Empezar 3:00'), findsOneWidget);
+  });
+
+  testWidgets('al apuntar una serie, con "Arrancar al terminar una serie" activado, el temporizador arranca', (tester) async {
+    SharedPreferences.setMockInitialValues({'rest_auto_start': true, 'rest_seconds': 90});
+    await open(tester);
+
+    await addSet(tester);
+
+    expect(find.text('Descansando'), findsOneWidget);
+    expect(find.text('1:30'), findsOneWidget);
+
+    // Cierra el temporizador para que no quede el reloj en marcha al acabar el test
+    await tester.tap(find.text('Cancelar'));
+    await tester.pump();
+  });
+
+  testWidgets('con la opción desactivada, apuntar una serie no arranca el temporizador', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await open(tester);
+
+    await addSet(tester);
+
+    expect(find.text('Descansando'), findsNothing);
+    expect(find.text('Empezar 3:00'), findsOneWidget);
+  });
+}
