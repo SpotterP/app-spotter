@@ -5,8 +5,10 @@ import '../providers/auth_provider.dart';
 import '../providers/theme_provider.dart';
 import '../theme/app_colors.dart';
 import '../utils/initials.dart';
+import 'change_password_screen.dart';
+import 'profile_edit_screen.dart';
 
-// Pantalla de perfil: enseña el nombre y el email del usuario y permite cerrar la sesión.
+// Pantalla de perfil: enseña el nombre y el email del usuario, deja editarlos y cambiar la contraseña, y cerrar la sesión.
 // Al abrirla pide los datos a la API (GET /users/me).
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -68,6 +70,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ListTile(leading: const Icon(Icons.email_outlined), title: const Text('Email'), subtitle: Text(user.email)),
               ],
             ),
+          ),
+          const SizedBox(height: 12),
+          // Editar el nombre y el email, y cambiar la contraseña
+          OutlinedButton.icon(
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProfileEditScreen())),
+            icon: const Icon(Icons.edit_outlined),
+            label: const Text('Editar perfil'),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ChangePasswordScreen())),
+            icon: const Icon(Icons.lock_outline),
+            label: const Text('Cambiar contraseña'),
           ),
           const SizedBox(height: 24),
           // Elegir el tema de la app: claro, oscuro o el mismo que tenga el móvil
