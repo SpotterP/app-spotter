@@ -2,10 +2,12 @@ import 'package:intl/intl.dart';
 
 // Un ejercicio hecho, con las veces que se ha hecho (dentro del resumen de progreso)
 class ProgressExercise {
+  // Id del ejercicio en el catálogo: hace falta para pedir sus estadísticas
+  final String id;
   final String name;
   final int timesDone;
 
-  ProgressExercise({required this.name, required this.timesDone});
+  ProgressExercise({this.id = '', required this.name, required this.timesDone});
 }
 
 // Resumen del progreso del usuario (lo que devuelve GET /users/me/progress)
@@ -22,7 +24,7 @@ class Progress {
       totalSessions: json['totalSessions'] ?? 0,
       trainedDays: (json['trainedDays'] as List? ?? []).map((d) => d.toString()).toList(),
       exercises: (json['exercises'] as List? ?? [])
-          .map((e) => ProgressExercise(name: e['exercise']['name'] ?? '', timesDone: e['timesDone'] ?? 0))
+          .map((e) => ProgressExercise(id: e['exercise']['_id'] ?? '', name: e['exercise']['name'] ?? '', timesDone: e['timesDone'] ?? 0))
           .toList(),
     );
   }
@@ -159,4 +161,76 @@ String formatDay(String day) {
   final parts = day.split('-');
   if (parts.length != 3) return day;
   return '${int.parse(parts[2])}/${int.parse(parts[1])}/${parts[0]}';
+}
+
+// Un entrenamiento dentro de las estadísticas de un ejercicio: la fecha de inicio, cuántas series hizo,
+// el peso más alto y el volumen (repeticiones × peso)
+class StatsPoint {
+  final DateTime date;
+  final int sets;
+  final num maxWeight;
+  final num volume;
+
+  StatsPoint({required this.date, required this.sets, required this.maxWeight, required this.volume});
+
+  factory StatsPoint.fromJson(Map<String, dynamic> json) {
+    return StatsPoint(
+      date: DateTime.parse(json['date']).toLocal(),
+      sets: json['sets'] ?? 0,
+      maxWeight: json['maxWeight'] ?? 0,
+      volume: json['volume'] ?? 0,
+    );
+  }
+}
+
+// La mejor serie de un ejercicio: la de más peso (con el mismo peso, la de más repeticiones)
+class BestSet {
+  final int reps;
+  final num weight;
+  final DateTime date;
+
+  BestSet({required this.reps, required this.weight, required this.date});
+}
+
+// Récords y evolución de un ejercicio (lo que devuelve GET /users/me/progress/exercises/:id).
+// Si el usuario nunca lo ha hecho, todo viene a 0, bestSet es null y points está vacío.
+class ExerciseStats {
+  final String id;
+  final String name;
+  final num maxWeight;
+  final BestSet? bestSet;
+  final num totalVolume;
+  final int totalSets;
+  // En cuántos entrenamientos lo ha hecho
+  final int sessions;
+  // Un punto por entrenamiento, del más antiguo al más reciente
+  final List<StatsPoint> points;
+
+  ExerciseStats({
+    required this.id,
+    required this.name,
+    required this.maxWeight,
+    required this.bestSet,
+    required this.totalVolume,
+    required this.totalSets,
+    required this.sessions,
+    required this.points,
+  });
+
+  factory ExerciseStats.fromJson(Map<String, dynamic> json) {
+    final best = json['bestSet'];
+
+    return ExerciseStats(
+      id: json['exercise']?['_id'] ?? '',
+      name: json['exercise']?['name'] ?? '',
+      maxWeight: json['maxWeight'] ?? 0,
+      bestSet: best is Map<String, dynamic>
+          ? BestSet(reps: best['reps'] ?? 0, weight: best['weight'] ?? 0, date: DateTime.parse(best['date']).toLocal())
+          : null,
+      totalVolume: json['totalVolume'] ?? 0,
+      totalSets: json['totalSets'] ?? 0,
+      sessions: json['sessions'] ?? 0,
+      points: (json['points'] as List? ?? []).map((p) => StatsPoint.fromJson(p as Map<String, dynamic>)).toList(),
+    );
+  }
 }

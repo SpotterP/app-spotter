@@ -11,6 +11,14 @@ class ProgressService {
     return Progress.fromJson(data['progress']);
   }
 
+  // GET /users/me/progress/exercises/:id. Récords y evolución del usuario en un ejercicio del catálogo.
+  // Si nunca lo ha hecho, todo a 0 y sin puntos; si el ejercicio no existe, la API responde 404
+  static Future<ExerciseStats> exerciseStats(AuthProvider auth, String exerciseId) async {
+    final data = await auth.authorizedRequest('/users/me/progress/exercises/$exerciseId');
+
+    return ExerciseStats.fromJson(data['stats']);
+  }
+
   // GET /users/me/sessions. Los entrenamientos realizados, del más reciente al más antiguo.
   // La API pagina: pedimos una página (page empieza en 1) y devolvemos la lista con sus metadatos.
   // limit=100 es el máximo que acepta el backend, para traer el menor número de páginas posible.
