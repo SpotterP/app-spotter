@@ -8,6 +8,7 @@ import '../services/http_client.dart';
 import '../services/progress_service.dart';
 import '../services/socket_service.dart';
 import '../theme/app_colors.dart';
+import '../widgets/exercise_stats_panel.dart';
 import 'session_detail_screen.dart';
 
 // Datos de mentira. Solo sirven para dibujar el esqueleto mientras llegan los de verdad
@@ -167,6 +168,12 @@ class _ProgressScreenState extends State<ProgressScreen> {
                 padding: const EdgeInsets.all(16),
                 children: [
                   _buildSummary(progress ?? _fakeProgress, sessions),
+                  // Récords y evolución del ejercicio que se elija. refreshKey cambia con cada recarga (por ejemplo
+                  // al guardarse un entrenamiento nuevo), y entonces las estadísticas se vuelven a pedir
+                  if (progress != null && progress.exercises.any((e) => e.id.isNotEmpty)) ...[
+                    const SizedBox(height: 16),
+                    ExerciseStatsPanel(exercises: progress.exercises.where((e) => e.id.isNotEmpty).toList(), refreshKey: progress),
+                  ],
                   const SizedBox(height: 24),
                   const Text('Entrenamientos', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 8),
