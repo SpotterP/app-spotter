@@ -70,6 +70,11 @@ class _LoginScreenState extends State<LoginScreen> {
                     // Al entrar solo se pide que no esté vacía: la longitud ya se comprobó al registrarse
                     validator: FormBuilderValidators.required(errorText: 'Escribe la contraseña'),
                   ),
+                  // Aviso que no es un error (por ejemplo, "Contraseña cambiada")
+                  if (auth.notice != null) ...[
+                    const SizedBox(height: 16),
+                    Text(auth.notice!, style: TextStyle(color: Theme.of(context).colorScheme.primary), textAlign: TextAlign.center),
+                  ],
                   // Error de la API (por ejemplo "Email o contraseña incorrectos")
                   if (auth.error != null) ...[
                     const SizedBox(height: 16),

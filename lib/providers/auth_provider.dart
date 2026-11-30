@@ -38,6 +38,9 @@ class AuthProvider extends ChangeNotifier {
   // se enseña junto al campo de la contraseña y no abajo, con los demás errores
   String? passwordError;
 
+  // Aviso (no es un error) que se enseña en el login, por ejemplo al cambiar la contraseña
+  String? notice;
+
   // Estado de la carga del perfil (GET /users/me)
   bool profileLoading = false;
   String? profileError;
@@ -78,6 +81,7 @@ class AuthProvider extends ChangeNotifier {
   Future<bool> login(String email, String password) async {
     loading = true;
     error = null;
+    notice = null;
     notifyListeners();
 
     try {
@@ -185,6 +189,54 @@ class AuthProvider extends ChangeNotifier {
 
     profileLoading = false;
     notifyListeners();
+  }
+
+  // Guarda el nombre y el email nuevos (PUT /users/me). Devuelve el mensaje de error, o null si ha ido bien.
+  // El rol no se manda: el servidor no deja cambiarlo. Si el email ya lo usa otra persona, la API
+  // responde 409 y el usuario se queda como estaba.
+  Future<String?> updateProfile({required String name, required String email}) async {
+    try {
+      final data = await authorizedRequest('/users/me', method: 'PUT', body: {'name': name, 'email': email});
+
+      // Si mientras tanto se ha cerrado la sesión, no hay nada que guardar
+      if (user != null) {
+        user = User.fromJson(data['user']);
+
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('user', jsonEncode(user!.toJson()));
+        notifyListeners();
+      }
+
+      return null;
+    } on ApiException catch (e) {
+      return e.message;
+    } on FormatException catch (e) {
+      return e.message.toString();
+    }
+  }
+
+  // Cambia la contraseña (PUT /users/me/password). Hay que dar la actual.
+  // - Si la actual no es correcta, la API responde 400 y la sesión sigue abierta (wrongCurrent: true).
+  //   No es un 401, así que no se intenta renovar el token ni se cierra la sesión.
+  // - Si va bien, el servidor cierra todas las sesiones del usuario, también esta: aquí se borra la
+  //   sesión del móvil y la app vuelve al login con un aviso. No se llama a /auth/logout, porque los
+  //   tokens ya no valen.
+  Future<({String? error, bool wrongCurrent})> changePassword(String currentPassword, String newPassword) async {
+    try {
+      await authorizedRequest(
+        '/users/me/password',
+        method: 'PUT',
+        body: {'currentPassword': currentPassword, 'newPassword': newPassword},
+      );
+    } on ApiException catch (e) {
+      return (error: e.message, wrongCurrent: e.status == 400);
+    }
+
+    // El aviso va antes, para que el login lo enseñe en cuanto aparece
+    notice = 'Contraseña cambiada. Inicia sesión con la nueva.';
+    await _clearSession();
+
+    return (error: null, wrongCurrent: false);
   }
 
   // La renovación en curso, si la hay. La app puede tener varias peticiones en el aire cuando
@@ -332,6 +384,7 @@ class AuthProvider extends ChangeNotifier {
   // Quita el mensaje de error (al cambiar de pantalla)
   void clearError() {
     error = null;
+    notice = null;
     passwordError = null;
     notifyListeners();
   }

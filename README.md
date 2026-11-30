@@ -8,7 +8,7 @@ Usa la API de [backend-spotter](https://github.com/SpotterP/backend-spotter).
 
 - **Registro** (`POST /auth/register`): nombre, email, contraseña (mínimo 8 caracteres) y repetir la contraseña. Mientras se escribe, un indicador dice si es débil, media o fuerte y qué le falta (mayúsculas, minúsculas, números, símbolos o más caracteres). Es solo una ayuda: lo único que impide enviar el formulario es tener menos de 8 caracteres, que es lo que exige la API. Si la API rechaza la contraseña, el motivo sale junto al campo. Después hay que iniciar sesión.
 - **Login** (`POST /auth/login`): guarda los tokens en el almacenamiento seguro (`flutter_secure_storage`: Keychain en iOS, Keystore en Android) y el usuario en `shared_preferences`, así la sesión sigue al cerrar la app.
-- **Perfil**: nombre, email y rol del usuario, y botón de cerrar sesión.
+- **Perfil**: nombre y email del usuario, y botón de cerrar sesión. Desde ahí se puede **editar el perfil** (nombre y email, `PUT /users/me`; si el email ya lo usa otra persona sale el aviso y se queda en la pantalla) y **cambiar la contraseña** (`PUT /users/me/password`: la actual, la nueva dos veces y el indicador de fortaleza; si la actual no es correcta sale junto a su campo y la sesión sigue abierta). Al cambiar la contraseña el servidor cierra todas las sesiones, así que la app vuelve al login con el aviso "Contraseña cambiada".
 - **Tema claro y oscuro**: en Perfil se elige entre Claro, Oscuro o Sistema (el del móvil, que es el de por defecto). La elección se guarda en el móvil con `shared_preferences` y se mantiene al cerrar la app (`ThemeProvider`).
 - **Esqueleto de carga**: mientras cargan los datos de Rutinas, Calendario, Progreso, Editar rutina y el selector de ejercicios se ve una silueta gris de la pantalla en vez de un círculo girando (paquete `skeletonizer`). Sigue el tema que se elija en Perfil.
 - Pantalla principal con barra de abajo: **Entrenar**, **Rutinas**, **Calendario**, **Progreso** y **Perfil**. Rutinas y Perfil están hechas; las otras tres son un texto hasta que se hagan sus pantallas.
@@ -30,7 +30,7 @@ lib/
   services/http_client.dart   función request() para llamar a la API (con token opcional)
   services/auth_service.dart  login y registro
   providers/auth_provider.dart  estado de la sesión (Provider)
-  screens/                    login, registro, principal y perfil
+  screens/                    login, registro, principal, perfil, editar perfil y cambiar contraseña
   theme/app_colors.dart       colores
   main.dart                   app, rutas (GetX) y AuthGate
 ```
@@ -70,6 +70,3 @@ Se puede saltar una vez con `git commit --no-verify`, pero lo normal es arreglar
 
 El access token del backend dura 15 minutos. Las pantallas que llamen a rutas protegidas tienen que usar `AuthProvider.authorizedRequest()`: si la API responde 401, pide un token nuevo con `POST /auth/refresh` y repite la petición; si el refresh token también ha caducado, cierra la sesión y la app vuelve al login.
 
-## Pendiente
-
-- Editar el perfil: la API todavía no deja que un usuario edite sus datos.
