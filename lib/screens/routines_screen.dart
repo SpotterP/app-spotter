@@ -8,6 +8,7 @@ import '../services/http_client.dart';
 import '../services/workout_service.dart';
 import '../theme/app_colors.dart';
 import 'routine_edit_screen.dart';
+import 'template_picker_screen.dart';
 
 // Rutinas de mentira. Solo sirven para dibujar el esqueleto mientras llegan las de verdad
 final _fakeWorkouts = List.filled(3, Workout(id: '', name: 'Nombre de la rutina', days: [], exercises: []));
@@ -80,6 +81,16 @@ class _RoutinesScreenState extends State<RoutinesScreen> {
     setState(() => _creating = false);
   }
 
+  // Abre las plantillas de rutina. Si el usuario copia una, vuelve con la rutina nueva: se avisa y se recarga la lista
+  Future<void> _fromTemplate() async {
+    final workout = await Navigator.of(context).push<Workout>(MaterialPageRoute(builder: (_) => const TemplatePickerScreen()));
+
+    if (workout == null || !mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('«${workout.name}» copiada a tus rutinas')));
+    await _load();
+  }
+
   // Pide confirmación y, si el usuario acepta, borra la rutina (DELETE /users/me/workouts/:id)
   Future<void> _delete(Workout workout) async {
     final confirmed = await showDialog<bool>(
@@ -140,7 +151,13 @@ class _RoutinesScreenState extends State<RoutinesScreen> {
               FilledButton(onPressed: _creating ? null : _create, child: Text(_creating ? 'Creando…' : 'Crear')),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 8),
+          // Elegir una rutina ya hecha (full body, empuje...) y copiarla a las propias
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(onPressed: _fromTemplate, icon: const Icon(Icons.copy_outlined), label: const Text('Desde una plantilla')),
+          ),
+          const SizedBox(height: 8),
           if (_error != null) Text(_error!, style: const TextStyle(color: AppColors.danger)),
           // Sin rutinas enseñamos un mensaje en vez de una lista vacía
           if (workouts != null && workouts.isEmpty) const Center(child: Text('Todavía no tienes rutinas. Crea una para empezar.')),
