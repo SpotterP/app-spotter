@@ -239,6 +239,33 @@ class AuthProvider extends ChangeNotifier {
     return (error: null, wrongCurrent: false);
   }
 
+  // Pide el correo para recuperar la contraseña. Devuelve el mensaje de error, o null si ha ido bien.
+  // La API responde 204 exista el email o no: la pantalla dice lo mismo en los dos casos
+  Future<String?> forgotPassword(String email) async {
+    try {
+      await AuthService.forgotPassword(email, httpRequest: _httpRequest);
+      return null;
+    } on ApiException catch (e) {
+      return e.message;
+    }
+  }
+
+  // Elige la contraseña nueva con el código del correo. Si va bien, deja el aviso para el login.
+  // Si el código no vale, ya se usó o ha caducado, la API responde 400 (invalidToken: true): no es un
+  // 401, así que no tiene nada que ver con la sesión. Aquí no hay sesión: es para quien no puede entrar
+  Future<({String? error, bool invalidToken})> resetPassword(String token, String newPassword) async {
+    try {
+      await AuthService.resetPassword(token, newPassword, httpRequest: _httpRequest);
+    } on ApiException catch (e) {
+      return (error: e.message, invalidToken: e.status == 400);
+    }
+
+    notice = 'Contraseña cambiada. Inicia sesión con la nueva.';
+    notifyListeners();
+
+    return (error: null, invalidToken: false);
+  }
+
   // La renovación en curso, si la hay. La app puede tener varias peticiones en el aire cuando
   // caduca el token: todas esperan esta misma renovación en vez de pedir cada una la suya.
   Future<String>? _renewal;

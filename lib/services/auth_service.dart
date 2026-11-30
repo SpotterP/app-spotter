@@ -48,6 +48,18 @@ class AuthService {
     await (httpRequest ?? request)('/auth/logout', method: 'POST', token: token);
   }
 
+  // POST /auth/forgot-password. Pide el correo para recuperar la contraseña. La API responde 204 exista
+  // el email o no, así que aquí tampoco se puede saber si había una cuenta
+  static Future<void> forgotPassword(String email, {ApiRequest? httpRequest}) async {
+    await (httpRequest ?? request)('/auth/forgot-password', method: 'POST', body: {'email': email});
+  }
+
+  // POST /auth/reset-password. Con el código del correo elige la contraseña nueva (204).
+  // Si el código no existe, ya se usó o ha caducado, la API responde 400
+  static Future<void> resetPassword(String token, String newPassword, {ApiRequest? httpRequest}) async {
+    await (httpRequest ?? request)('/auth/reset-password', method: 'POST', body: {'token': token, 'newPassword': newPassword});
+  }
+
   // POST /auth/register. La API no devuelve token: después del registro hay que hacer login
   static Future<void> register(String name, String email, String password, {ApiRequest? httpRequest}) async {
     await (httpRequest ?? request)('/auth/register', method: 'POST', body: {'name': name, 'email': email, 'password': password});
