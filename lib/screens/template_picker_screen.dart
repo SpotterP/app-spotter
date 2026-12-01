@@ -6,7 +6,6 @@ import '../models/workout.dart';
 import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
 import '../services/workout_service.dart';
-import '../theme/app_colors.dart';
 
 // Plantillas de mentira. Solo sirven para dibujar el esqueleto mientras llegan las de verdad
 final _fakeTemplates = List.filled(
@@ -101,7 +100,7 @@ class _TemplatePickerScreenState extends State<TemplatePickerScreen> {
           if (_error != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
-              child: Text(_error!, style: const TextStyle(color: AppColors.danger)),
+              child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
             ),
           if (templates != null && templates.isEmpty) const Center(child: Text('Todavía no hay plantillas.')),
           // Mientras cargan se pintan 2 plantillas de mentira y Skeletonizer las deja como esqueleto

@@ -89,6 +89,8 @@ class _LineChartState extends State<LineChart> {
                       muted: scheme.onSurfaceVariant,
                       ink: scheme.onSurface,
                       ring: scheme.surfaceContainerLow,
+                      // El lienzo no hereda la letra del tema: se le pasa para que los ejes usen la de Spotter
+                      fontFamily: Theme.of(context).textTheme.bodySmall?.fontFamily,
                     ),
                   ),
                   if (active != null)
@@ -194,6 +196,7 @@ class _ChartPainter extends CustomPainter {
   final Color muted;
   final Color ink;
   final Color ring;
+  final String? fontFamily;
 
   _ChartPainter({
     required this.points,
@@ -206,11 +209,12 @@ class _ChartPainter extends CustomPainter {
     required this.muted,
     required this.ink,
     required this.ring,
+    this.fontFamily,
   });
 
   // Pinta un texto colocado con respecto a un punto: centrado, a la izquierda o a la derecha de él
   void _text(Canvas canvas, String text, Offset anchor, TextStyle style, {TextAlign align = TextAlign.center, bool middle = false}) {
-    final painter = TextPainter(text: TextSpan(text: text, style: style), textDirection: TextDirection.ltr)..layout();
+    final painter = TextPainter(text: TextSpan(text: text, style: style.copyWith(fontFamily: fontFamily)), textDirection: TextDirection.ltr)..layout();
     final dx = switch (align) {
       TextAlign.right || TextAlign.end => -painter.width,
       TextAlign.left || TextAlign.start => 0.0,

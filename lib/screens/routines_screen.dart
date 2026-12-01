@@ -6,7 +6,6 @@ import '../models/workout.dart';
 import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
 import '../services/workout_service.dart';
-import '../theme/app_colors.dart';
 import 'routine_edit_screen.dart';
 import 'template_picker_screen.dart';
 
@@ -102,7 +101,7 @@ class _RoutinesScreenState extends State<RoutinesScreen> {
           TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancelar')),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Borrar', style: TextStyle(color: AppColors.danger)),
+            child: Text('Borrar', style: TextStyle(color: Theme.of(context).colorScheme.error)),
           ),
         ],
       ),
@@ -158,7 +157,7 @@ class _RoutinesScreenState extends State<RoutinesScreen> {
             child: TextButton.icon(onPressed: _fromTemplate, icon: const Icon(Icons.copy_outlined), label: const Text('Desde una plantilla')),
           ),
           const SizedBox(height: 8),
-          if (_error != null) Text(_error!, style: const TextStyle(color: AppColors.danger)),
+          if (_error != null) Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
           // Sin rutinas enseñamos un mensaje en vez de una lista vacía
           if (workouts != null && workouts.isEmpty) const Center(child: Text('Todavía no tienes rutinas. Crea una para empezar.')),
           // Mientras cargan se pintan 3 rutinas de mentira y Skeletonizer las deja como esqueleto
@@ -174,7 +173,7 @@ class _RoutinesScreenState extends State<RoutinesScreen> {
                         subtitle: Text(workout.exercises.length == 1 ? '1 ejercicio' : '${workout.exercises.length} ejercicios'),
                         onTap: () => _open(workout),
                         trailing: IconButton(
-                          icon: const Icon(Icons.delete_outline, color: AppColors.danger),
+                          icon: Icon(Icons.delete_outline, color: Theme.of(context).colorScheme.error),
                           tooltip: 'Borrar',
                           onPressed: () => _delete(workout),
                         ),

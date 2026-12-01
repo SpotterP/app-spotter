@@ -7,7 +7,6 @@ import '../models/workout.dart';
 import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
 import '../services/workout_service.dart';
-import '../theme/app_colors.dart';
 import 'exercise_picker_screen.dart';
 
 // Ejercicios de mentira. Solo sirven para dibujar el esqueleto mientras llega la rutina de verdad.
@@ -142,7 +141,7 @@ class _RoutineEditScreenState extends State<RoutineEditScreen> {
               if (_error != null)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 16),
-                  child: Text(_error!, style: const TextStyle(color: AppColors.danger)),
+                  child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
                 ),
               TextFormField(
                 controller: _nameController,
@@ -200,7 +199,7 @@ class _RoutineEditScreenState extends State<RoutineEditScreen> {
                 const SizedBox(width: 12),
                 Expanded(child: Text(row.exercise.name, style: const TextStyle(fontWeight: FontWeight.bold))),
                 IconButton(
-                  icon: const Icon(Icons.delete_outline, color: AppColors.danger),
+                  icon: Icon(Icons.delete_outline, color: Theme.of(context).colorScheme.error),
                   tooltip: 'Quitar',
                   onPressed: () => setState(() => _rows.removeAt(index)),
                 ),

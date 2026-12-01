@@ -3,7 +3,6 @@ import 'package:form_builder_validators/form_builder_validators.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
-import '../theme/app_colors.dart';
 import 'reset_password_screen.dart';
 
 // Pantalla para pedir el correo de recuperar la contraseña (POST /auth/forgot-password).
@@ -78,7 +77,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                 ),
                 if (_error != null) ...[
                   const SizedBox(height: 16),
-                  Text(_error!, style: const TextStyle(color: AppColors.danger), textAlign: TextAlign.center),
+                  Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error), textAlign: TextAlign.center),
                 ],
                 if (_sent) ...[
                   const SizedBox(height: 16),

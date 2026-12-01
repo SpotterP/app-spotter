@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 import 'package:regex_ui/regex_ui.dart';
 
 import '../providers/auth_provider.dart';
-import '../theme/app_colors.dart';
 import '../utils/reset_token.dart';
 
 // Pantalla para elegir la contraseña nueva con el código del correo (POST /auth/reset-password).
@@ -118,7 +117,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                 ),
                 if (_error != null) ...[
                   const SizedBox(height: 16),
-                  Text(_error!, style: const TextStyle(color: AppColors.danger), textAlign: TextAlign.center),
+                  Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error), textAlign: TextAlign.center),
                 ],
                 const SizedBox(height: 24),
                 SizedBox(

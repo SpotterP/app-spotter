@@ -8,7 +8,6 @@ import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
 import '../services/rest_timer.dart';
 import '../services/workout_service.dart';
-import '../theme/app_colors.dart';
 import '../widgets/rest_timer_panel.dart';
 import 'exercise_picker_screen.dart';
 
@@ -79,7 +78,7 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
           TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Seguir entrenando')),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Descartar', style: TextStyle(color: AppColors.danger)),
+            child: Text('Descartar', style: TextStyle(color: Theme.of(context).colorScheme.error)),
           ),
         ],
       ),
@@ -245,13 +244,22 @@ class _ExerciseCardState extends State<_ExerciseCard> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                IconButton.filled(icon: const Icon(Icons.add), tooltip: 'Añadir serie', onPressed: _addSet),
+                // Es la acción principal de la tarjeta, así que va en el amarillo de Spotter (primaryContainer)
+                IconButton.filled(
+                  icon: const Icon(Icons.add),
+                  tooltip: 'Añadir serie',
+                  onPressed: _addSet,
+                  style: IconButton.styleFrom(
+                    backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+                    foregroundColor: Theme.of(context).colorScheme.onPrimaryContainer,
+                  ),
+                ),
               ],
             ),
             if (_error != null)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
-                child: Text(_error!, style: const TextStyle(color: AppColors.danger)),
+                child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
               ),
           ],
         ),

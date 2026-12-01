@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../services/rest_timer.dart';
-import '../theme/app_colors.dart';
 
 // Panel del temporizador de descanso, en la parte de abajo del entrenamiento.
 // Parado: botones con los tiempos y Empezar. En marcha: la cuenta atrás con Pausa, Reiniciar y Cancelar.
@@ -187,7 +186,7 @@ class _CustomTimeDialogState extends State<_CustomTimeDialog> {
           if (_error != null)
             Padding(
               padding: const EdgeInsets.only(top: 8),
-              child: Text(_error!, style: const TextStyle(color: AppColors.danger)),
+              child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
             ),
         ],
       ),

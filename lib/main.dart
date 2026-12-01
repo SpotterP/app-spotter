@@ -9,7 +9,7 @@ import 'providers/theme_provider.dart';
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/register_screen.dart';
-import 'theme/app_colors.dart';
+import 'theme/app_theme.dart';
 
 // Punto de entrada de la app. main() es lo primero que se ejecuta y runApp() pinta el widget raíz.
 void main() {
@@ -37,17 +37,10 @@ class MyApp extends StatelessWidget {
         builder: (_, themeProvider, __) => GetMaterialApp(
           title: 'Spotter',
           debugShowCheckedModeBanner: false,
-          // Tema claro y tema oscuro. themeMode dice cuál se usa: el elegido o el del móvil
-          theme: ThemeData(
-            useMaterial3: true,
-            colorSchemeSeed: AppColors.primary,
-            scaffoldBackgroundColor: AppColors.background,
-          ),
-          darkTheme: ThemeData(
-            useMaterial3: true,
-            colorSchemeSeed: AppColors.primary,
-            brightness: Brightness.dark,
-          ),
+          // Tema claro y tema oscuro, con los colores y las letras de Spotter (lib/theme/app_theme.dart).
+          // themeMode dice cuál se usa: el elegido o el del móvil
+          theme: AppTheme.light(),
+          darkTheme: AppTheme.dark(),
           themeMode: themeProvider.mode,
           // Le dice a Skeletonizer (el esqueleto que se ve mientras cargan los datos) qué tema usar. Sin
           // esto usaría siempre el del móvil, aunque el usuario haya elegido otro en Perfil.

@@ -6,7 +6,6 @@ import '../models/workout.dart';
 import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
 import '../services/workout_service.dart';
-import '../theme/app_colors.dart';
 
 // Pestaña "Calendario": enseña la semana con las rutinas de cada día.
 // Se puede asignar una rutina a un día o quitarla. Se guarda en el campo days de la rutina.
@@ -98,7 +97,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
         actions: [IconButton(icon: const Icon(Icons.refresh), tooltip: 'Actualizar', onPressed: _load)],
       ),
       body: _error != null
-          ? Center(child: Text(_error!, style: const TextStyle(color: AppColors.danger)))
+          ? Center(child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)))
           // Mientras llegan las rutinas se pinta la semana sin rutinas, y Skeletonizer la deja como esqueleto
           : Skeletonizer(
               enabled: workouts == null,

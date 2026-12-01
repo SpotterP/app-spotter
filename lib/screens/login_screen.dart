@@ -4,7 +4,7 @@ import 'package:get/get.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
-import '../theme/app_colors.dart';
+import '../widgets/spotter_logo.dart';
 import 'forgot_password_screen.dart';
 
 // Pantalla para iniciar sesión. Si el login va bien, el AuthProvider cambia
@@ -48,9 +48,8 @@ class _LoginScreenState extends State<LoginScreen> {
               key: _formKey,
               child: Column(
                 children: [
-                  const Icon(Icons.fitness_center, size: 64, color: AppColors.primary),
-                  const SizedBox(height: 8),
-                  const Text('Spotter', style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
+                  // El logo de Spotter, el mismo que en la web
+                  const SpotterLogo(height: 44),
                   const SizedBox(height: 32),
                   TextFormField(
                     controller: _emailController,
@@ -79,7 +78,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   // Error de la API (por ejemplo "Email o contraseña incorrectos")
                   if (auth.error != null) ...[
                     const SizedBox(height: 16),
-                    Text(auth.error!, style: const TextStyle(color: AppColors.danger), textAlign: TextAlign.center),
+                    Text(auth.error!, style: TextStyle(color: Theme.of(context).colorScheme.error), textAlign: TextAlign.center),
                   ],
                   const SizedBox(height: 24),
                   SizedBox(

@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 import 'package:regex_ui/regex_ui.dart';
 
 import '../providers/auth_provider.dart';
-import '../theme/app_colors.dart';
 
 // Pantalla para cambiar la contraseña (PUT /users/me/password). Pide la actual y la nueva, dos veces.
 // Si va bien, el servidor cierra todas las sesiones, también esta: la app vuelve al login con un aviso.
@@ -117,7 +116,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                 ),
                 if (_error != null) ...[
                   const SizedBox(height: 16),
-                  Text(_error!, style: const TextStyle(color: AppColors.danger), textAlign: TextAlign.center),
+                  Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error), textAlign: TextAlign.center),
                 ],
                 const SizedBox(height: 8),
                 const Text(
