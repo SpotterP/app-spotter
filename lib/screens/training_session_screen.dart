@@ -244,7 +244,16 @@ class _ExerciseCardState extends State<_ExerciseCard> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                IconButton.filled(icon: const Icon(Icons.add), tooltip: 'Añadir serie', onPressed: _addSet),
+                // Es la acción principal de la tarjeta, así que va en el amarillo de Spotter (primaryContainer)
+                IconButton.filled(
+                  icon: const Icon(Icons.add),
+                  tooltip: 'Añadir serie',
+                  onPressed: _addSet,
+                  style: IconButton.styleFrom(
+                    backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+                    foregroundColor: Theme.of(context).colorScheme.onPrimaryContainer,
+                  ),
+                ),
               ],
             ),
             if (_error != null)
