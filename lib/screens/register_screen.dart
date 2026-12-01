@@ -5,7 +5,6 @@ import 'package:provider/provider.dart';
 import 'package:regex_ui/regex_ui.dart';
 
 import '../providers/auth_provider.dart';
-import '../theme/app_colors.dart';
 
 // Pantalla para crear una cuenta nueva. La API no devuelve token al registrar,
 // así que después volvemos al login para que el usuario inicie sesión.
@@ -112,7 +111,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   ),
                   if (auth.error != null) ...[
                     const SizedBox(height: 16),
-                    Text(auth.error!, style: const TextStyle(color: AppColors.danger), textAlign: TextAlign.center),
+                    Text(auth.error!, style: TextStyle(color: Theme.of(context).colorScheme.error), textAlign: TextAlign.center),
                   ],
                   const SizedBox(height: 24),
                   SizedBox(

@@ -5,7 +5,6 @@ import '../models/progress.dart';
 import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
 import '../services/progress_service.dart';
-import '../theme/app_colors.dart';
 import 'line_chart.dart';
 
 // Qué enseña la gráfica. Son escalas distintas (kg y kg de volumen), así que se ve una a la vez, nunca las dos en un eje
@@ -124,7 +123,7 @@ class _ExerciseStatsPanelState extends State<ExerciseStatsPanel> {
               onSelectionChanged: (selection) => setState(() => _metric = selection.first),
             ),
             const SizedBox(height: 16),
-            if (_error != null) Text(_error!, style: const TextStyle(color: AppColors.danger)),
+            if (_error != null) Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
             if (_error == null && stats == null) const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator())),
             if (stats != null)
               // Mientras se vuelve a pedir, se conserva lo que había, apagado

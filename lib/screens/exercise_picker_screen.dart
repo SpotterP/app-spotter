@@ -8,7 +8,6 @@ import 'package:skeletonizer/skeletonizer.dart';
 import '../models/workout.dart';
 import '../providers/auth_provider.dart';
 import '../services/workout_service.dart';
-import '../theme/app_colors.dart';
 
 // Ejercicio de mentira. Solo sirve para dibujar el esqueleto mientras llega la primera página
 final _fakeExercise = Exercise(id: '', name: 'Nombre del ejercicio', category: 'CORE');
@@ -172,10 +171,10 @@ class _ExercisePickerScreenState extends State<ExercisePickerScreen> {
             child: Column(children: [for (var i = 0; i < 6; i++) _buildTile(_fakeExercise)]),
           ),
           noItemsFoundIndicatorBuilder: (_) => const Center(child: Text('No hay ejercicios con esos filtros')),
-          firstPageErrorIndicatorBuilder: (_, error) => Center(child: Text('$error', style: const TextStyle(color: AppColors.danger))),
+          firstPageErrorIndicatorBuilder: (_, error) => Center(child: Text('$error', style: TextStyle(color: Theme.of(context).colorScheme.error))),
           // Si falla al cargar más, se enseña el error al final de la lista y al tocarlo se reintenta
           newPageErrorIndicatorBuilder: (_, error) => ListTile(
-            title: Text('$error', style: const TextStyle(color: AppColors.danger)),
+            title: Text('$error', style: TextStyle(color: Theme.of(context).colorScheme.error)),
             subtitle: const Text('Toca para reintentar'),
             onTap: _pagingController.fetchNextPage,
           ),

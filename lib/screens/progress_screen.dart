@@ -7,7 +7,6 @@ import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
 import '../services/progress_service.dart';
 import '../services/socket_service.dart';
-import '../theme/app_colors.dart';
 import '../widgets/exercise_stats_panel.dart';
 import 'session_detail_screen.dart';
 
@@ -160,7 +159,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
         actions: [IconButton(icon: const Icon(Icons.refresh), tooltip: 'Actualizar', onPressed: _load)],
       ),
       body: _error != null
-          ? Center(child: Text(_error!, style: const TextStyle(color: AppColors.danger)))
+          ? Center(child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)))
           // Mientras cargan se pintan datos de mentira, y Skeletonizer los deja como esqueleto
           : Skeletonizer(
               enabled: loading,
@@ -212,7 +211,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
                           child: Text(
                             _loadMoreError!,
                             textAlign: TextAlign.center,
-                            style: const TextStyle(color: AppColors.danger),
+                            style: TextStyle(color: Theme.of(context).colorScheme.error),
                           ),
                         ),
                       Center(

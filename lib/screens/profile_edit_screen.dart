@@ -3,7 +3,6 @@ import 'package:form_builder_validators/form_builder_validators.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
-import '../theme/app_colors.dart';
 
 // Pantalla para editar el nombre y el email del usuario (PUT /users/me).
 // Los campos salen con los datos de ahora. Si no se cambia nada, se vuelve atrás sin llamar a la API.
@@ -98,7 +97,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                 ),
                 if (_error != null) ...[
                   const SizedBox(height: 16),
-                  Text(_error!, style: const TextStyle(color: AppColors.danger), textAlign: TextAlign.center),
+                  Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error), textAlign: TextAlign.center),
                 ],
                 const SizedBox(height: 24),
                 SizedBox(

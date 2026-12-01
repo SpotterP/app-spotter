@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
 import '../providers/theme_provider.dart';
-import '../theme/app_colors.dart';
 import '../utils/initials.dart';
 import 'change_password_screen.dart';
 import 'profile_edit_screen.dart';
@@ -45,7 +44,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           if (auth.profileError != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 16),
-              child: Text(auth.profileError!, style: const TextStyle(color: AppColors.danger), textAlign: TextAlign.center),
+              child: Text(auth.profileError!, style: TextStyle(color: Theme.of(context).colorScheme.error), textAlign: TextAlign.center),
             ),
           Center(
             child: CircleAvatar(
@@ -110,8 +109,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
           const SizedBox(height: 24),
           OutlinedButton.icon(
             onPressed: () => context.read<AuthProvider>().logout(),
-            icon: const Icon(Icons.logout, color: AppColors.danger),
-            label: const Text('Cerrar sesión', style: TextStyle(color: AppColors.danger)),
+            icon: Icon(Icons.logout, color: Theme.of(context).colorScheme.error),
+            label: Text('Cerrar sesión', style: TextStyle(color: Theme.of(context).colorScheme.error)),
           ),
         ],
       ),
