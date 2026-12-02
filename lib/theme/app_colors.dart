@@ -36,4 +36,18 @@ class AppColors {
   static const lightSuccess = Color(0xFF006B58);
   static const lightDanger = Color(0xFFB92718);
   static const lightOnDanger = Color(0xFFFFFFFF);
+
+  // La figura del cuerpo (mapa muscular de Progreso). Los músculos sin entrenar van en gris y los
+  // entrenados en 4 tonos del amarillo de Spotter, del más suave al más fuerte
+  static const lightFigureBody = Color(0xFFDDDCD6);
+  static const lightFigureSkin = Color(0xFFCBCAC3);
+  static const lightFigureSilhouette = Color(0xFFB9B8B1);
+  static const lightFigureEdge = Color(0xFF9E9D95);
+  static const lightFigureIntensity = [Color(0xFFFFEEA0), Color(0xFFFFD84A), Color(0xFFF5B300), Color(0xFFD98600)];
+
+  static const darkFigureBody = Color(0xFF3A3A35);
+  static const darkFigureSkin = Color(0xFF2C2C28);
+  static const darkFigureSilhouette = Color(0xFF0B0B0A);
+  static const darkFigureEdge = Color(0xFF4A4A44);
+  static const darkFigureIntensity = [Color(0xFF5C4C09), Color(0xFF9B7C06), Color(0xFFDCB00C), Color(0xFFFFD84A)];
 }
