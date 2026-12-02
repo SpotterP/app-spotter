@@ -62,16 +62,21 @@ BodyShapes parseBodyShapes(String svg) {
   );
 }
 
-// Lee los dos SVG de assets/body una sola vez
+// Lee los dos SVG de assets/body una sola vez y se acuerda de lo leído
 class BodyAssets {
-  static final _cache = <BodyView, Future<BodyShapes>>{};
+  static final _loaded = <BodyView, BodyShapes>{};
 
-  static Future<BodyShapes> load(BodyView view, {AssetBundle? bundle}) {
-    return _cache.putIfAbsent(view, () async {
-      final name = view == BodyView.front ? 'body-front' : 'body-back';
-      final svg = await (bundle ?? rootBundle).loadString('assets/body/$name.svg');
-      return parseBodyShapes(svg);
-    });
+  // Lo ya leído de una vista, o null si todavía no se ha leído. Así la figura sale al instante al volver a ella
+  static BodyShapes? cached(BodyView view) => _loaded[view];
+
+  static Future<BodyShapes> load(BodyView view, {AssetBundle? bundle}) async {
+    final known = _loaded[view];
+    if (known != null) return known;
+
+    final name = view == BodyView.front ? 'body-front' : 'body-back';
+    final svg = await (bundle ?? rootBundle).loadString('assets/body/$name.svg');
+
+    return _loaded[view] = parseBodyShapes(svg);
   }
 }
 
@@ -159,6 +164,7 @@ class _BodyFigureState extends State<BodyFigure> {
             aspectRatio: bodyViewBox.width / bodyViewBox.height,
             child: FutureBuilder<BodyShapes>(
               future: BodyAssets.load(_view),
+              initialData: BodyAssets.cached(_view),
               builder: (context, snapshot) {
                 final shapes = snapshot.data;
                 if (shapes == null) return const SizedBox.shrink();
