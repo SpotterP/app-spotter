@@ -1,3 +1,4 @@
+import '../models/period_muscles.dart';
 import '../models/progress.dart';
 import '../providers/auth_provider.dart';
 
@@ -17,6 +18,16 @@ class ProgressService {
     final data = await auth.authorizedRequest('/users/me/progress/exercises/$exerciseId');
 
     return ExerciseStats.fromJson(data['stats']);
+  }
+
+  // GET /users/me/progress/muscles?from=&to=. Los grupos musculares entrenados entre dos fechas.
+  // `from` entra y `to` no. Las fechas se calculan en hora local (periodRange) y se mandan en ISO UTC.
+  static Future<PeriodMuscles> muscles(AuthProvider auth, PeriodRange range) async {
+    final from = Uri.encodeQueryComponent(range.from.toUtc().toIso8601String());
+    final to = Uri.encodeQueryComponent(range.to.toUtc().toIso8601String());
+    final data = await auth.authorizedRequest('/users/me/progress/muscles?from=$from&to=$to');
+
+    return PeriodMuscles.fromJson(data['muscles']);
   }
 
   // GET /users/me/sessions. Los entrenamientos realizados, del más reciente al más antiguo.
