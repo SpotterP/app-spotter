@@ -50,4 +50,9 @@ class AppColors {
   static const darkFigureSilhouette = Color(0xFF0B0B0A);
   static const darkFigureEdge = Color(0xFF4A4A44);
   static const darkFigureIntensity = [Color(0xFF5C4C09), Color(0xFF9B7C06), Color(0xFFDCB00C), Color(0xFFFFD84A)];
+
+  // La figura en modo recuperación: rojo (cargado), naranja (casi recuperado) y verde (recuperado).
+  // Bien distintos entre sí y del gris de lo que no tiene datos, en los dos temas
+  static const lightFigureRecovery = [Color(0xFFD7372B), Color(0xFFF08A1C), Color(0xFF23A26B)];
+  static const darkFigureRecovery = [Color(0xFFFF5A4E), Color(0xFFFFA23A), Color(0xFF34CB86)];
 }
