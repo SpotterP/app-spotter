@@ -33,13 +33,13 @@ void main() {
   // El dibujo de la figura (hay otros CustomPaint en pantalla, como el del indicador de carga)
   final figure = find.byWidgetPredicate((w) => w is CustomPaint && w.painter.runtimeType.toString() == '_BodyPainter');
 
-  Future<void> pump(WidgetTester tester, Future<PeriodMuscles> Function(PeriodRange) loader, {DateTime? now, Object? key}) async {
-    tester.view.physicalSize = const Size(800, 2400);
+  Future<void> pump(WidgetTester tester, Future<PeriodMuscles> Function(PeriodRange) loader, {DateTime? now, Object? key, Size size = const Size(800, 2400)}) async {
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
     // Los SVG se leen del disco de verdad, fuera del reloj falso del test, y quedan guardados
-    await tester.runAsync(() => BodyAssets.load(BodyView.front));
+    await tester.runAsync(() => Future.wait([BodyAssets.load(BodyView.front), BodyAssets.load(BodyView.back)]));
 
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
@@ -162,7 +162,7 @@ void main() {
       }
     }
 
-    final box = tester.getRect(figure);
+    final box = tester.getRect(figure.first);
     await tester.tapAt(box.topLeft + quads! * (box.width / bodyViewBox.width));
     await tester.pumpAndSettle();
 
@@ -188,11 +188,57 @@ void main() {
       }
     }
 
-    final box = tester.getRect(figure);
+    final box = tester.getRect(figure.first);
     await tester.tapAt(box.topLeft + chest! * (box.width / bodyViewBox.width));
     await tester.pumpAndSettle();
 
     expect(find.text('Pecho'), findsOneWidget);
     expect(find.text('No has trabajado pecho esta semana.'), findsOneWidget);
+  });
+
+  testWidgets('el frente y la espalda se ven a la vez, uno al lado del otro y del mismo tamaño', (tester) async {
+    await pump(tester, (range) async => answer(range, [group('LEGS', 7)]));
+
+    expect(figure, findsNWidgets(2));
+    expect(find.text('Frente'), findsOneWidget);
+    expect(find.text('Espalda'), findsOneWidget);
+
+    final front = tester.getRect(figure.at(0));
+    final back = tester.getRect(figure.at(1));
+    expect(front.right, lessThanOrEqualTo(back.left));
+    expect(front.top, back.top);
+    expect(front.size, back.size);
+  });
+
+  testWidgets('en un móvil estrecho caben las dos figuras sin salirse de la tarjeta', (tester) async {
+    await pump(tester, (range) async => answer(range, [group('LEGS', 7)]), size: const Size(360, 1600));
+
+    expect(tester.takeException(), isNull);
+    final back = tester.getRect(figure.at(1));
+    expect(back.right, lessThanOrEqualTo(360));
+    expect(tester.getRect(figure.at(0)).width, greaterThan(120));
+  });
+
+  testWidgets('al tocar un músculo de la espalda se ve el detalle de su grupo', (tester) async {
+    await pump(tester, (range) async => answer(range, [group('BACK', 8)]));
+
+    final shapes = parseBodyShapes(File('assets/body/body-back.svg').readAsStringSync());
+    Offset? lats;
+    for (var y = 80.0; y < 200 && lats == null; y++) {
+      for (var x = 60.0; x < 100; x++) {
+        if (shapes.muscleAt(Offset(x, y)) == 'LATS') {
+          lats = Offset(x, y);
+          break;
+        }
+      }
+    }
+
+    final box = tester.getRect(figure.at(1));
+    await tester.tapAt(box.topLeft + lats! * (box.width / bodyViewBox.width));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Espalda'), findsWidgets);
+    expect(find.text('Dorsal ancho'), findsOneWidget);
+    expect(find.text('8 series'), findsWidgets);
   });
 }
