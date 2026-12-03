@@ -1,3 +1,4 @@
+import '../models/progress.dart';
 import '../models/training.dart';
 import '../models/workout.dart';
 import '../providers/auth_provider.dart';
@@ -42,6 +43,14 @@ class WorkoutService {
     final data = await auth.authorizedRequest('/users/me/workouts/$id');
 
     return Workout.fromJson(data['workout']);
+  }
+
+  // GET /users/me/workouts/:id/history. Las veces que el usuario ha hecho esa rutina,
+  // de la más nueva a la más antigua. Si nunca la ha hecho, la lista viene vacía
+  static Future<List<TrainingSession>> workoutHistory(AuthProvider auth, String id) async {
+    final data = await auth.authorizedRequest('/users/me/workouts/$id/history');
+
+    return (data['sessions'] as List).map((s) => TrainingSession.fromJson(s)).toList();
   }
 
   // GET /exercises. Una página del catálogo de ejercicios, ordenado por nombre.

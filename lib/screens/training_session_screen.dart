@@ -32,6 +32,9 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
 
   bool _saving = false;
 
+  // Lo que hizo la última vez en cada ejercicio de la rutina (la clave es el id del ejercicio)
+  final Map<String, List<SessionSet>> _lastTime = {};
+
   // Temporizador de descanso entre series. Vive mientras dura el entrenamiento
   final _restTimer = RestTimer();
 
@@ -43,6 +46,33 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
     _exercises = (widget.workout?.exercises ?? [])
         .map((e) => ActiveExercise(exercise: e.exercise, plannedSets: e.sets, plannedReps: e.reps))
         .toList();
+    _loadLastTime();
+  }
+
+  // Pide el historial de la rutina y se queda con la última vez de cada ejercicio.
+  // Si falla o no hay historial no se enseña nada: el entrenamiento sigue igual.
+  Future<void> _loadLastTime() async {
+    final workout = widget.workout;
+    if (workout == null) return;
+
+    final auth = context.read<AuthProvider>();
+    List<TrainingSession> sessions;
+
+    try {
+      sessions = await WorkoutService.workoutHistory(auth, workout.id);
+    } on ApiException {
+      return;
+    }
+    if (!mounted) return;
+
+    setState(() {
+      // Vienen de la más nueva a la más antigua: la primera vez que sale un ejercicio es su última vez
+      for (final session in sessions) {
+        for (final item in session.exercises) {
+          if (item.id.isNotEmpty && item.sets.isNotEmpty) _lastTime.putIfAbsent(item.id, () => item.sets);
+        }
+      }
+    });
   }
 
   @override
@@ -134,7 +164,12 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
                 children: [
                   if (_exercises.isEmpty) const Text('Entrenamiento vacío. Añade el primer ejercicio.'),
                   for (final exercise in _exercises)
-                    _ExerciseCard(key: ValueKey(exercise.exercise.id), exercise: exercise, onSetAdded: _onSetAdded),
+                    _ExerciseCard(
+                      key: ValueKey(exercise.exercise.id),
+                      exercise: exercise,
+                      lastSets: _lastTime[exercise.exercise.id],
+                      onSetAdded: _onSetAdded,
+                    ),
                   const SizedBox(height: 8),
                   OutlinedButton.icon(onPressed: _addExercise, icon: const Icon(Icons.add), label: const Text('Añadir ejercicio')),
                   const SizedBox(height: 24),
@@ -155,10 +190,13 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
 class _ExerciseCard extends StatefulWidget {
   final ActiveExercise exercise;
 
+  // Las series de la última vez que se hizo este ejercicio en la rutina. Es null si no hay
+  final List<SessionSet>? lastSets;
+
   // Se llama al apuntar una serie
   final VoidCallback onSetAdded;
 
-  const _ExerciseCard({super.key, required this.exercise, required this.onSetAdded});
+  const _ExerciseCard({super.key, required this.exercise, required this.lastSets, required this.onSetAdded});
 
   @override
   State<_ExerciseCard> createState() => _ExerciseCardState();
@@ -209,6 +247,11 @@ class _ExerciseCardState extends State<_ExerciseCard> {
             if (exercise.plannedSets != null)
               Text(
                 'Previsto: ${exercise.plannedSets} series de ${exercise.plannedReps}',
+                style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+              ),
+            if (widget.lastSets != null)
+              Text(
+                'Última vez: ${lastTimeText(widget.lastSets!)}',
                 style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
               ),
             const SizedBox(height: 8),
