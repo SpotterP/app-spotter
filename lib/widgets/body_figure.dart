@@ -58,7 +58,10 @@ BodyShapes parseBodyShapes(String svg) {
     silhouetteEdge: paths['silhouette-edge'] ?? Path(),
     skin: paths['skin'] ?? Path(),
     detail: paths['detail'] ?? Path(),
-    muscles: {for (final e in paths.entries) if (!background.contains(e.key)) e.key: e.value},
+    muscles: {
+      for (final e in paths.entries)
+        if (!background.contains(e.key)) e.key: e.value
+    },
   );
 }
 
@@ -80,6 +83,10 @@ class BodyAssets {
   }
 }
 
+// Cómo se colorea la figura: por lo entrenado (amarillo, tonos 1 a 4) o por la recuperación
+// (tonos 1 rojo, 2 naranja y 3 verde). En los dos, el tono 0 es gris
+enum BodyFigureMode { trained, recovery }
+
 // Los colores de la figura según el tema (claro u oscuro)
 class BodyFigureColors {
   final Color body;
@@ -88,6 +95,8 @@ class BodyFigureColors {
   final Color edge;
   // Los 4 tonos de intensidad, del más suave al más fuerte
   final List<Color> intensity;
+  // Rojo, naranja y verde de la recuperación
+  final List<Color> recovery;
   final Color highlight;
   final Color shadow;
   final Color selection;
@@ -98,6 +107,7 @@ class BodyFigureColors {
     required this.silhouette,
     required this.edge,
     required this.intensity,
+    required this.recovery,
     required this.highlight,
     required this.shadow,
     required this.selection,
@@ -112,6 +122,7 @@ class BodyFigureColors {
       silhouette: dark ? AppColors.darkFigureSilhouette : AppColors.lightFigureSilhouette,
       edge: dark ? AppColors.darkFigureEdge : AppColors.lightFigureEdge,
       intensity: dark ? AppColors.darkFigureIntensity : AppColors.lightFigureIntensity,
+      recovery: dark ? AppColors.darkFigureRecovery : AppColors.lightFigureRecovery,
       // Brillo arriba a la izquierda y sombra abajo, para dar volumen
       highlight: Colors.white.withValues(alpha: dark ? 0.16 : 0.55),
       shadow: Colors.black.withValues(alpha: dark ? 0.45 : 0.16),
@@ -119,23 +130,28 @@ class BodyFigureColors {
     );
   }
 
-  // Color de un tono: 0 es gris (sin entrenar) y de 1 a 4 los tonos de intensidad
-  Color levelColor(int level) => level <= 0 ? body : intensity[(level - 1).clamp(0, intensity.length - 1)];
+  // Color de un tono: 0 es gris (sin entrenar o sin datos) y desde 1 los tonos del modo (intensidad o recuperación)
+  Color levelColor(int level, [BodyFigureMode mode = BodyFigureMode.trained]) {
+    final tones = mode == BodyFigureMode.trained ? intensity : recovery;
+    return level <= 0 ? body : tones[(level - 1).clamp(0, tones.length - 1)];
+  }
 }
 
 // La figura del cuerpo, de frente y de espalda una al lado de la otra, con cada músculo coloreado según su tono (0 a 4).
+// mode dice qué significan los tonos: lo entrenado (amarillo, por defecto) o la recuperación (rojo, naranja y verde).
 // Es reutilizable: quien la use decide los tonos (`levels`, por id de músculo) y qué hace al tocar uno.
 // Al tocar un músculo avisa con onMuscleTap y lo marca con un contorno (selectedId).
 // Las dos figuras se reparten el ancho que haya (en el móvil, la mitad cada una) y se pintan en vectores
 // a la resolución de la pantalla, así que no pierden calidad al cambiar de tamaño. maxWidth es el ancho máximo de cada una.
 class BodyFigure extends StatelessWidget {
-  const BodyFigure({super.key, required this.levels, this.selectedId, this.onMuscleTap, this.maxWidth = 220});
+  const BodyFigure({super.key, required this.levels, this.selectedId, this.onMuscleTap, this.maxWidth = 220, this.mode = BodyFigureMode.trained});
 
   // Tono (0 a 4) de cada músculo, por id. Los que no salen se ven en gris
   final Map<String, int> levels;
   final String? selectedId;
   final ValueChanged<String>? onMuscleTap;
   final double maxWidth;
+  final BodyFigureMode mode;
 
   @override
   Widget build(BuildContext context) {
@@ -147,7 +163,7 @@ class BodyFigure extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                _BodySide(view: view, levels: levels, selectedId: selectedId, onMuscleTap: onMuscleTap),
+                _BodySide(view: view, levels: levels, selectedId: selectedId, onMuscleTap: onMuscleTap, mode: mode),
                 const SizedBox(height: 6),
                 Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: muted)),
               ],
@@ -169,9 +185,10 @@ class BodyFigure extends StatelessWidget {
 
 // Un lado de la figura (frente o espalda)
 class _BodySide extends StatelessWidget {
-  const _BodySide({required this.view, required this.levels, required this.selectedId, required this.onMuscleTap});
+  const _BodySide({required this.view, required this.levels, required this.selectedId, required this.onMuscleTap, required this.mode});
 
   final BodyView view;
+  final BodyFigureMode mode;
   final Map<String, int> levels;
   final String? selectedId;
   final ValueChanged<String>? onMuscleTap;
@@ -204,7 +221,7 @@ class _BodySide extends StatelessWidget {
                   },
                   child: CustomPaint(
                     size: Size.infinite,
-                    painter: _BodyPainter(shapes: shapes, levels: levels, selectedId: selectedId, colors: colors),
+                    painter: _BodyPainter(shapes: shapes, levels: levels, selectedId: selectedId, colors: colors, mode: mode),
                   ),
                 ),
               );
@@ -217,12 +234,13 @@ class _BodySide extends StatelessWidget {
 }
 
 class _BodyPainter extends CustomPainter {
-  _BodyPainter({required this.shapes, required this.levels, required this.selectedId, required this.colors});
+  _BodyPainter({required this.shapes, required this.levels, required this.selectedId, required this.colors, required this.mode});
 
   final BodyShapes shapes;
   final Map<String, int> levels;
   final String? selectedId;
   final BodyFigureColors colors;
+  final BodyFigureMode mode;
 
   // Una pasada de brillo y sombra sobre una pieza: da relieve sin cambiar su color
   void _volume(Canvas canvas, Path path) {
@@ -253,7 +271,7 @@ class _BodyPainter extends CustomPainter {
     _volume(canvas, shapes.skin);
 
     for (final entry in shapes.muscles.entries) {
-      canvas.drawPath(entry.value, Paint()..color = colors.levelColor(levels[entry.key] ?? 0));
+      canvas.drawPath(entry.value, Paint()..color = colors.levelColor(levels[entry.key] ?? 0, mode));
       _volume(canvas, entry.value);
     }
 
@@ -266,5 +284,10 @@ class _BodyPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_BodyPainter old) =>
-      old.shapes != shapes || old.levels != levels || old.selectedId != selectedId || old.colors.body != colors.body || old.colors.selection != colors.selection;
+      old.shapes != shapes ||
+      old.levels != levels ||
+      old.selectedId != selectedId ||
+      old.mode != mode ||
+      old.colors.body != colors.body ||
+      old.colors.selection != colors.selection;
 }
