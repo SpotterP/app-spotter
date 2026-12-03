@@ -123,11 +123,13 @@ class BodyFigureColors {
   Color levelColor(int level) => level <= 0 ? body : intensity[(level - 1).clamp(0, intensity.length - 1)];
 }
 
-// La figura del cuerpo, de frente y de espalda, con cada músculo coloreado según su tono (0 a 4).
+// La figura del cuerpo, de frente y de espalda una al lado de la otra, con cada músculo coloreado según su tono (0 a 4).
 // Es reutilizable: quien la use decide los tonos (`levels`, por id de músculo) y qué hace al tocar uno.
 // Al tocar un músculo avisa con onMuscleTap y lo marca con un contorno (selectedId).
-class BodyFigure extends StatefulWidget {
-  const BodyFigure({super.key, required this.levels, this.selectedId, this.onMuscleTap, this.maxWidth = 280});
+// Las dos figuras se reparten el ancho que haya (en el móvil, la mitad cada una) y se pintan en vectores
+// a la resolución de la pantalla, así que no pierden calidad al cambiar de tamaño. maxWidth es el ancho máximo de cada una.
+class BodyFigure extends StatelessWidget {
+  const BodyFigure({super.key, required this.levels, this.selectedId, this.onMuscleTap, this.maxWidth = 220});
 
   // Tono (0 a 4) de cada músculo, por id. Los que no salen se ven en gris
   final Map<String, int> levels;
@@ -136,65 +138,80 @@ class BodyFigure extends StatefulWidget {
   final double maxWidth;
 
   @override
-  State<BodyFigure> createState() => _BodyFigureState();
+  Widget build(BuildContext context) {
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+
+    Widget side(BodyView view, String label) => Flexible(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: maxWidth),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _BodySide(view: view, levels: levels, selectedId: selectedId, onMuscleTap: onMuscleTap),
+                const SizedBox(height: 6),
+                Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: muted)),
+              ],
+            ),
+          ),
+        );
+
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        side(BodyView.front, 'Frente'),
+        const SizedBox(width: 8),
+        side(BodyView.back, 'Espalda'),
+      ],
+    );
+  }
 }
 
-class _BodyFigureState extends State<BodyFigure> {
-  BodyView _view = BodyView.front;
+// Un lado de la figura (frente o espalda)
+class _BodySide extends StatelessWidget {
+  const _BodySide({required this.view, required this.levels, required this.selectedId, required this.onMuscleTap});
+
+  final BodyView view;
+  final Map<String, int> levels;
+  final String? selectedId;
+  final ValueChanged<String>? onMuscleTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = BodyFigureColors.of(context);
 
-    return Column(
-      children: [
-        SegmentedButton<BodyView>(
-          segments: const [
-            ButtonSegment(value: BodyView.front, label: Text('Frente')),
-            ButtonSegment(value: BodyView.back, label: Text('Espalda')),
-          ],
-          selected: {_view},
-          showSelectedIcon: false,
-          onSelectionChanged: (s) => setState(() => _view = s.first),
-        ),
-        const SizedBox(height: 12),
-        ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: widget.maxWidth),
-          child: AspectRatio(
-            aspectRatio: bodyViewBox.width / bodyViewBox.height,
-            child: FutureBuilder<BodyShapes>(
-              future: BodyAssets.load(_view),
-              initialData: BodyAssets.cached(_view),
-              builder: (context, snapshot) {
-                final shapes = snapshot.data;
-                if (shapes == null) return const SizedBox.shrink();
+    return AspectRatio(
+      aspectRatio: bodyViewBox.width / bodyViewBox.height,
+      child: FutureBuilder<BodyShapes>(
+        future: BodyAssets.load(view),
+        initialData: BodyAssets.cached(view),
+        builder: (context, snapshot) {
+          final shapes = snapshot.data;
+          if (shapes == null) return const SizedBox.shrink();
 
-                return LayoutBuilder(
-                  builder: (context, box) {
-                    // El dibujo se escala para llenar el ancho; el toque se devuelve a coordenadas del SVG
-                    final scale = box.maxWidth / bodyViewBox.width;
+          return LayoutBuilder(
+            builder: (context, box) {
+              // El dibujo se escala para llenar el ancho; el toque se devuelve a coordenadas del SVG
+              final scale = box.maxWidth / bodyViewBox.width;
 
-                    return Semantics(
-                      label: _view == BodyView.front ? 'Figura del cuerpo de frente' : 'Figura del cuerpo de espalda',
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTapUp: (details) {
-                          final id = shapes.muscleAt(details.localPosition / scale);
-                          if (id != null) widget.onMuscleTap?.call(id);
-                        },
-                        child: CustomPaint(
-                          size: Size.infinite,
-                          painter: _BodyPainter(shapes: shapes, levels: widget.levels, selectedId: widget.selectedId, colors: colors),
-                        ),
-                      ),
-                    );
+              return Semantics(
+                label: view == BodyView.front ? 'Figura del cuerpo de frente' : 'Figura del cuerpo de espalda',
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTapUp: (details) {
+                    final id = shapes.muscleAt(details.localPosition / scale);
+                    if (id != null) onMuscleTap?.call(id);
                   },
-                );
-              },
-            ),
-          ),
-        ),
-      ],
+                  child: CustomPaint(
+                    size: Size.infinite,
+                    painter: _BodyPainter(shapes: shapes, levels: levels, selectedId: selectedId, colors: colors),
+                  ),
+                ),
+              );
+            },
+          );
+        },
+      ),
     );
   }
 }

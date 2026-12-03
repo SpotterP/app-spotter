@@ -9,7 +9,7 @@ import '../services/http_client.dart';
 import '../services/progress_service.dart';
 import 'body_figure.dart';
 
-// Músculos trabajados: selector Semana / Mes, la figura del cuerpo (frente y espalda) coloreada según las series
+// Músculos trabajados: selector Semana / Mes, la figura del cuerpo (frente y espalda, una al lado de la otra) coloreada según las series
 // de cada grupo, la leyenda y, al tocar un músculo, el detalle de su grupo (GET /users/me/progress/muscles).
 // Guarda lo ya cargado de cada periodo: si se cae la conexión, la figura sigue con los datos que había.
 // Se vuelve a pedir sola cuando cambia refreshKey (la pantalla de progreso lo cambia al llegar un entrenamiento nuevo).
