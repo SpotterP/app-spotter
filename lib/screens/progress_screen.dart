@@ -9,6 +9,7 @@ import '../services/progress_service.dart';
 import '../services/socket_service.dart';
 import '../widgets/exercise_stats_panel.dart';
 import '../widgets/period_muscles_card.dart';
+import '../widgets/recovery_card.dart';
 import 'session_detail_screen.dart';
 
 // Datos de mentira. Solo sirven para dibujar el esqueleto mientras llegan los de verdad
@@ -172,6 +173,9 @@ class _ProgressScreenState extends State<ProgressScreen> {
                   if (progress != null) ...[
                     const SizedBox(height: 16),
                     PeriodMusclesCard(refreshKey: progress),
+                    // Cómo se recupera cada grupo según cuándo se entrenó. Se vuelve a pedir con la misma recarga
+                    const SizedBox(height: 16),
+                    RecoveryCard(refreshKey: progress),
                   ],
                   // Récords y evolución del ejercicio que se elija. refreshKey cambia con cada recarga (por ejemplo
                   // al guardarse un entrenamiento nuevo), y entonces las estadísticas se vuelven a pedir
