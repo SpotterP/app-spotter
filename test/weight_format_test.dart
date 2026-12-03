@@ -49,6 +49,12 @@ void main() {
       exercises: [WorkoutExercise(exercise: Exercise(id: 'e1', name: 'Sentadilla'), sets: 3, reps: 10)],
     );
 
+    // Una pantalla de móvil alta: el entrenamiento enseña arriba cómo va y abajo la figura, y en 800×600
+    // el formulario del ejercicio quedaría tapado por el temporizador
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
     await tester.pumpWidget(
       ChangeNotifierProvider(
         create: (_) => AuthProvider(),
