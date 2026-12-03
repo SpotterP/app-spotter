@@ -17,4 +17,63 @@ class ActiveExercise {
   final List<ActiveSet> sets = [];
 
   ActiveExercise({required this.exercise, this.plannedSets, this.plannedReps});
+
+  // Series que cuentan como previstas: las de la rutina o, si se añadió sobre la marcha, las que lleve
+  int get targetSets => plannedSets ?? sets.length;
+
+  // Hecho: ya tiene todas las series previstas. Uno añadido sobre la marcha está hecho en cuanto tiene una serie
+  bool get isDone => plannedSets == null ? sets.isNotEmpty : sets.length >= plannedSets!;
+}
+
+// Cómo va el entrenamiento en curso: lo hecho, lo que toca y lo que queda.
+// Se calcula cada vez a partir de los ejercicios y sus series, así nunca se desincroniza.
+class TrainingProgress {
+  final List<ActiveExercise> exercises;
+
+  TrainingProgress(this.exercises);
+
+  // Series apuntadas en todo el entrenamiento
+  int get doneSets => exercises.fold(0, (sum, e) => sum + e.sets.length);
+
+  // Series previstas en todo el entrenamiento
+  int get plannedSets => exercises.fold(0, (sum, e) => sum + e.targetSets);
+
+  // El ejercicio que toca ahora: el primero, en orden, que no está hecho. null si ya está todo hecho
+  ActiveExercise? get current {
+    for (final e in exercises) {
+      if (!e.isDone) return e;
+    }
+    return null;
+  }
+
+  // Los que faltan por hacer, en orden (el que toca ahora también cuenta)
+  List<ActiveExercise> get pending => exercises.where((e) => !e.isDone).toList();
+
+  int get doneExercises => exercises.length - pending.length;
+
+  // Series apuntadas de cada grupo muscular (CHEST, LEGS...). Los grupos sin series no salen
+  Map<String, int> get setsByCategory {
+    final result = <String, int>{};
+    for (final e in exercises) {
+      final category = e.exercise.category;
+      if (category.isEmpty || e.sets.isEmpty) continue;
+      result[category] = (result[category] ?? 0) + e.sets.length;
+    }
+    return result;
+  }
+
+  // El tono (0 a 4) de cada grupo en la figura, según las series de este entrenamiento
+  Map<String, int> get levelByCategory => {for (final e in setsByCategory.entries) e.key: sessionIntensityLevel(e.value)};
+}
+
+// Series que hacen falta en un solo entrenamiento para llegar a cada tono (1 a 4)
+const sessionIntensitySteps = [1, 3, 6, 9];
+
+// Tono de un grupo en el entrenamiento en curso: 0 (sin series, gris) y de 1 (suave) a 4 (fuerte)
+int sessionIntensityLevel(int sets) {
+  var level = 0;
+  for (var i = 0; i < sessionIntensitySteps.length; i++) {
+    if (sets >= sessionIntensitySteps[i]) level = i + 1;
+  }
+  return level;
 }
