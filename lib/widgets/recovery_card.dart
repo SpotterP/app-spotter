@@ -15,14 +15,17 @@ import 'body_figure.dart';
 // Pide los músculos de los últimos 7 días (GET /users/me/progress/muscles) y usa la última vez de cada grupo.
 // Guarda lo ya cargado: si se cae la conexión, la figura sigue con los datos que había.
 // Se vuelve a pedir sola cuando cambia refreshKey (la pantalla de progreso lo cambia al llegar un entrenamiento nuevo).
+// Con embedded, sale sin tarjeta ni título: la pone dentro otra tarjeta (la de Músculos del Progreso).
 class RecoveryCard extends StatefulWidget {
   final Object refreshKey;
   // Cómo se piden los músculos. Por defecto, a la API con la sesión del usuario; los tests ponen la suya
   final Future<PeriodMuscles> Function(PeriodRange range)? loader;
   // La hora de ahora. Por defecto la del dispositivo; los tests ponen la suya
   final DateTime Function() now;
+  // true: solo el contenido, sin la tarjeta ni el título
+  final bool embedded;
 
-  const RecoveryCard({super.key, required this.refreshKey, this.loader, this.now = DateTime.now});
+  const RecoveryCard({super.key, required this.refreshKey, this.loader, this.now = DateTime.now, this.embedded = false});
 
   @override
   State<RecoveryCard> createState() => _RecoveryCardState();
@@ -207,79 +210,79 @@ class _RecoveryCardState extends State<RecoveryCard> {
     final sorted = [...groups]..sort((a, b) => a.state.index.compareTo(b.state.index));
     final nothingTrained = data != null && data.isEmpty;
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Recuperación muscular', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 4),
-            Text('Según cuándo entrenaste cada grupo en los últimos 7 días', style: TextStyle(color: scheme.onSurfaceVariant)),
-            if (_loading) const Padding(padding: EdgeInsets.only(top: 8), child: LinearProgressIndicator()),
-            const SizedBox(height: 16),
-            Center(
-              child: BodyFigure(
-                levels: muscleLevels(levelByCategory),
-                mode: BodyFigureMode.recovery,
-                selectedId: _selectedId,
-                onMuscleTap: (id) {
-                  setState(() => _selectedId = id);
-                  _showDetail(bodyMuscles[id]!.category, muscleName: bodyMuscles[id]!.name);
-                },
-              ),
-            ),
-            const SizedBox(height: 12),
-            // Sin conexión y sin nada guardado: se dice, con la opción de reintentar
-            if (_error != null && data == null) ...[
-              Text(_error!, style: TextStyle(color: scheme.error)),
-              TextButton(onPressed: _load, child: const Text('Reintentar')),
-            ] else if (_error != null)
-              Text('Sin conexión: se ven los últimos datos cargados.', style: TextStyle(color: scheme.onSurfaceVariant)),
-            if (nothingTrained)
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(color: scheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(10)),
-                child: const Text(
-                  'No has entrenado en los últimos 7 días.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontWeight: FontWeight.w600),
-                ),
-              ),
-            const SizedBox(height: 12),
-            _legend(colors),
-            if (data != null && !nothingTrained) ...[
-              const SizedBox(height: 12),
-              for (final g in sorted)
-                InkWell(
-                  onTap: () => _showDetail(g.category),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    child: Row(
-                      children: [
-                        Icon(_stateIcons[g.state], size: 18, color: _iconColor(g.state, colors)),
-                        const SizedBox(width: 10),
-                        Text(
-                          categoryNames[g.category] ?? g.category,
-                          style: TextStyle(fontWeight: g.category == selectedCategory ? FontWeight.bold : FontWeight.normal),
-                        ),
-                        const SizedBox(width: 12),
-                        // El estado ocupa el resto, alineado a la derecha; si no cabe, baja de línea
-                        Expanded(child: Text(_status(g), textAlign: TextAlign.end, style: TextStyle(color: scheme.onSurfaceVariant))),
-                      ],
-                    ),
-                  ),
-                ),
-            ],
-            const SizedBox(height: 8),
-            Text(
-              'Orientativo: los grupos grandes (pecho, espalda, pierna) necesitan unas 72 h y los pequeños (hombro, brazo, core) unas 48 h.',
-              style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
-            ),
-          ],
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (!widget.embedded) ...[
+          const Text('Recuperación muscular', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 4),
+        ],
+        Text('Según cuándo entrenaste cada grupo en los últimos 7 días', style: TextStyle(color: scheme.onSurfaceVariant)),
+        if (_loading) const Padding(padding: EdgeInsets.only(top: 8), child: LinearProgressIndicator()),
+        const SizedBox(height: 16),
+        Center(
+          child: BodyFigure(
+            levels: muscleLevels(levelByCategory),
+            mode: BodyFigureMode.recovery,
+            selectedId: _selectedId,
+            onMuscleTap: (id) {
+              setState(() => _selectedId = id);
+              _showDetail(bodyMuscles[id]!.category, muscleName: bodyMuscles[id]!.name);
+            },
+          ),
         ),
-      ),
+        const SizedBox(height: 12),
+        // Sin conexión y sin nada guardado: se dice, con la opción de reintentar
+        if (_error != null && data == null) ...[
+          Text(_error!, style: TextStyle(color: scheme.error)),
+          TextButton(onPressed: _load, child: const Text('Reintentar')),
+        ] else if (_error != null)
+          Text('Sin conexión: se ven los últimos datos cargados.', style: TextStyle(color: scheme.onSurfaceVariant)),
+        if (nothingTrained)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: scheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(10)),
+            child: const Text(
+              'No has entrenado en los últimos 7 días.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontWeight: FontWeight.w600),
+            ),
+          ),
+        const SizedBox(height: 12),
+        _legend(colors),
+        if (data != null && !nothingTrained) ...[
+          const SizedBox(height: 12),
+          for (final g in sorted)
+            InkWell(
+              onTap: () => _showDetail(g.category),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Row(
+                  children: [
+                    Icon(_stateIcons[g.state], size: 18, color: _iconColor(g.state, colors)),
+                    const SizedBox(width: 10),
+                    Text(
+                      categoryNames[g.category] ?? g.category,
+                      style: TextStyle(fontWeight: g.category == selectedCategory ? FontWeight.bold : FontWeight.normal),
+                    ),
+                    const SizedBox(width: 12),
+                    // El estado ocupa el resto, alineado a la derecha; si no cabe, baja de línea
+                    Expanded(child: Text(_status(g), textAlign: TextAlign.end, style: TextStyle(color: scheme.onSurfaceVariant))),
+                  ],
+                ),
+              ),
+            ),
+        ],
+        const SizedBox(height: 8),
+        Text(
+          'Orientativo: los grupos grandes (pecho, espalda, pierna) necesitan unas 72 h y los pequeños (hombro, brazo, core) unas 48 h.',
+          style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+        ),
+      ],
     );
+
+    if (widget.embedded) return content;
+    return Card(child: Padding(padding: const EdgeInsets.all(16), child: content));
   }
 }

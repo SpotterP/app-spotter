@@ -13,14 +13,17 @@ import 'body_figure.dart';
 // de cada grupo, la leyenda y, al tocar un músculo, el detalle de su grupo (GET /users/me/progress/muscles).
 // Guarda lo ya cargado de cada periodo: si se cae la conexión, la figura sigue con los datos que había.
 // Se vuelve a pedir sola cuando cambia refreshKey (la pantalla de progreso lo cambia al llegar un entrenamiento nuevo).
+// Con embedded, sale sin tarjeta ni título: la pone dentro otra tarjeta (la de Músculos del Progreso).
 class PeriodMusclesCard extends StatefulWidget {
   final Object refreshKey;
   // Cómo se piden los músculos. Por defecto, a la API con la sesión del usuario; los tests ponen la suya
   final Future<PeriodMuscles> Function(PeriodRange range)? loader;
   // La fecha de hoy. Por defecto la del dispositivo; los tests ponen la suya
   final DateTime Function() now;
+  // true: solo el contenido, sin la tarjeta ni el título
+  final bool embedded;
 
-  const PeriodMusclesCard({super.key, required this.refreshKey, this.loader, this.now = DateTime.now});
+  const PeriodMusclesCard({super.key, required this.refreshKey, this.loader, this.now = DateTime.now, this.embedded = false});
 
   @override
   State<PeriodMusclesCard> createState() => _PeriodMusclesCardState();
@@ -112,8 +115,7 @@ class _PeriodMusclesCardState extends State<PeriodMusclesCard> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(categoryNames[category] ?? category, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-              if (muscleName != null)
-                Text(muscleName, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+              if (muscleName != null) Text(muscleName, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
               const SizedBox(height: 12),
               if (group == null)
                 Text('No has trabajado ${categoryNames[category]?.toLowerCase() ?? category} $periodName.')
@@ -199,89 +201,89 @@ class _PeriodMusclesCardState extends State<PeriodMusclesCard> {
     // Los grupos entrenados, del que más series tiene al que menos. Cada grupo sale una sola vez
     final groups = [...?data?.groups]..sort((a, b) => b.sets.compareTo(a.sets));
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Músculos trabajados', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 12),
-            SegmentedButton<MusclePeriod>(
-              segments: const [
-                ButtonSegment(value: MusclePeriod.week, label: Text('Semana')),
-                ButtonSegment(value: MusclePeriod.month, label: Text('Mes')),
-              ],
-              selected: {_period},
-              showSelectedIcon: false,
-              onSelectionChanged: (s) => _setPeriod(s.first),
-            ),
-            if (_loading) const Padding(padding: EdgeInsets.only(top: 8), child: LinearProgressIndicator()),
-            const SizedBox(height: 16),
-            Center(
-              child: BodyFigure(
-                levels: muscleLevels(levelByCategory),
-                selectedId: _selectedId,
-                onMuscleTap: (id) {
-                  setState(() => _selectedId = id);
-                  _showDetail(bodyMuscles[id]!.category, muscleName: bodyMuscles[id]!.name);
-                },
-              ),
-            ),
-            const SizedBox(height: 12),
-            // Sin conexión y sin nada guardado de este periodo: se dice, con la opción de reintentar
-            if (_error != null && data == null) ...[
-              Text(_error!, style: TextStyle(color: scheme.error)),
-              TextButton(onPressed: _load, child: const Text('Reintentar')),
-            ] else if (_error != null)
-              Text('Sin conexión: se ven los últimos datos cargados.', style: TextStyle(color: scheme.onSurfaceVariant)),
-            if (data != null && data.isEmpty)
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(color: scheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(10)),
-                child: Text('No has entrenado $periodName.', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w600)),
-              ),
-            const SizedBox(height: 12),
-            _scale(colors),
-            if (groups.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              for (final group in groups)
-                InkWell(
-                  onTap: () => _showDetail(group.category),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    child: Row(
-                      children: [
-                        // El cardio no tiene músculo en la figura: va con un icono en vez de un color
-                        if (group.category == 'CARDIO')
-                          const Icon(Icons.directions_run, size: 14)
-                        else
-                          Container(
-                            width: 14,
-                            height: 14,
-                            decoration: BoxDecoration(
-                              color: colors.levelColor(levelByCategory[group.category] ?? 0),
-                              borderRadius: BorderRadius.circular(4),
-                              border: Border.all(color: scheme.outlineVariant),
-                            ),
-                          ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            categoryNames[group.category] ?? group.category,
-                            style: TextStyle(fontWeight: group.category == selectedCategory ? FontWeight.bold : FontWeight.normal),
-                          ),
-                        ),
-                        Text(_sets(group.sets)),
-                      ],
-                    ),
-                  ),
-                ),
-            ],
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (!widget.embedded) ...[
+          const Text('Músculos trabajados', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 12),
+        ],
+        SegmentedButton<MusclePeriod>(
+          segments: const [
+            ButtonSegment(value: MusclePeriod.week, label: Text('Semana')),
+            ButtonSegment(value: MusclePeriod.month, label: Text('Mes')),
           ],
+          selected: {_period},
+          showSelectedIcon: false,
+          onSelectionChanged: (s) => _setPeriod(s.first),
         ),
-      ),
+        if (_loading) const Padding(padding: EdgeInsets.only(top: 8), child: LinearProgressIndicator()),
+        const SizedBox(height: 16),
+        Center(
+          child: BodyFigure(
+            levels: muscleLevels(levelByCategory),
+            selectedId: _selectedId,
+            onMuscleTap: (id) {
+              setState(() => _selectedId = id);
+              _showDetail(bodyMuscles[id]!.category, muscleName: bodyMuscles[id]!.name);
+            },
+          ),
+        ),
+        const SizedBox(height: 12),
+        // Sin conexión y sin nada guardado de este periodo: se dice, con la opción de reintentar
+        if (_error != null && data == null) ...[
+          Text(_error!, style: TextStyle(color: scheme.error)),
+          TextButton(onPressed: _load, child: const Text('Reintentar')),
+        ] else if (_error != null)
+          Text('Sin conexión: se ven los últimos datos cargados.', style: TextStyle(color: scheme.onSurfaceVariant)),
+        if (data != null && data.isEmpty)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: scheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(10)),
+            child: Text('No has entrenado $periodName.', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w600)),
+          ),
+        const SizedBox(height: 12),
+        _scale(colors),
+        if (groups.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          for (final group in groups)
+            InkWell(
+              onTap: () => _showDetail(group.category),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Row(
+                  children: [
+                    // El cardio no tiene músculo en la figura: va con un icono en vez de un color
+                    if (group.category == 'CARDIO')
+                      const Icon(Icons.directions_run, size: 14)
+                    else
+                      Container(
+                        width: 14,
+                        height: 14,
+                        decoration: BoxDecoration(
+                          color: colors.levelColor(levelByCategory[group.category] ?? 0),
+                          borderRadius: BorderRadius.circular(4),
+                          border: Border.all(color: scheme.outlineVariant),
+                        ),
+                      ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        categoryNames[group.category] ?? group.category,
+                        style: TextStyle(fontWeight: group.category == selectedCategory ? FontWeight.bold : FontWeight.normal),
+                      ),
+                    ),
+                    Text(_sets(group.sets)),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ],
     );
+
+    if (widget.embedded) return content;
+    return Card(child: Padding(padding: const EdgeInsets.all(16), child: content));
   }
 }
