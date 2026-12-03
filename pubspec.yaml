@@ -21,6 +21,8 @@ dependencies:
   infinite_scroll_pagination: 6.0.0
   # intl: dar formato a los pesos y a las fechas igual en toda la app
   intl: 0.20.3
+  # path_drawing: leer los trazados SVG de la figura del cuerpo, para pintarlos y saber qué músculo se toca
+  path_drawing: ^1.0.1
   provider: ^6.1.5+1
   # regex_ui: el indicador de fortaleza de la contraseña y la lista de lo que le falta
   regex_ui: 1.1.1
@@ -40,6 +42,8 @@ flutter:
   # Los logos de Spotter (copiados de la web, webapp-spotter/public/logos)
   assets:
     - assets/logos/
+    # Los dibujos de la figura del cuerpo (frente y espalda), con un id por músculo
+    - assets/body/
 
   # Las tipografías de Spotter, las mismas que la web: Spotter Display para los títulos y
   # Hanken Grotesk para el texto. Flutter no lee .woff2, así que van en .ttf
