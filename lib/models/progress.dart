@@ -40,10 +40,12 @@ class SessionSet {
 
 // Un ejercicio de un entrenamiento con las series que se hicieron
 class SessionExercise {
+  // Id del ejercicio en el catálogo: sirve para saber qué ejercicio es al buscar "la última vez"
+  final String id;
   final String name;
   final List<SessionSet> sets;
 
-  SessionExercise({required this.name, required this.sets});
+  SessionExercise({this.id = '', required this.name, required this.sets});
 }
 
 // Un entrenamiento realizado (lo que devuelve GET /users/me/sessions).
@@ -68,6 +70,7 @@ class TrainingSession {
       startedAt: DateTime.parse(json['startedAt']).toLocal(),
       exercises: items
           .map((item) => SessionExercise(
+                id: item['exercise']['_id'] ?? '',
                 name: item['exercise']['name'] ?? '',
                 sets: (item['sets'] as List? ?? [])
                     .map((s) => SessionSet(reps: s['reps'] ?? 0, weight: s['weight'] ?? 0))
@@ -128,6 +131,16 @@ String formatDate(DateTime date) => DateFormat('d/M/y').format(date);
 // Lo usan el entrenamiento y el detalle de un entrenamiento, para que un peso se lea igual en las dos.
 // Lleva punto decimal ('en_US'); si algún día se quiere coma, basta con cambiarlo por 'es'.
 String formatWeight(num weight) => NumberFormat('0.##', 'en_US').format(weight);
+
+// Lo que hizo la última vez en un ejercicio. Si todas las series fueron iguales: "3 x 10 con 60 kg".
+// Si no, cada serie por separado: "10 con 60 kg, 8 con 65 kg". Hay que pasarle al menos una serie.
+String lastTimeText(List<SessionSet> sets) {
+  final first = sets.first;
+  final allEqual = sets.every((s) => s.reps == first.reps && s.weight == first.weight);
+
+  if (allEqual) return '${sets.length} x ${first.reps} con ${formatWeight(first.weight)} kg';
+  return sets.map((s) => '${s.reps} con ${formatWeight(s.weight)} kg').join(', ');
+}
 
 // Un día como texto AAAA-MM-DD. Es el mismo formato que manda la API en trainedDays,
 // así los días calculados aquí se pintan con formatDay igual que los del resumen.

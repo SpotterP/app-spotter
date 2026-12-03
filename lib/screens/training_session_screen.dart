@@ -39,12 +39,42 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
   // Temporizador de descanso entre series. Vive mientras dura el entrenamiento
   final _restTimer = RestTimer();
 
+  // Lo que hizo la última vez en cada ejercicio de la rutina (la clave es el id del ejercicio)
+  final Map<String, List<SessionSet>> _lastTime = {};
+
   @override
   void initState() {
     super.initState();
     _restTimer.load();
     // Con rutina, partimos de sus ejercicios y de lo que tenía previsto en cada uno
     _exercises = (widget.workout?.exercises ?? []).map((e) => ActiveExercise(exercise: e.exercise, plannedSets: e.sets, plannedReps: e.reps)).toList();
+    _loadLastTime();
+  }
+
+  // Pide el historial de la rutina y se queda con la última vez de cada ejercicio.
+  // Si falla o no hay historial no se enseña nada: el entrenamiento sigue igual.
+  Future<void> _loadLastTime() async {
+    final workout = widget.workout;
+    if (workout == null) return;
+
+    final auth = context.read<AuthProvider>();
+    List<TrainingSession> sessions;
+
+    try {
+      sessions = await WorkoutService.workoutHistory(auth, workout.id);
+    } on ApiException {
+      return;
+    }
+    if (!mounted) return;
+
+    setState(() {
+      // Vienen de la más nueva a la más antigua: la primera vez que sale un ejercicio es su última vez
+      for (final session in sessions) {
+        for (final item in session.exercises) {
+          if (item.id.isNotEmpty && item.sets.isNotEmpty) _lastTime.putIfAbsent(item.id, () => item.sets);
+        }
+      }
+    });
   }
 
   @override
@@ -149,6 +179,7 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
                       key: ValueKey(exercise.exercise.id),
                       exercise: exercise,
                       isCurrent: identical(exercise, current),
+                      lastSets: _lastTime[exercise.exercise.id],
                       onSetAdded: _onSetAdded,
                       onSetRemoved: _onSetRemoved,
                     ),
@@ -244,11 +275,14 @@ class _ExerciseCard extends StatefulWidget {
   // true si es el ejercicio que toca ahora
   final bool isCurrent;
 
+  // Las series de la última vez que se hizo este ejercicio en la rutina. Es null si no hay
+  final List<SessionSet>? lastSets;
+
   // Se llama al apuntar una serie y al quitarla
   final VoidCallback onSetAdded;
   final VoidCallback onSetRemoved;
 
-  const _ExerciseCard({super.key, required this.exercise, required this.isCurrent, required this.onSetAdded, required this.onSetRemoved});
+  const _ExerciseCard({super.key, required this.exercise, required this.isCurrent, required this.lastSets, required this.onSetAdded, required this.onSetRemoved});
 
   @override
   State<_ExerciseCard> createState() => _ExerciseCardState();
@@ -338,6 +372,11 @@ class _ExerciseCardState extends State<_ExerciseCard> {
                       ),
                     ],
                   )),
+                if (widget.lastSets != null)
+                  Text(
+                    'Última vez: ${lastTimeText(widget.lastSets!)}',
+                    style: TextStyle(color: scheme.onSurfaceVariant),
+                  ),
                 const SizedBox(height: 8),
                 // Las series ya apuntadas, cada una con un botón para quitarla
                 for (var i = 0; i < exercise.sets.length; i++)
