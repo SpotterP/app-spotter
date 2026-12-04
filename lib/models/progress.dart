@@ -56,8 +56,18 @@ class TrainingSession {
   final String? workoutId;
   final DateTime startedAt;
   final List<SessionExercise> exercises;
+  // Cómo se sintió el usuario: una nota y una valoración de 1 a 5. Son null en los entrenamientos que no las tienen
+  final String? note;
+  final int? rating;
 
-  TrainingSession({required this.id, required this.workoutId, required this.startedAt, required this.exercises});
+  TrainingSession({
+    required this.id,
+    required this.workoutId,
+    required this.startedAt,
+    required this.exercises,
+    this.note,
+    this.rating,
+  });
 
   // Los ejercicios llegan completos (populate), así que se lee su nombre.
   // Si un ejercicio ya no existe en el catálogo llega como null y se salta.
@@ -68,6 +78,8 @@ class TrainingSession {
       id: json['_id'] ?? '',
       workoutId: json['workout'],
       startedAt: DateTime.parse(json['startedAt']).toLocal(),
+      note: json['note'],
+      rating: json['rating'],
       exercises: items
           .map((item) => SessionExercise(
                 id: item['exercise']['_id'] ?? '',

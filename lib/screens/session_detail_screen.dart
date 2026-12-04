@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_rating_bar/flutter_rating_bar.dart';
 
 import '../models/progress.dart';
+import '../theme/app_colors.dart';
 
 // Detalle de un entrenamiento: sus ejercicios con las series que se hicieron.
 // Recibe el entrenamiento ya cargado, porque la lista de la API ya trae los ejercicios y las series.
@@ -18,6 +20,20 @@ class SessionDetailScreen extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         children: [
           Text(formatDate(session.startedAt), style: const TextStyle(fontSize: 16)),
+          // Las estrellas y la nota, solo si el entrenamiento las tiene (los antiguos no)
+          if (session.rating != null) ...[
+            const SizedBox(height: 8),
+            RatingBarIndicator(
+              rating: session.rating!.toDouble(),
+              itemCount: 5,
+              itemSize: 24,
+              itemBuilder: (_, __) => const Icon(Icons.star, color: AppColors.spot),
+            ),
+          ],
+          if (session.note != null) ...[
+            const SizedBox(height: 8),
+            Text(session.note!),
+          ],
           const SizedBox(height: 16),
           if (session.exercises.isEmpty) const Text('Este entrenamiento no tiene ejercicios'),
           for (final exercise in session.exercises)
