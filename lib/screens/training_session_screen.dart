@@ -11,6 +11,7 @@ import '../services/workout_service.dart';
 import '../theme/app_colors.dart';
 import '../widgets/rest_timer_panel.dart';
 import '../widgets/session_muscles_card.dart';
+import '../widgets/session_summary_dialog.dart';
 import 'exercise_picker_screen.dart';
 
 // Entrenamiento en curso. Si recibe una rutina, enseña sus ejercicios en orden con las series y
@@ -132,12 +133,23 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
       return;
     }
 
+    // Antes de guardar sale el resumen, donde se puede poner una nota y las estrellas
+    final summary = await showSessionSummary(context);
+    if (summary == null || !mounted) return;
+
     final auth = context.read<AuthProvider>();
     final messenger = ScaffoldMessenger.of(context);
     setState(() => _saving = true);
 
     try {
-      await WorkoutService.saveSession(auth, workoutId: widget.workout?.id, startedAt: _startedAt, exercises: _exercises);
+      await WorkoutService.saveSession(
+        auth,
+        workoutId: widget.workout?.id,
+        startedAt: _startedAt,
+        exercises: _exercises,
+        note: summary.note,
+        rating: summary.rating,
+      );
     } on ApiException catch (e) {
       if (!mounted) return;
       messenger.showSnackBar(SnackBar(content: Text(e.message)));

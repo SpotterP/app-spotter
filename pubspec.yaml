@@ -9,6 +9,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  # flutter_rating_bar: las estrellas para valorar un entrenamiento (de 1 a 5) y para verlas después
+  flutter_rating_bar: ^4.0.1
   # http: sustituye al fetch de React Native
   flutter_secure_storage: ^11.2.0
   # flutter_svg: pintar el logo de Spotter, que es un SVG (el mismo de la web)
