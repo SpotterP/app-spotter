@@ -75,6 +75,14 @@ Así corre con una API en memoria. Para probarlo contra el backend de verdad (ar
 flutter test test/app_flow_test.dart --dart-define=E2E=true --dart-define=API_URL=http://localhost:1337
 ```
 
+## Recordatorio de entreno
+
+En Perfil hay un interruptor "Recordatorio de entreno": al activarlo, el móvil avisa cada semana, a la hora elegida (18:00 por defecto), los días que hay alguna rutina en el Calendario, con el nombre de las rutinas. Son notificaciones locales (`flutter_local_notifications`), sin servidor. Si cambian los días en el Calendario, los avisos se reprograman al abrirlo.
+
+- Si el móvil no deja enviar avisos, la app lo dice y explica dónde darlos. En el navegador no se pueden programar, así que ahí sale un mensaje.
+- Los tests (`reminder_*_test.dart`) usan un móvil falso: comprueban qué avisos se programan, no que el sistema los enseñe. Eso solo se ve en un móvil o emulador.
+- Android lleva el desugaring y los permisos que pide el plugin (`android/app`). iOS no está configurado ni probado.
+
 ## Linter y hook de Git
 
 El linter es el de Dart: `flutter analyze` (con las reglas de `flutter_lints`, en `analysis_options.yaml`).

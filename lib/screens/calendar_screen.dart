@@ -5,12 +5,17 @@ import 'package:skeletonizer/skeletonizer.dart';
 import '../models/workout.dart';
 import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
+import '../services/local_reminder_notifier.dart';
+import '../services/reminder_service.dart';
 import '../services/workout_service.dart';
 
 // Pestaña "Calendario": enseña la semana con las rutinas de cada día.
 // Se puede asignar una rutina a un día o quitarla. Se guarda en el campo days de la rutina.
 class CalendarScreen extends StatefulWidget {
-  const CalendarScreen({super.key});
+  // El recordatorio de entreno, para que siga los días que cambien aquí. Por defecto usa los avisos del móvil
+  final ReminderService? reminders;
+
+  const CalendarScreen({super.key, this.reminders});
 
   @override
   State<CalendarScreen> createState() => _CalendarScreenState();
@@ -37,6 +42,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
         _workouts = workouts;
         _error = null;
       });
+      // Si el recordatorio está encendido, sus avisos se reprograman con los días de ahora
+      (widget.reminders ?? ReminderService(LocalReminderNotifier())).sync(workouts);
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() => _error = e.message);
