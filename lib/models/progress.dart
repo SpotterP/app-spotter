@@ -30,6 +30,57 @@ class Progress {
   }
 }
 
+// El récord de un ejercicio: su mejor peso y el día en que lo levantó
+class ProgressRecord {
+  final String exerciseId;
+  final String name;
+  final num weight;
+  final DateTime date;
+
+  ProgressRecord({required this.exerciseId, required this.name, required this.weight, required this.date});
+}
+
+// Lo que se levantó en una semana (repeticiones × peso de todas sus series). weekStart es el lunes de esa semana
+class WeekVolume {
+  final DateTime weekStart;
+  final num volume;
+
+  WeekVolume({required this.weekStart, required this.volume});
+}
+
+// Racha, récords y volumen por semana (lo que devuelve GET /users/me/progress/summary)
+class ProgressSummary {
+  // Días seguidos entrenando hasta hoy
+  final int streak;
+  // Del peso más alto al más bajo
+  final List<ProgressRecord> records;
+  // De la semana más antigua a la más reciente
+  final List<WeekVolume> weeks;
+
+  ProgressSummary({required this.streak, required this.records, required this.weeks});
+
+  // Sin ningún entrenamiento no hay nada que enseñar
+  bool get isEmpty => streak == 0 && records.isEmpty && weeks.isEmpty;
+
+  factory ProgressSummary.fromJson(Map<String, dynamic> json) {
+    return ProgressSummary(
+      streak: json['streak'] ?? 0,
+      records: (json['records'] as List? ?? [])
+          .map((r) => ProgressRecord(
+                exerciseId: r['exercise']?['_id'] ?? '',
+                name: r['exercise']?['name'] ?? '',
+                weight: r['weight'] ?? 0,
+                date: DateTime.parse(r['date']).toLocal(),
+              ))
+          .toList(),
+      // weekStart llega como AAAA-MM-DD: se lee como día local, sin saltar de día por la zona horaria
+      weeks: (json['weeks'] as List? ?? [])
+          .map((w) => WeekVolume(weekStart: DateTime.parse(w['weekStart']), volume: w['volume'] ?? 0))
+          .toList(),
+    );
+  }
+}
+
 // Una serie que hizo el usuario: repeticiones y peso en kg
 class SessionSet {
   final int reps;

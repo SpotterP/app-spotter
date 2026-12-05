@@ -12,6 +12,13 @@ class ProgressService {
     return Progress.fromJson(data['progress']);
   }
 
+  // GET /users/me/progress/summary. La racha de días, el récord de cada ejercicio y lo levantado cada semana
+  static Future<ProgressSummary> summary(AuthProvider auth) async {
+    final data = await auth.authorizedRequest('/users/me/progress/summary');
+
+    return ProgressSummary.fromJson(data['summary']);
+  }
+
   // GET /users/me/progress/exercises/:id. Récords y evolución del usuario en un ejercicio del catálogo.
   // Si nunca lo ha hecho, todo a 0 y sin puntos; si el ejercicio no existe, la API responde 404
   static Future<ExerciseStats> exerciseStats(AuthProvider auth, String exerciseId) async {
