@@ -14,9 +14,13 @@ import '../services/http_client.dart';
 // del usuario, que no son secretos, en SharedPreferences.
 class AuthProvider extends ChangeNotifier {
   // Sin argumentos usa la API de verdad; los tests le pasan su propia función
-  AuthProvider({ApiRequest? httpRequest}) : _httpRequest = httpRequest ?? request;
+  AuthProvider({ApiRequest? httpRequest, ApiUpload? httpUpload})
+      : _httpRequest = httpRequest ?? request,
+        _httpUpload = httpUpload ?? uploadFile;
 
   final ApiRequest _httpRequest;
+  // Cómo se sube un archivo (la foto de perfil)
+  final ApiUpload _httpUpload;
 
   // Almacenamiento seguro para los tokens
   final _storage = const FlutterSecureStorage();
@@ -217,6 +221,54 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
+  // Sube la foto de perfil (PUT /users/me/avatar) y guarda en la sesión el perfil que devuelve, con su avatarUrl.
+  // Devuelve el mensaje de error, o null si ha ido bien. Si la API la rechaza (422), la foto de antes se queda.
+  Future<String?> changeAvatar({required List<int> bytes, required String filename, required String contentType}) async {
+    try {
+      final data = await authorizedUpload('/users/me/avatar', bytes: bytes, filename: filename, contentType: contentType);
+
+      await _saveUser(User.fromJson(data['user']));
+      return null;
+    } on ApiException catch (e) {
+      return e.message;
+    } on FormatException catch (e) {
+      return e.message.toString();
+    }
+  }
+
+  // Quita la foto de perfil (DELETE /users/me/avatar). Devuelve el mensaje de error, o null si ha ido bien.
+  Future<String?> removeAvatar() async {
+    try {
+      await authorizedRequest('/users/me/avatar', method: 'DELETE');
+
+      final current = user;
+      if (current != null) {
+        // La API responde 204 sin cuerpo: el perfil es el de antes, sin la foto
+        await _saveUser(User(
+          id: current.id,
+          name: current.name,
+          email: current.email,
+          role: current.role,
+          weightKg: current.weightKg,
+          calorieGoal: current.calorieGoal,
+        ));
+      }
+      return null;
+    } on ApiException catch (e) {
+      return e.message;
+    }
+  }
+
+  // Guarda el perfil en la sesión y en el móvil, y avisa a las pantallas. Si se ha cerrado la sesión, no hace nada
+  Future<void> _saveUser(User updated) async {
+    if (user == null) return;
+
+    user = updated;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('user', jsonEncode(updated.toJson()));
+    notifyListeners();
+  }
+
   // Cambia la contraseña (PUT /users/me/password). Hay que dar la actual.
   // - Si la actual no es correcta, la API responde 400 y la sesión sigue abierta (wrongCurrent: true).
   //   No es un 401, así que no se intenta renovar el token ni se cierra la sesión.
@@ -276,12 +328,22 @@ class AuthProvider extends ChangeNotifier {
   // El access token del backend dura 15 minutos: si la API responde 401, pedimos uno nuevo
   // con el refresh token y repetimos la petición una vez. Si tampoco se puede renovar,
   // la sesión ha caducado y se cierra (la app vuelve al login).
-  Future<dynamic> authorizedRequest(String path, {String method = 'GET', Map<String, dynamic>? body}) async {
+  Future<dynamic> authorizedRequest(String path, {String method = 'GET', Map<String, dynamic>? body}) {
+    return _authorized((withToken) => _httpRequest(path, method: method, body: body, token: withToken));
+  }
+
+  // Lo mismo, para subir un archivo (PUT /users/me/avatar): con el token de la sesión y, si caduca, renovándolo
+  Future<dynamic> authorizedUpload(String path, {String method = 'PUT', required List<int> bytes, required String filename, required String contentType}) {
+    return _authorized((withToken) => _httpUpload(path, method: method, bytes: bytes, filename: filename, contentType: contentType, token: withToken));
+  }
+
+  // Lo que tienen en común las dos: `send` hace la petición con el token que se le da
+  Future<dynamic> _authorized(Future<dynamic> Function(String? token) send) async {
     // El token con el que sale esta petición, para saber luego si sigue siendo el de la sesión
     final sentToken = token;
 
     try {
-      return await _httpRequest(path, method: method, body: body, token: sentToken);
+      return await send(sentToken);
     } on ApiException catch (e) {
       if (e.status != 401 || refreshToken == null) rethrow;
 
@@ -291,13 +353,13 @@ class AuthProvider extends ChangeNotifier {
       // el día que el backend rote el refresh token la primera renovación dejaría sin valer
       // el que mandaría esta, y se cerraría la sesión sin motivo.
       if (token != sentToken) {
-        return _httpRequest(path, method: method, body: body, token: token);
+        return send(token);
       }
     }
 
     final fresh = await _renewToken();
 
-    return _httpRequest(path, method: method, body: body, token: fresh);
+    return send(fresh);
   }
 
   // Renueva el token una sola vez aunque la pidan varias peticiones a la vez: la primera

@@ -19,8 +19,12 @@ dependencies:
   form_builder_validators: 11.3.0
   get: ^4.7.3
   http: ^1.2.0
+  # http_parser: el tipo del archivo (image/jpeg...) que se manda al subir la foto de perfil
+  http_parser: ^4.0.2
   # infinite_scroll_pagination: la lista que carga más al hacer scroll (selector de ejercicios)
   infinite_scroll_pagination: 6.0.0
+  # image_picker: elegir la foto de perfil de la galería del móvil
+  image_picker: ^1.1.2
   # intl: dar formato a los pesos y a las fechas igual en toda la app
   intl: 0.20.3
   # path_drawing: leer los trazados SVG de la figura del cuerpo, para pintarlos y saber qué músculo se toca

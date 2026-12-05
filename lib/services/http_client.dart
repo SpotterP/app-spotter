@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
 
 import '../config/environment.dart';
 
@@ -58,7 +59,43 @@ Future<dynamic> request(
     );
   }
 
-  // Si la API responde con error (400, 404, 422...) leemos el mensaje
+  return _parseResponse(res);
+}
+
+// Sube un archivo a la API como un formulario con el campo "file" (multipart), con el método que se diga (PUT, POST).
+// Devuelve lo mismo que request(): el JSON de la respuesta, o null si no trae cuerpo.
+Future<dynamic> uploadFile(
+  String path, {
+  String method = 'PUT',
+  required List<int> bytes,
+  required String filename,
+  required String contentType,
+  String? token,
+}) async {
+  final url = Uri.parse('${Environment.apiUrl}$path');
+  final req = http.MultipartRequest(method, url)
+    ..headers['Accept'] = 'application/json'
+    ..files.add(http.MultipartFile.fromBytes('file', bytes, filename: filename, contentType: MediaType.parse(contentType)));
+  if (token != null) req.headers['Authorization'] = 'Bearer $token';
+
+  http.Response res;
+
+  try {
+    res = await http.Response.fromStream(await req.send());
+  } catch (_) {
+    // Igual que en request(): si no conecta, avisamos de que miren si el backend está arrancado
+    throw ApiException(
+      'No se puede conectar con la API en $url. ¿Está arrancado el backend (backend-spotter)?',
+      0,
+    );
+  }
+
+  return _parseResponse(res);
+}
+
+// Lee la respuesta de la API: si es un error (400, 404, 422...) lanza un ApiException con su mensaje
+// y si no, devuelve el JSON (o null si no trae cuerpo, como un 204)
+dynamic _parseResponse(http.Response res) {
   if (res.statusCode < 200 || res.statusCode >= 300) {
     String message = 'Error HTTP ${res.statusCode}';
     try {
