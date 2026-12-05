@@ -1,38 +1,12 @@
 import 'package:app_spotter/models/workout.dart';
 import 'package:app_spotter/services/local_reminder_notifier.dart';
 import 'package:app_spotter/services/reminder_service.dart';
-import 'package:app_spotter/utils/reminder_plan.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
-// Un móvil falso: apunta los avisos que le piden en vez de enseñarlos
-class FakeNotifier implements ReminderNotifier {
-  @override
-  bool isSupported = true;
-  bool allowed = true;
-  int cancelled = 0;
-  final scheduled = <String>[];
-
-  @override
-  Future<bool> requestPermission() async => allowed;
-
-  @override
-  Future<void> cancelAll() async {
-    cancelled++;
-    scheduled.clear();
-  }
-
-  @override
-  Future<void> scheduleWeekly(
-      {required ReminderSlot slot,
-      required int hour,
-      required int minute}) async {
-    scheduled.add(
-        '${slot.weekday} ${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')} ${slot.body}');
-  }
-}
+import 'helper/fake_reminder_notifier.dart';
 
 // El recordatorio de entreno: activarlo, apagarlo y los casos raros (tarjeta #102)
 void main() {
