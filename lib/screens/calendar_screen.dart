@@ -111,35 +111,41 @@ class _CalendarScreenState extends State<CalendarScreen> {
     );
   }
 
-  // Un día de la semana: su nombre, las rutinas asignadas (con una x para quitarlas)
-  // y un botón para asignar otra
+  // Un día de la semana: arriba su nombre y el botón para asignar otra rutina,
+  // y debajo las rutinas asignadas (con una x para quitarlas) con todo el ancho de la tarjeta.
+  // Así un nombre largo cabe entero en un móvil estrecho
   Widget _buildDay(String day, String label, List<Workout> workouts) {
     final ofDay = workouts.where((w) => w.days.contains(day)).toList();
 
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Row(
+        padding: const EdgeInsets.fromLTRB(12, 4, 4, 12),
+        child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SizedBox(width: 90, child: Text(label, style: const TextStyle(fontWeight: FontWeight.bold))),
-            Expanded(
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                children: [
-                  // El gris del texto apagado sale del tema para que se vea bien en claro y en oscuro
-                  if (ofDay.isEmpty) Text('Sin rutina', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-                  for (final workout in ofDay)
-                    InputChip(label: Text(workout.name), onDeleted: () => _remove(day, workout)),
-                ],
+            Row(
+              children: [
+                SizedBox(width: 90, child: Text(label, style: const TextStyle(fontWeight: FontWeight.bold))),
+                // El gris del texto apagado sale del tema para que se vea bien en claro y en oscuro
+                if (ofDay.isEmpty) Expanded(child: Text('Sin rutina', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant))) else const Spacer(),
+                IconButton(
+                  icon: const Icon(Icons.add),
+                  tooltip: 'Asignar rutina',
+                  onPressed: () => _assign(day, workouts),
+                ),
+              ],
+            ),
+            if (ofDay.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    for (final workout in ofDay) InputChip(label: Text(workout.name), onDeleted: () => _remove(day, workout)),
+                  ],
+                ),
               ),
-            ),
-            IconButton(
-              icon: const Icon(Icons.add),
-              tooltip: 'Asignar rutina',
-              onPressed: () => _assign(day, workouts),
-            ),
           ],
         ),
       ),
