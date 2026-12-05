@@ -1,4 +1,5 @@
 import '../models/friend.dart';
+import '../models/muscle_comparison.dart';
 import '../providers/auth_provider.dart';
 
 // Llamadas a la API de los amigos del usuario.
@@ -19,6 +20,14 @@ class FriendService {
   // POST /users/me/friends/:requestId/accept. Acepta una solicitud que me han enviado
   static Future<void> accept(AuthProvider auth, String requestId) async {
     await auth.authorizedRequest('/users/me/friends/$requestId/accept', method: 'POST');
+  }
+
+  // GET /users/me/friends/:friendId/compare?days=. El volumen de cada músculo, el mío y el de mi amiga, en los últimos días.
+  // 404 si no son amigas, 422 si los días no valen
+  static Future<MuscleComparison> compare(AuthProvider auth, String friendId, int days) async {
+    final data = await auth.authorizedRequest('/users/me/friends/$friendId/compare?days=$days');
+
+    return MuscleComparison.fromJson(data['comparison'] as Map<String, dynamic>);
   }
 
   // DELETE /users/me/friends/:friendId. Quita a una amiga (el id es el del usuario amigo)
