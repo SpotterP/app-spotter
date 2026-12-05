@@ -15,6 +15,7 @@ import '../utils/initials.dart';
 import '../widgets/reminder_card.dart';
 import 'change_password_screen.dart';
 import 'delete_account_screen.dart';
+import 'friends_screen.dart';
 import 'meals_screen.dart';
 import 'profile_edit_screen.dart';
 
@@ -244,6 +245,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
             onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MealsScreen())),
             icon: const Icon(Icons.restaurant_outlined),
             label: const Text('Comidas'),
+          ),
+          const SizedBox(height: 8),
+          // Añadir amigos por email y ver quién es amiga
+          OutlinedButton.icon(
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FriendsScreen())),
+            icon: const Icon(Icons.group_outlined),
+            label: const Text('Amigos'),
           ),
           const SizedBox(height: 8),
           // Llevarse los datos: todo en JSON o los entrenamientos en CSV
