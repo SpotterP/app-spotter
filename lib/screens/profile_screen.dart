@@ -5,6 +5,8 @@ import '../models/progress.dart';
 import '../providers/auth_provider.dart';
 import '../providers/theme_provider.dart';
 import '../services/avatar_picker.dart';
+import '../services/export_service.dart';
+import '../services/http_client.dart';
 import '../services/local_reminder_notifier.dart';
 import '../services/reminder_service.dart';
 import '../services/workout_service.dart';
@@ -24,8 +26,10 @@ class ProfileScreen extends StatefulWidget {
   final AvatarPicker? pickAvatar;
   // El recordatorio de entreno. Por defecto usa los avisos del móvil; los tests ponen uno falso
   final ReminderService? reminders;
+  // Cómo se entrega el archivo con los datos. Por defecto, el menú de compartir del móvil; los tests ponen el suyo
+  final FileSharer? shareFile;
 
-  const ProfileScreen({super.key, this.pickAvatar, this.reminders});
+  const ProfileScreen({super.key, this.pickAvatar, this.reminders, this.shareFile});
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -34,6 +38,8 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> {
   // true mientras se sube o se quita la foto
   bool _savingPhoto = false;
+  // true mientras se descargan los datos
+  bool _downloading = false;
   late final ReminderService _reminders = widget.reminders ?? ReminderService(LocalReminderNotifier());
 
   @override
@@ -42,6 +48,46 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final auth = context.read<AuthProvider>();
     // Esperamos a que termine de construirse la pantalla antes de llamar a la API
     Future.microtask(() => auth.loadProfile());
+  }
+
+  // Pregunta en qué formato quiere los datos, los descarga (GET /users/me/export) y abre el menú de compartir.
+  // Si falla (sin conexión...), avisa y se puede volver a intentar
+  Future<void> _downloadData() async {
+    final format = await showModalBottomSheet<ExportFormat>(
+      context: context,
+      builder: (_) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final f in ExportFormat.values)
+              ListTile(
+                leading: const Icon(Icons.description_outlined),
+                title: Text(f.label),
+                subtitle: Text(f.description),
+                onTap: () => Navigator.of(context).pop(f),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (format == null || !mounted) return;
+
+    final auth = context.read<AuthProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _downloading = true);
+
+    try {
+      final file = await ExportService.download(auth, format);
+      await (widget.shareFile ?? shareExportFile)(file);
+    } on ApiException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('No se han podido descargar tus datos: ${e.message}')));
+    } catch (_) {
+      // El archivo ya se ha descargado, pero el móvil no ha podido abrir el menú de compartir
+      messenger.showSnackBar(const SnackBar(content: Text('Se han descargado tus datos, pero no se ha podido compartir el archivo')));
+    }
+
+    if (!mounted) return;
+    setState(() => _downloading = false);
   }
 
   // Las iniciales del nombre, para cuando no hay foto
@@ -198,6 +244,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
             onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MealsScreen())),
             icon: const Icon(Icons.restaurant_outlined),
             label: const Text('Comidas'),
+          ),
+          const SizedBox(height: 8),
+          // Llevarse los datos: todo en JSON o los entrenamientos en CSV
+          OutlinedButton.icon(
+            onPressed: _downloading ? null : _downloadData,
+            icon: const Icon(Icons.download_outlined),
+            label: Text(_downloading ? 'Descargando…' : 'Descargar mis datos'),
           ),
           const SizedBox(height: 24),
           // Avisar los días que hay rutina

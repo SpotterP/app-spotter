@@ -94,6 +94,32 @@ Future<dynamic> uploadFile(
   return _parseResponse(res);
 }
 
+// Descarga un archivo de la API (GET) y devuelve sus bytes tal cual, sin leerlos como JSON (puede ser un CSV).
+// Si la API responde con un error, lanza un ApiException con su mensaje, igual que request().
+Future<List<int>> downloadFile(String path, {String? token}) async {
+  final url = Uri.parse('${Environment.apiUrl}$path');
+  final headers = <String, String>{
+    if (token != null) 'Authorization': 'Bearer $token',
+  };
+
+  http.Response res;
+
+  try {
+    res = await http.get(url, headers: headers);
+  } catch (_) {
+    // Igual que en request(): si no conecta, avisamos de que miren si el backend está arrancado
+    throw ApiException(
+      'No se puede conectar con la API en $url. ¿Está arrancado el backend (backend-spotter)?',
+      0,
+    );
+  }
+
+  // Si es un error, esto lanza el ApiException; si va bien, no hay nada más que leer
+  if (res.statusCode < 200 || res.statusCode >= 300) _parseResponse(res);
+
+  return res.bodyBytes;
+}
+
 // Lee la respuesta de la API: si es un error (400, 404, 422...) lanza un ApiException con su mensaje
 // y si no, devuelve el JSON (o null si no trae cuerpo, como un 204)
 dynamic _parseResponse(http.Response res) {

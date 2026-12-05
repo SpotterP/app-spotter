@@ -14,13 +14,16 @@ import '../services/http_client.dart';
 // del usuario, que no son secretos, en SharedPreferences.
 class AuthProvider extends ChangeNotifier {
   // Sin argumentos usa la API de verdad; los tests le pasan su propia función
-  AuthProvider({ApiRequest? httpRequest, ApiUpload? httpUpload})
+  AuthProvider({ApiRequest? httpRequest, ApiUpload? httpUpload, ApiDownload? httpDownload})
       : _httpRequest = httpRequest ?? request,
-        _httpUpload = httpUpload ?? uploadFile;
+        _httpUpload = httpUpload ?? uploadFile,
+        _httpDownload = httpDownload ?? downloadFile;
 
   final ApiRequest _httpRequest;
   // Cómo se sube un archivo (la foto de perfil)
   final ApiUpload _httpUpload;
+  // Cómo se descarga un archivo (los datos del usuario)
+  final ApiDownload _httpDownload;
 
   // Almacenamiento seguro para los tokens
   final _storage = const FlutterSecureStorage();
@@ -355,7 +358,12 @@ class AuthProvider extends ChangeNotifier {
     return _authorized((withToken) => _httpUpload(path, method: method, bytes: bytes, filename: filename, contentType: contentType, token: withToken));
   }
 
-  // Lo que tienen en común las dos: `send` hace la petición con el token que se le da
+  // Lo mismo, para descargar un archivo (GET /users/me/export): con el token de la sesión y, si caduca, renovándolo
+  Future<List<int>> authorizedDownload(String path) async {
+    return await _authorized((withToken) => _httpDownload(path, token: withToken)) as List<int>;
+  }
+
+  // Lo que tienen en común las tres: `send` hace la petición con el token que se le da
   Future<dynamic> _authorized(Future<dynamic> Function(String? token) send) async {
     // El token con el que sale esta petición, para saber luego si sigue siendo el de la sesión
     final sentToken = token;
