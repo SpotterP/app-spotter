@@ -50,6 +50,8 @@ class SessionDetailScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(exercise.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+                    // Sin el peso del usuario no hay calorías, y el aviso ya sale arriba, una sola vez
+                    if (exercise.caloriesBurned != null) Text('${exercise.caloriesBurned} kcal'),
                     const SizedBox(height: 8),
                     // Una línea por serie: "Serie 1: 10 repeticiones con 60 kg"
                     for (var i = 0; i < exercise.sets.length; i++)
