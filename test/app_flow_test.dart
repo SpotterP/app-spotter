@@ -1,0 +1,277 @@
+// Este archivo usa widgets de material.dart, que Flutter 3.50 marca como obsoleto (el mismo aviso que
+// tiene el resto de la app). Se silencia aquí para que este test no sume incidencias nuevas.
+// ignore_for_file: deprecated_member_use
+
+import 'dart:io';
+
+import 'package:app_spotter/main.dart';
+import 'package:app_spotter/providers/auth_provider.dart';
+import 'package:app_spotter/services/http_client.dart';
+import 'package:app_spotter/screens/session_detail_screen.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+// El recorrido de Marta por la app entera, tocando las pantallas como ella: entra, empieza la rutina Pierna,
+// apunta una serie, termina, vuelve a abrir la app y ve el entreno en Progreso y su detalle.
+//
+// Por defecto el test usa una API en memoria, así que corre siempre con `flutter test`. Con --dart-define=E2E=true
+// usa la API de verdad (el backend con el seed): ver "Probar el recorrido completo" en el README.
+const _e2e = bool.fromEnvironment('E2E');
+
+void main() {
+  // ---- La API en memoria: lo justo del backend con el seed (user@example.com y su rutina Pierna) ----
+  const pierna = {
+    '_id': 'w-pierna',
+    'name': 'Pierna',
+    'days': <String>[],
+    'exercises': [
+      {
+        'exercise': {
+          '_id': 'e-sentadilla',
+          'name': 'Sentadilla',
+          'category': 'LEGS'
+        },
+        'sets': 4,
+        'reps': 10
+      },
+      {
+        'exercise': {
+          '_id': 'e-prensa',
+          'name': 'Prensa de piernas',
+          'category': 'LEGS'
+        },
+        'sets': 3,
+        'reps': 12
+      },
+    ],
+  };
+  const marta = {
+    '_id': 'u1',
+    'name': 'Usuario',
+    'email': 'user@example.com',
+    'role': 'USER'
+  };
+
+  late List<Map<String, dynamic>> sessions;
+
+  Future<dynamic> fakeApi(String path,
+      {String method = 'GET',
+      Map<String, dynamic>? body,
+      String? token}) async {
+    final route = path.split('?').first;
+
+    if (route == '/auth/login') {
+      if (body!['email'] == 'user@example.com' &&
+          body['password'] == 'seminari7') {
+        return {'token': 't', 'refreshToken': 'r', 'user': marta};
+      }
+      throw ApiException('Email o contraseña incorrectos', 401);
+    }
+    if (route == '/users/me') return {'user': marta};
+    if (route == '/users/me/workouts') {
+      return {
+        'workouts': [pierna]
+      };
+    }
+    if (route == '/users/me/workouts/w-pierna/history') {
+      return {'sessions': sessions};
+    }
+    if (route == '/users/me/sessions' && method == 'POST') {
+      final exercises = [
+        for (final item in body!['exercises'] as List)
+          {
+            'exercise': (pierna['exercises'] as List)
+                .map((e) => e['exercise'])
+                .firstWhere((e) => e['_id'] == item['exercise']),
+            'sets': item['sets'],
+          },
+      ];
+      sessions.insert(0, {
+        '_id': 's${sessions.length + 1}',
+        'workout': body['workout'],
+        'startedAt': body['startedAt'],
+        'finishedAt': body['finishedAt'],
+        'exercises': exercises
+      });
+      return {'session': sessions.first};
+    }
+    if (route == '/users/me/sessions') {
+      return {
+        'sessions': sessions,
+        'pagination': {
+          'page': 1,
+          'limit': 100,
+          'total': sessions.length,
+          'totalPages': 1,
+          'hasNextPage': false
+        }
+      };
+    }
+    if (route == '/users/me/progress') {
+      return {
+        'progress': {
+          'totalSessions': sessions.length,
+          'trainedDays': [
+            for (final s in sessions)
+              (s['startedAt'] as String).substring(0, 10)
+          ],
+          'exercises': sessions.isEmpty
+              ? []
+              : [
+                  {
+                    'exercise': {'_id': 'e-sentadilla', 'name': 'Sentadilla'},
+                    'timesDone': sessions.length
+                  }
+                ],
+        },
+      };
+    }
+    if (route == '/users/me/progress/summary') {
+      return {
+        'summary': {
+          'streak': sessions.isEmpty ? 0 : 1,
+          'records': [],
+          'weeks': []
+        }
+      };
+    }
+    if (route == '/users/me/progress/muscles') {
+      return {
+        'muscles': {
+          'from': '2026-12-01T00:00:00.000Z',
+          'to': '2026-12-08T00:00:00.000Z',
+          'totalSessions': sessions.length,
+          'groups': []
+        }
+      };
+    }
+    if (route == '/users/me/meals') {
+      return {'date': '2026-12-05', 'meals': [], 'totalCalories': 0};
+    }
+
+    throw ApiException('La API en memoria no conoce $method $path', 404);
+  }
+
+  // Una sesión nueva, como cuando se abre la app: con la API en memoria o con la de verdad
+  AuthProvider newAuth() =>
+      _e2e ? AuthProvider() : AuthProvider(httpRequest: fakeApi);
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    FlutterSecureStorage.setMockInitialValues({});
+    sessions = [];
+    // Con la API de verdad hace falta red: flutter test la bloquea por defecto
+    if (_e2e) HttpOverrides.global = null;
+  });
+
+  // Deja correr el reloj del test hasta que aparezca lo que se busca. Con la API de verdad también da tiempo a la red
+  Future<void> waitFor(WidgetTester tester, Finder finder,
+      {int tries = 200}) async {
+    for (var i = 0; i < tries; i++) {
+      if (finder.evaluate().isNotEmpty) return;
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(finder, findsWidgets, reason: 'la pantalla no llegó a enseñar esto');
+  }
+
+  Future<void> openApp(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(800, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(MyApp(auth: newAuth()));
+  }
+
+  // Cierra la app: se quitan las pantallas, y con ellas sus conexiones y temporizadores
+  Future<void> closeApp(WidgetTester tester) =>
+      tester.pumpWidget(const SizedBox());
+
+  Future<void> logIn(WidgetTester tester, String password) async {
+    await waitFor(tester, find.text('Iniciar sesión'));
+    await tester.enterText(
+        find.widgetWithText(TextField, 'Email'), 'user@example.com');
+    await tester.enterText(
+        find.widgetWithText(TextField, 'Contraseña'), password);
+    await tester.tap(find.text('Iniciar sesión'));
+    await tester.pump();
+  }
+
+  // Toca una pestaña de la barra de abajo
+  Future<void> goToTab(WidgetTester tester, String label) async {
+    await tester.tap(find.descendant(
+        of: find.byType(NavigationBar), matching: find.text(label)));
+    await tester.pump();
+  }
+
+  testWidgets(
+      'el recorrido de Marta: entra, entrena Pierna, termina y ve su entreno en Progreso y en su detalle',
+      (tester) async {
+    await openApp(tester);
+
+    // Entra con su cuenta
+    await logIn(tester, 'seminari7');
+    await waitFor(tester, find.text('Empezar entrenamiento'));
+
+    // Empieza la rutina Pierna
+    await tester.tap(find.text('Empezar entrenamiento'));
+    await waitFor(tester, find.text('Pierna'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Pierna').last);
+    await waitFor(tester, find.text('Sentadilla'));
+    await tester.pump(const Duration(
+        seconds: 1)); // acaba la animación de entrada de la pantalla
+
+    // Apunta una serie de la sentadilla: 10 repeticiones (las previstas) con 60 kg
+    await tester.enterText(
+        find.widgetWithText(TextField, 'Peso (kg)').first, '60');
+    await tester.tap(find.byTooltip('Añadir serie').first);
+    await waitFor(
+        tester, find.textContaining('Serie 1: 10 repeticiones con 60 kg'));
+
+    // Termina: el resumen y Guardar
+    await tester.tap(find.text('Finalizar'));
+    await waitFor(tester, find.text('Guardar'));
+    await tester.tap(find.text('Guardar'));
+    await waitFor(tester, find.text('Empezar entrenamiento'));
+
+    // Cierra la app y la vuelve a abrir: la sesión sigue y el entreno está guardado
+    await closeApp(tester);
+    await openApp(tester);
+    await waitFor(tester, find.text('Empezar entrenamiento'));
+
+    // En Progreso sale su entreno de Pierna
+    await goToTab(tester, 'Progreso');
+    final entreno = find.widgetWithText(ListTile, 'Pierna');
+    await waitFor(tester, entreno);
+
+    // Y abre su detalle: el ejercicio y la serie que apuntó
+    await tester.ensureVisible(entreno);
+    await tester.tap(entreno);
+    await waitFor(tester, find.text('60 kg ★ Mejor serie'));
+    final detalle = find.byType(SessionDetailScreen);
+    expect(find.descendant(of: detalle, matching: find.text('Sentadilla')),
+        findsOneWidget);
+    expect(find.descendant(of: detalle, matching: find.text('10')),
+        findsOneWidget);
+
+    await closeApp(tester);
+  });
+
+  testWidgets(
+      'con una contraseña mala se ve el mensaje de error y no pasa de la pantalla de entrada',
+      (tester) async {
+    await openApp(tester);
+
+    await logIn(tester, 'contraseña-mala');
+    await waitFor(tester, find.text('Email o contraseña incorrectos'));
+
+    expect(find.text('Iniciar sesión'), findsOneWidget);
+    expect(find.text('Empezar entrenamiento'), findsNothing);
+
+    await closeApp(tester);
+  });
+}

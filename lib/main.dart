@@ -19,7 +19,11 @@ void main() {
 }
 
 class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+  // La sesión con la que arranca la app. Normalmente no se pasa y se crea la de verdad; los tests de recorrido
+  // le pasan una con su propia API (o la de verdad apuntando a un backend de pruebas)
+  final AuthProvider? auth;
+
+  const MyApp({super.key, this.auth});
 
   @override
   Widget build(BuildContext context) {
@@ -28,7 +32,7 @@ class MyApp extends StatelessWidget {
     // lo que se guardó la última vez.
     return MultiProvider(
       providers: [
-        ChangeNotifierProvider(create: (_) => AuthProvider()..loadSession()),
+        ChangeNotifierProvider(create: (_) => (auth ?? AuthProvider())..loadSession()),
         ChangeNotifierProvider(create: (_) => ThemeProvider()..loadTheme()),
       ],
       // Consumer vuelve a pintar la app cada vez que el usuario cambia de tema
