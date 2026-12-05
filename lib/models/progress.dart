@@ -108,6 +108,8 @@ class TrainingSession {
   // Id de la rutina que se hizo. Es null si el entrenamiento se empezó de cero ("Entrenamiento libre")
   final String? workoutId;
   final DateTime startedAt;
+  // Cuándo terminó. Sirve para la duración; es null si la API no lo manda
+  final DateTime? finishedAt;
   final List<SessionExercise> exercises;
   // Cómo se sintió el usuario: una nota y una valoración de 1 a 5. Son null en los entrenamientos que no las tienen
   final String? note;
@@ -120,6 +122,7 @@ class TrainingSession {
     required this.workoutId,
     required this.startedAt,
     required this.exercises,
+    this.finishedAt,
     this.note,
     this.rating,
     this.caloriesBurned,
@@ -134,6 +137,7 @@ class TrainingSession {
       id: json['_id'] ?? '',
       workoutId: json['workout'],
       startedAt: DateTime.parse(json['startedAt']).toLocal(),
+      finishedAt: json['finishedAt'] == null ? null : DateTime.parse(json['finishedAt']).toLocal(),
       note: json['note'],
       rating: json['rating'],
       caloriesBurned: json['caloriesBurned'] is num ? (json['caloriesBurned'] as num).round() : null,
@@ -196,6 +200,9 @@ class SessionsPage {
 
 // Enseña una fecha como día/mes/año ("5/3/2026")
 String formatDate(DateTime date) => DateFormat('d/M/y').format(date);
+
+// Enseña la hora como horas:minutos ("18:05")
+String formatTime(DateTime date) => DateFormat('HH:mm').format(date);
 
 // Enseña un peso en kg sin decimales de más: "60" en vez de "60.0", y "12.5" tal cual (máximo 2 decimales).
 // Lo usan el entrenamiento y el detalle de un entrenamiento, para que un peso se lea igual en las dos.

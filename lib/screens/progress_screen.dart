@@ -41,6 +41,8 @@ class _ProgressScreenState extends State<ProgressScreen> {
   // Nombre de cada rutina por su id, para enseñar la rutina de cada entrenamiento
   Map<String, String> _workoutNames = {};
   String? _error;
+  // La rutina elegida para filtrar la lista: null son todas, 'free' son los entrenamientos sin rutina
+  String? _filter;
 
   // Historial paginado: pide las páginas al backend y las junta sin repetir ni perder sesiones
   SessionsPager? _pager;
@@ -148,12 +150,19 @@ class _ProgressScreenState extends State<ProgressScreen> {
     return _workoutNames[session.workoutId] ?? 'Rutina borrada';
   }
 
+  // Clave de filtro de un entrenamiento: su rutina, o 'free' si no tiene
+  String _filterKey(TrainingSession session) => session.workoutId ?? 'free';
+
   @override
   Widget build(BuildContext context) {
     final progress = _progress;
     final loading = progress == null;
     // Con datos de mentira mientras carga, y con los de verdad cuando llegan
     final sessions = loading ? _fakeSessions : _sessions;
+    // Las rutinas que aparecen en el historial, para el selector. Si la elegida ya no está, se ven todas
+    final filterKeys = {for (final session in sessions) _filterKey(session)}.toList();
+    final filter = filterKeys.contains(_filter) ? _filter : null;
+    final shown = filter == null ? sessions : sessions.where((s) => _filterKey(s) == filter).toList();
 
     return Scaffold(
       appBar: AppBar(
@@ -199,14 +208,29 @@ class _ProgressScreenState extends State<ProgressScreen> {
                   const Text('Entrenamientos', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 8),
                   if (sessions.isEmpty) const Text('Todavía no has hecho ningún entrenamiento'),
-                  for (final session in sessions)
+                  if (!loading && filterKeys.length > 1)
+                    DropdownButton<String?>(
+                      isExpanded: true,
+                      value: filter,
+                      hint: const Text('Rutina'),
+                      items: [
+                        const DropdownMenuItem(value: null, child: Text('Todas las rutinas')),
+                        for (final key in filterKeys)
+                          DropdownMenuItem(
+                            value: key,
+                            child: Text(key == 'free' ? 'Entrenamiento libre' : (_workoutNames[key] ?? 'Rutina borrada')),
+                          ),
+                      ],
+                      onChanged: (value) => setState(() => _filter = value),
+                    ),
+                  for (final session in shown)
                     Card(
                       child: ListTile(
                         title: Text(_routineName(session)),
                         subtitle: Text(formatDate(session.startedAt)),
                         trailing: const Icon(Icons.chevron_right),
                         onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                          builder: (_) => SessionDetailScreen(session: session, routineName: _routineName(session)),
+                          builder: (_) => SessionDetailScreen(session: session, routineName: _routineName(session), allSessions: _sessions),
                         )),
                       ),
                     ),
