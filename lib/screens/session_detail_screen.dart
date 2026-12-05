@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_rating_bar/flutter_rating_bar.dart';
 
 import '../models/progress.dart';
+import '../models/soreness.dart';
 import '../theme/app_colors.dart';
 import '../utils/session_stats.dart';
 
@@ -51,6 +52,12 @@ class SessionDetailScreen extends StatelessWidget {
           if (session.note != null) ...[
             const SizedBox(height: 8),
             Text(session.note!),
+          ],
+          // Las molestias que anotó al terminar, solo si el entrenamiento las tiene (los antiguos no)
+          if (session.soreness.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            const Text('Molestias', style: TextStyle(fontWeight: FontWeight.bold)),
+            for (final item in sortedSoreness(session.soreness)) Text('${sorenessGroupName(item.category)} ${item.level} de 5'),
           ],
           const SizedBox(height: 8),
           // Las calorías son aproximadas. Sin el peso del usuario no se pueden calcular, y se le avisa

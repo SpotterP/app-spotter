@@ -1,4 +1,5 @@
 import '../models/progress.dart';
+import '../models/soreness.dart';
 import '../models/training.dart';
 import '../models/workout.dart';
 import '../providers/auth_provider.dart';
@@ -115,6 +116,7 @@ class WorkoutService {
     required List<ActiveExercise> exercises,
     String? note,
     int? rating,
+    List<Soreness> soreness = const [],
   }) async {
     await auth.authorizedRequest(
       '/users/me/sessions',
@@ -126,6 +128,8 @@ class WorkoutService {
         // La nota y la valoración son opcionales: si el usuario no las pone, no se mandan
         if (note != null) 'note': note,
         if (rating != null) 'rating': rating,
+        // Las molestias solo se mandan si hay alguna
+        if (soreness.isNotEmpty) 'soreness': [for (final s in soreness) s.toJson()],
         'exercises': [
           for (final e in exercises)
             if (e.sets.isNotEmpty)
