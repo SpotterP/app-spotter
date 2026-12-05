@@ -149,6 +149,7 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
         exercises: _exercises,
         note: summary.note,
         rating: summary.rating,
+        soreness: summary.soreness,
       );
     } on ApiException catch (e) {
       if (!mounted) return;

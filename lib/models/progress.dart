@@ -1,5 +1,7 @@
 import 'package:intl/intl.dart';
 
+import 'soreness.dart';
+
 // Un ejercicio hecho, con las veces que se ha hecho (dentro del resumen de progreso)
 class ProgressExercise {
   // Id del ejercicio en el catálogo: hace falta para pedir sus estadísticas
@@ -116,6 +118,8 @@ class TrainingSession {
   final int? rating;
   // Calorías aproximadas del entreno. Es null si el usuario no ha puesto su peso
   final int? caloriesBurned;
+  // Los grupos que dolían al terminar. Va vacía en los entrenamientos que no tienen molestias
+  final List<Soreness> soreness;
 
   TrainingSession({
     required this.id,
@@ -126,6 +130,7 @@ class TrainingSession {
     this.note,
     this.rating,
     this.caloriesBurned,
+    this.soreness = const [],
   });
 
   // Los ejercicios llegan completos (populate), así que se lee su nombre.
@@ -140,6 +145,7 @@ class TrainingSession {
       finishedAt: json['finishedAt'] == null ? null : DateTime.parse(json['finishedAt']).toLocal(),
       note: json['note'],
       rating: json['rating'],
+      soreness: Soreness.listFromJson(json['soreness']),
       caloriesBurned: json['caloriesBurned'] is num ? (json['caloriesBurned'] as num).round() : null,
       exercises: items
           .map((item) => SessionExercise(
