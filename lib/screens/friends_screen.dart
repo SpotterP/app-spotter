@@ -1,0 +1,192 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../models/friend.dart';
+import '../providers/auth_provider.dart';
+import '../services/friend_service.dart';
+import '../services/http_client.dart';
+
+// Amigos: el usuario añade a alguien por su email, acepta las solicitudes que le llegan
+// y ve a quién tiene de amigo. Se llega desde el Perfil.
+class FriendsScreen extends StatefulWidget {
+  const FriendsScreen({super.key});
+
+  @override
+  State<FriendsScreen> createState() => _FriendsScreenState();
+}
+
+class _FriendsScreenState extends State<FriendsScreen> {
+  final _emailController = TextEditingController();
+
+  FriendsData? _data;
+  bool _loading = true;
+  bool _sending = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    super.dispose();
+  }
+
+  // Mensaje legible de un fallo de la API
+  String _message(Object e, String fallback) => e is ApiException ? e.message : fallback;
+
+  Future<void> _load() async {
+    final auth = context.read<AuthProvider>();
+
+    try {
+      final data = await FriendService.list(auth);
+      if (!mounted) return;
+      setState(() {
+        _data = data;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = _message(e, 'No se han podido cargar tus amigos');
+        _loading = false;
+      });
+    }
+  }
+
+  Future<void> _send() async {
+    final email = _emailController.text.trim();
+    if (email.isEmpty) return;
+
+    final auth = context.read<AuthProvider>();
+    setState(() {
+      _sending = true;
+      _error = null;
+    });
+
+    try {
+      await FriendService.sendRequest(auth, email);
+      if (!mounted) return;
+      _emailController.clear();
+      setState(() => _sending = false);
+      await _load();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = _message(e, 'No se ha podido enviar la solicitud');
+        _sending = false;
+      });
+    }
+  }
+
+  Future<void> _accept(FriendRequest request) async {
+    final auth = context.read<AuthProvider>();
+
+    try {
+      await FriendService.accept(auth, request.id);
+      if (!mounted) return;
+      setState(() => _error = null);
+      await _load();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = _message(e, 'No se ha podido aceptar la solicitud'));
+    }
+  }
+
+  // Antes de quitar a una amiga pide confirmación
+  Future<void> _remove(Friend friend) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Quitar amiga'),
+        content: Text('¿Quieres quitar a ${friend.name} de tus amigos?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancelar')),
+          TextButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Quitar')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    final auth = context.read<AuthProvider>();
+
+    try {
+      await FriendService.remove(auth, friend.id);
+      if (!mounted) return;
+      setState(() => _error = null);
+      await _load();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = _message(e, 'No se ha podido quitar a tu amiga'));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final data = _data;
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Amigos')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Text('Añadir una amiga', style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _emailController,
+            keyboardType: TextInputType.emailAddress,
+            decoration: const InputDecoration(labelText: 'Email de tu amiga', border: OutlineInputBorder()),
+          ),
+          const SizedBox(height: 8),
+          FilledButton(onPressed: _sending ? null : _send, child: const Text('Añadir')),
+          if (_error != null) ...[
+            const SizedBox(height: 12),
+            Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+          ],
+          const SizedBox(height: 24),
+          if (_loading)
+            const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()))
+          else if (data != null) ..._lists(data),
+        ],
+      ),
+    );
+  }
+
+  // Las solicitudes y las amigas. Sin nada de eso, un mensaje en vez de las listas vacías
+  List<Widget> _lists(FriendsData data) {
+    if (data.isEmpty) return [const Text('Todavía no tienes amigos. Añade a alguien con su email')];
+
+    return [
+      if (data.requests.isNotEmpty) ...[
+        Text('Solicitudes recibidas', style: Theme.of(context).textTheme.titleMedium),
+        for (final request in data.requests)
+          Card(
+            child: ListTile(
+              title: Text(request.user.name),
+              trailing: TextButton(onPressed: () => _accept(request), child: const Text('Aceptar')),
+            ),
+          ),
+        const SizedBox(height: 16),
+      ],
+      if (data.sent.isNotEmpty) ...[
+        Text('Solicitudes enviadas', style: Theme.of(context).textTheme.titleMedium),
+        for (final request in data.sent)
+          Card(child: ListTile(title: Text(request.user.name), trailing: const Text('Pendiente'))),
+        const SizedBox(height: 16),
+      ],
+      if (data.friends.isNotEmpty) ...[
+        Text('Mis amigas', style: Theme.of(context).textTheme.titleMedium),
+        for (final friend in data.friends)
+          Card(
+            child: ListTile(
+              title: Text(friend.name),
+              trailing: IconButton(onPressed: () => _remove(friend), icon: const Icon(Icons.person_remove_outlined), tooltip: 'Quitar'),
+            ),
+          ),
+      ],
+    ];
+  }
+}

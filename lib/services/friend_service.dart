@@ -1,0 +1,28 @@
+import '../models/friend.dart';
+import '../providers/auth_provider.dart';
+
+// Llamadas a la API de los amigos del usuario.
+// Son rutas protegidas, así que usan auth.authorizedRequest (manda el token y lo renueva si caduca).
+class FriendService {
+  // GET /users/me/friends. Mis amigos y mis solicitudes pendientes
+  static Future<FriendsData> list(AuthProvider auth) async {
+    final data = await auth.authorizedRequest('/users/me/friends');
+
+    return FriendsData.fromJson(data as Map<String, dynamic>);
+  }
+
+  // POST /users/me/friends. Envía una solicitud por email. 404 si no existe, 409 si ya la envió, 422 si es el suyo
+  static Future<void> sendRequest(AuthProvider auth, String email) async {
+    await auth.authorizedRequest('/users/me/friends', method: 'POST', body: {'email': email});
+  }
+
+  // POST /users/me/friends/:requestId/accept. Acepta una solicitud que me han enviado
+  static Future<void> accept(AuthProvider auth, String requestId) async {
+    await auth.authorizedRequest('/users/me/friends/$requestId/accept', method: 'POST');
+  }
+
+  // DELETE /users/me/friends/:friendId. Quita a una amiga (el id es el del usuario amigo)
+  static Future<void> remove(AuthProvider auth, String friendId) async {
+    await auth.authorizedRequest('/users/me/friends/$friendId', method: 'DELETE');
+  }
+}
