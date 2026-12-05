@@ -7,6 +7,7 @@ import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
 import '../services/progress_service.dart';
 import '../services/socket_service.dart';
+import '../widgets/body_weight_card.dart';
 import '../widgets/exercise_stats_panel.dart';
 import '../widgets/muscles_card.dart';
 import '../widgets/progress_summary_card.dart';
@@ -207,6 +208,11 @@ class _ProgressScreenState extends State<ProgressScreen> {
                   if (progress != null && progress.exercises.any((e) => e.id.isNotEmpty)) ...[
                     const SizedBox(height: 16),
                     ExerciseStatsPanel(exercises: progress.exercises.where((e) => e.id.isNotEmpty).toList(), refreshKey: progress),
+                  ],
+                  // El peso corporal: apuntar el de hoy y ver cómo cambia
+                  if (progress != null) ...[
+                    const SizedBox(height: 16),
+                    const BodyWeightCard(),
                   ],
                   const SizedBox(height: 24),
                   const Text('Entrenamientos', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
