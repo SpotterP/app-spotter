@@ -20,6 +20,9 @@ typedef ApiUpload = Future<dynamic> Function(
   String? token,
 });
 
+// Lo mismo que ApiRequest, para descargar un archivo: devuelve sus bytes
+typedef ApiDownload = Future<List<int>> Function(String path, {String? token});
+
 // Lo que devuelve el login: los dos tokens y el usuario
 class Session {
   final String token;
