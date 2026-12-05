@@ -36,9 +36,11 @@ void main() {
   testWidgets('el detalle de un entrenamiento enseña el peso sin ".0" cuando es entero', (tester) async {
     await tester.pumpWidget(detail());
 
-    expect(find.text('Serie 1: 10 repeticiones con 60 kg'), findsOneWidget);
-    expect(find.text('Serie 2: 8 repeticiones con 12.5 kg'), findsOneWidget);
-    expect(find.text('Serie 3: 5 repeticiones con 0 kg'), findsOneWidget);
+    // La serie de 60 kg es la mejor, y lleva la marca al lado del peso
+    expect(find.text('60 kg ★ Mejor serie'), findsOneWidget);
+    expect(find.text('12.5 kg'), findsOneWidget);
+    expect(find.text('0 kg'), findsOneWidget);
+    expect(find.textContaining('60.0'), findsNothing);
   });
 
   testWidgets('al apuntar una serie en el entrenamiento el peso se ve igual que en el detalle', (tester) async {
