@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 import '../models/progress.dart';
 import '../providers/auth_provider.dart';
 import '../providers/theme_provider.dart';
+import '../services/avatar_picker.dart';
+import '../utils/avatar_image.dart';
 import '../utils/initials.dart';
 import 'change_password_screen.dart';
 import 'meals_screen.dart';
@@ -11,20 +13,89 @@ import 'profile_edit_screen.dart';
 
 // Pantalla de perfil: enseña el nombre y el email del usuario, deja editarlos y cambiar la contraseña, y cerrar la sesión.
 // Al abrirla pide los datos a la API (GET /users/me).
+// Tocando la foto se elige otra de la galería o se quita (PUT y DELETE /users/me/avatar). Sin foto se ven las iniciales.
 class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({super.key});
+  // Cómo se elige la foto. Por defecto, la galería del móvil; los tests ponen la suya
+  final AvatarPicker? pickAvatar;
+
+  const ProfileScreen({super.key, this.pickAvatar});
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
+  // true mientras se sube o se quita la foto
+  bool _savingPhoto = false;
+
   @override
   void initState() {
     super.initState();
     final auth = context.read<AuthProvider>();
     // Esperamos a que termine de construirse la pantalla antes de llamar a la API
     Future.microtask(() => auth.loadProfile());
+  }
+
+  // Las iniciales del nombre, para cuando no hay foto
+  Widget _initials(String name) {
+    return Text(
+      initialsOf(name),
+      style: TextStyle(fontSize: 28, color: Theme.of(context).colorScheme.onPrimaryContainer, fontWeight: FontWeight.bold),
+    );
+  }
+
+  // Enseña las dos opciones de la foto: elegir otra y, si tiene, quitarla
+  Future<void> _photoOptions() async {
+    final hasPhoto = context.read<AuthProvider>().user?.avatarUrl != null;
+
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      builder: (_) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(leading: const Icon(Icons.photo_library_outlined), title: const Text('Elegir de la galería'), onTap: () => Navigator.of(context).pop('pick')),
+            if (hasPhoto) ListTile(leading: const Icon(Icons.delete_outline), title: const Text('Quitar foto'), onTap: () => Navigator.of(context).pop('remove')),
+          ],
+        ),
+      ),
+    );
+
+    if (choice == 'pick') await _changePhoto();
+    if (choice == 'remove') await _removePhoto();
+  }
+
+  // Elige una foto de la galería, comprueba que vale y la sube
+  Future<void> _changePhoto() async {
+    final auth = context.read<AuthProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+
+    final picked = await (widget.pickAvatar ?? pickAvatarFromGallery)();
+    if (picked == null) return;
+
+    final problem = avatarError(picked.name, picked.bytes.length);
+    if (problem != null) {
+      messenger.showSnackBar(SnackBar(content: Text(problem)));
+      return;
+    }
+
+    setState(() => _savingPhoto = true);
+    final error = await auth.changeAvatar(bytes: picked.bytes, filename: picked.name, contentType: avatarMimeType(picked.name)!);
+    if (mounted) setState(() => _savingPhoto = false);
+
+    messenger.showSnackBar(SnackBar(content: Text(error ?? 'Foto actualizada')));
+  }
+
+  // Quita la foto y vuelven las iniciales
+  Future<void> _removePhoto() async {
+    final auth = context.read<AuthProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+
+    setState(() => _savingPhoto = true);
+    final error = await auth.removeAvatar();
+    if (mounted) setState(() => _savingPhoto = false);
+
+    messenger.showSnackBar(SnackBar(content: Text(error ?? 'Foto quitada')));
   }
 
   @override
@@ -41,7 +112,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         padding: const EdgeInsets.all(24),
         children: [
           // Barra de carga mientras se piden los datos a la API
-          if (auth.profileLoading) const LinearProgressIndicator(),
+          if (auth.profileLoading || _savingPhoto) const LinearProgressIndicator(),
           // Si la API falla seguimos enseñando los datos que teníamos y avisamos del error
           if (auth.profileError != null)
             Padding(
@@ -49,14 +120,30 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: Text(auth.profileError!, style: TextStyle(color: Theme.of(context).colorScheme.error), textAlign: TextAlign.center),
             ),
           Center(
-            child: CircleAvatar(
-              radius: 44,
-              // Estos colores salen del tema, así se ven bien tanto en claro como en oscuro
-              backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-              child: Text(
-                initialsOf(user.name),
-                style: TextStyle(fontSize: 28, color: Theme.of(context).colorScheme.onPrimaryContainer, fontWeight: FontWeight.bold),
-              ),
+            child: Stack(
+              children: [
+                CircleAvatar(
+                  radius: 44,
+                  // Estos colores salen del tema, así se ven bien tanto en claro como en oscuro
+                  backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+                  // Con foto se ve la foto; sin ella (o si no carga) las iniciales
+                  child: user.avatarUrl == null
+                      ? _initials(user.name)
+                      : ClipOval(
+                          child: Image.network(user.avatarUrl!, width: 88, height: 88, fit: BoxFit.cover, errorBuilder: (_, __, ___) => _initials(user.name)),
+                        ),
+                ),
+                Positioned(
+                  right: 0,
+                  bottom: 0,
+                  child: IconButton.filled(
+                    tooltip: 'Cambiar foto',
+                    iconSize: 18,
+                    onPressed: _savingPhoto ? null : _photoOptions,
+                    icon: const Icon(Icons.photo_camera_outlined),
+                  ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 16),
