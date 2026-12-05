@@ -17,11 +17,24 @@ class Exercise {
   // Categoría en inglés: CHEST, BACK, LEGS, SHOULDERS, ARMS, CORE o CARDIO
   final String category;
 
-  Exercise({required this.id, required this.name, this.category = ''});
+  // Dirección de la foto o el GIF, tal como la manda la API. null si el ejercicio no tiene imagen
+  final String? mediaUrl;
+  // IMAGE o GIF. null si no hay imagen
+  final String? mediaType;
+
+  Exercise({required this.id, required this.name, this.category = '', this.mediaUrl, this.mediaType});
+
+  bool get hasMedia => mediaUrl != null && mediaUrl!.isNotEmpty;
 
   // La API manda el id como "_id"
   factory Exercise.fromJson(Map<String, dynamic> json) {
-    return Exercise(id: json['_id'] ?? '', name: json['name'] ?? '', category: json['category'] ?? '');
+    return Exercise(
+      id: json['_id'] ?? '',
+      name: json['name'] ?? '',
+      category: json['category'] ?? '',
+      mediaUrl: json['mediaUrl'] as String?,
+      mediaType: json['mediaType'] as String?,
+    );
   }
 }
 
