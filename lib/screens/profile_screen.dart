@@ -5,8 +5,12 @@ import '../models/progress.dart';
 import '../providers/auth_provider.dart';
 import '../providers/theme_provider.dart';
 import '../services/avatar_picker.dart';
+import '../services/local_reminder_notifier.dart';
+import '../services/reminder_service.dart';
+import '../services/workout_service.dart';
 import '../utils/avatar_image.dart';
 import '../utils/initials.dart';
+import '../widgets/reminder_card.dart';
 import 'change_password_screen.dart';
 import 'meals_screen.dart';
 import 'profile_edit_screen.dart';
@@ -17,8 +21,10 @@ import 'profile_edit_screen.dart';
 class ProfileScreen extends StatefulWidget {
   // Cómo se elige la foto. Por defecto, la galería del móvil; los tests ponen la suya
   final AvatarPicker? pickAvatar;
+  // El recordatorio de entreno. Por defecto usa los avisos del móvil; los tests ponen uno falso
+  final ReminderService? reminders;
 
-  const ProfileScreen({super.key, this.pickAvatar});
+  const ProfileScreen({super.key, this.pickAvatar, this.reminders});
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -27,6 +33,7 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> {
   // true mientras se sube o se quita la foto
   bool _savingPhoto = false;
+  late final ReminderService _reminders = widget.reminders ?? ReminderService(LocalReminderNotifier());
 
   @override
   void initState() {
@@ -192,6 +199,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
             label: const Text('Comidas'),
           ),
           const SizedBox(height: 24),
+          // Avisar los días que hay rutina
+          ReminderCard(service: _reminders, loadWorkouts: () => WorkoutService.myWorkouts(context.read<AuthProvider>())),
+          const SizedBox(height: 16),
           // Elegir el tema de la app: claro, oscuro o el mismo que tenga el móvil
           Card(
             child: Padding(
