@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../models/pending_session.dart';
 import '../models/progress.dart';
 import '../models/training.dart';
 import '../models/training_draft.dart';
 import '../models/workout.dart';
 import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
+import '../services/pending_session_store.dart';
 import '../services/rest_timer.dart';
 import '../services/training_draft_store.dart';
 import '../services/workout_service.dart';
@@ -167,6 +169,8 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
 
     final auth = context.read<AuthProvider>();
     final messenger = ScaffoldMessenger.of(context);
+    // Cuándo termina de verdad el entreno: es la hora en que se pulsa Guardar, aunque luego no haya red
+    final finishedAt = DateTime.now();
     setState(() => _saving = true);
 
     try {
@@ -174,6 +178,7 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
         auth,
         workoutId: _workoutId,
         startedAt: _startedAt,
+        finishedAt: finishedAt,
         exercises: _exercises,
         note: summary.note,
         rating: summary.rating,
@@ -181,6 +186,27 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
       );
     } on ApiException catch (e) {
       if (!mounted) return;
+
+      // Sin conexión (status 0) el entreno no se pierde: queda pendiente en el móvil y se sube cuando vuelva la red
+      final user = auth.user;
+      if (e.status == 0 && user != null) {
+        await PendingSessionStore.add(PendingSession(
+          userId: user.id,
+          workoutId: _workoutId,
+          workoutName: _workoutName,
+          startedAt: _startedAt,
+          finishedAt: finishedAt,
+          exercises: _exercises,
+          note: summary.note,
+          rating: summary.rating,
+          soreness: summary.soreness,
+        ));
+        await TrainingDraftStore.clear();
+        messenger.showSnackBar(const SnackBar(content: Text('Sin conexión: el entrenamiento queda guardado y se subirá cuando vuelva la red')));
+        if (mounted) Navigator.of(context).pop();
+        return;
+      }
+
       messenger.showSnackBar(SnackBar(content: Text(e.message)));
       setState(() => _saving = false);
       return;
