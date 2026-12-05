@@ -42,10 +42,11 @@ class _ProgressSummaryCardState extends State<ProgressSummaryCard> {
 
   Future<void> _load() async {
     final request = ++_request;
-    final auth = context.read<AuthProvider>();
+    // Con un loader de prueba no hace falta sesion
+    final loader = widget.loader ?? () => ProgressService.summary(context.read<AuthProvider>());
 
     try {
-      final summary = await (widget.loader?.call() ?? ProgressService.summary(auth));
+      final summary = await loader();
       if (!mounted || request != _request) return;
       setState(() {
         _summary = summary;
