@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../models/progress.dart';
 import '../providers/auth_provider.dart';
 import '../providers/theme_provider.dart';
 import '../utils/initials.dart';
@@ -67,6 +68,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ListTile(leading: const Icon(Icons.person_outline), title: const Text('Nombre'), subtitle: Text(user.name)),
                 const Divider(height: 1),
                 ListTile(leading: const Icon(Icons.email_outlined), title: const Text('Email'), subtitle: Text(user.email)),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.monitor_weight_outlined),
+                  title: const Text('Peso'),
+                  subtitle: Text(user.weightKg == null ? 'Sin poner' : '${formatWeight(user.weightKg!)} kg'),
+                ),
               ],
             ),
           ),

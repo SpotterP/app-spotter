@@ -110,6 +110,8 @@ class TrainingSession {
   // Cómo se sintió el usuario: una nota y una valoración de 1 a 5. Son null en los entrenamientos que no las tienen
   final String? note;
   final int? rating;
+  // Calorías aproximadas del entreno. Es null si el usuario no ha puesto su peso
+  final int? caloriesBurned;
 
   TrainingSession({
     required this.id,
@@ -118,6 +120,7 @@ class TrainingSession {
     required this.exercises,
     this.note,
     this.rating,
+    this.caloriesBurned,
   });
 
   // Los ejercicios llegan completos (populate), así que se lee su nombre.
@@ -131,6 +134,7 @@ class TrainingSession {
       startedAt: DateTime.parse(json['startedAt']).toLocal(),
       note: json['note'],
       rating: json['rating'],
+      caloriesBurned: json['caloriesBurned'] is num ? (json['caloriesBurned'] as num).round() : null,
       exercises: items
           .map((item) => SessionExercise(
                 id: item['exercise']['_id'] ?? '',

@@ -3,6 +3,7 @@ import 'package:form_builder_validators/form_builder_validators.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
+import '../utils/weight_input.dart';
 
 // Pantalla para editar el nombre y el email del usuario (PUT /users/me).
 // Los campos salen con los datos de ahora. Si no se cambia nada, se vuelve atrás sin llamar a la API.
@@ -17,6 +18,13 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
   final _formKey = GlobalKey<FormState>();
   late final _nameController = TextEditingController(text: context.read<AuthProvider>().user?.name ?? '');
   late final _emailController = TextEditingController(text: context.read<AuthProvider>().user?.email ?? '');
+  late final _weightController = TextEditingController(text: _weightText(context.read<AuthProvider>().user?.weightKg));
+
+  // El peso se enseña sin decimales de más: 62 en vez de 62.0
+  static String _weightText(double? weight) {
+    if (weight == null) return '';
+    return weight == weight.roundToDouble() ? weight.toInt().toString() : weight.toString();
+  }
 
   bool _saving = false;
   String? _error;
@@ -25,6 +33,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
   void dispose() {
     _nameController.dispose();
     _emailController.dispose();
+    _weightController.dispose();
     super.dispose();
   }
 
@@ -37,9 +46,11 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
     final navigator = Navigator.of(context);
     final name = _nameController.text.trim();
     final email = _emailController.text.trim();
+    // Vacío significa que no se toca el peso
+    final weight = parseWeightKg(_weightController.text);
 
     // Sin cambios no hay nada que guardar
-    if (name == auth.user?.name && email == auth.user?.email) {
+    if (name == auth.user?.name && email == auth.user?.email && (weight == null || weight == auth.user?.weightKg)) {
       navigator.pop();
       return;
     }
@@ -49,7 +60,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
       _error = null;
     });
 
-    final error = await auth.updateProfile(name: name, email: email);
+    final error = await auth.updateProfile(name: name, email: email, weightKg: weight);
 
     if (!mounted) return;
 
@@ -94,6 +105,17 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                     (value) => (value ?? '').trim(),
                     FormBuilderValidators.email(errorText: 'Escribe un email válido'),
                   ),
+                ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: _weightController,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(
+                    labelText: 'Peso (kg)',
+                    helperText: 'Sirve para calcular las calorías de tus entrenos',
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: weightError,
                 ),
                 if (_error != null) ...[
                   const SizedBox(height: 16),
