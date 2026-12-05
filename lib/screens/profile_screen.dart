@@ -6,6 +6,7 @@ import '../providers/auth_provider.dart';
 import '../providers/theme_provider.dart';
 import '../utils/initials.dart';
 import 'change_password_screen.dart';
+import 'meals_screen.dart';
 import 'profile_edit_screen.dart';
 
 // Pantalla de perfil: enseña el nombre y el email del usuario, deja editarlos y cambiar la contraseña, y cerrar la sesión.
@@ -89,6 +90,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
             onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ChangePasswordScreen())),
             icon: const Icon(Icons.lock_outline),
             label: const Text('Cambiar contraseña'),
+          ),
+          const SizedBox(height: 8),
+          // Apuntar lo que se come y ver las calorías del día
+          OutlinedButton.icon(
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MealsScreen())),
+            icon: const Icon(Icons.restaurant_outlined),
+            label: const Text('Comidas'),
           ),
           const SizedBox(height: 24),
           // Elegir el tema de la app: claro, oscuro o el mismo que tenga el móvil
