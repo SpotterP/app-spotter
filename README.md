@@ -61,6 +61,20 @@ Para otra URL de la API: `flutter run --dart-define=API_URL=http://192.168.1.10:
 
 El build de release que arma GitHub toma la URL de la variable `API_URL` del repo (Settings → Secrets and variables → Actions → pestaña Variables), por ejemplo `https://api.tudominio.com`, y la pasa con el mismo `--dart-define`. Si la variable falta, el build se corta: un release sin ella apuntaría a `10.0.2.2` o a `localhost`.
 
+## Probar el recorrido completo
+
+`test/app_flow_test.dart` recorre la app entera como Marta: entra con su cuenta, empieza la rutina Pierna, apunta una serie de sentadilla, termina, cierra y vuelve a abrir la app, y ve su entreno en Progreso y en su detalle. También comprueba que una contraseña mala enseña el error. No hace falta móvil ni emulador:
+
+```bash
+flutter test test/app_flow_test.dart
+```
+
+Así corre con una API en memoria. Para probarlo contra el backend de verdad (arrancado con el seed, en el puerto 1337):
+
+```bash
+flutter test test/app_flow_test.dart --dart-define=E2E=true --dart-define=API_URL=http://localhost:1337
+```
+
 ## Linter y hook de Git
 
 El linter es el de Dart: `flutter analyze` (con las reglas de `flutter_lints`, en `analysis_options.yaml`).
