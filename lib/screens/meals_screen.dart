@@ -7,6 +7,7 @@ import '../models/meal.dart';
 import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
 import '../services/meal_service.dart';
+import '../utils/calorie_goal.dart';
 import '../utils/meal_math.dart';
 
 // Comidas: el usuario busca un alimento, pone los gramos y la app le dice las calorías.
@@ -261,7 +262,13 @@ class _MealsScreenState extends State<MealsScreen> {
 
   // Las comidas del día y el total. Sin comidas, un mensaje en vez de la lista vacía
   List<Widget> _dayList(DayMeals data) {
-    if (data.meals.isEmpty) return [const Text('Todavía no has apuntado nada este día')];
+    // Cuánto falta para el objetivo, o cuánto se ha pasado. Sin objetivo, un aviso para ponerlo en el perfil
+    final goal = context.read<AuthProvider>().user?.calorieGoal;
+    final goalLine = goal == null
+        ? const Text('Pon tu objetivo de calorías en tu perfil para ver cuánto te queda')
+        : Text(goalMessage(data.totalCalories, goal), style: const TextStyle(fontWeight: FontWeight.bold));
+
+    if (data.meals.isEmpty) return [const Text('Todavía no has apuntado nada este día'), const SizedBox(height: 8), goalLine];
 
     return [
       for (final meal in data.meals)
@@ -280,6 +287,7 @@ class _MealsScreenState extends State<MealsScreen> {
         ),
       const SizedBox(height: 8),
       Text('Total del día: ${data.totalCalories} kcal', style: const TextStyle(fontWeight: FontWeight.bold)),
+      goalLine,
     ];
   }
 }

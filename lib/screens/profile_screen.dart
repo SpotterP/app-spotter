@@ -75,6 +75,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   title: const Text('Peso'),
                   subtitle: Text(user.weightKg == null ? 'Sin poner' : '${formatWeight(user.weightKg!)} kg'),
                 ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.local_fire_department_outlined),
+                  title: const Text('Objetivo de calorías'),
+                  subtitle: Text(user.calorieGoal == null ? 'Sin poner' : '${user.calorieGoal} kcal al día'),
+                ),
               ],
             ),
           ),

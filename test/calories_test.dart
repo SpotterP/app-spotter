@@ -164,7 +164,8 @@ void main() {
       final auth = session();
       await open(tester, auth);
 
-      await tester.enterText(find.widgetWithText(TextFormField, ''), '62,5');
+      // Hay dos campos vacíos (peso y objetivo): se elige el del peso por su etiqueta
+      await tester.enterText(find.widgetWithText(TextFormField, 'Peso (kg)'), '62,5');
       await tester.tap(find.text('Guardar'));
       await tester.pumpAndSettle();
 
@@ -175,7 +176,7 @@ void main() {
     testWidgets('un peso negativo enseña un mensaje y no se guarda', (tester) async {
       await open(tester, session());
 
-      await tester.enterText(find.widgetWithText(TextFormField, ''), '-5');
+      await tester.enterText(find.widgetWithText(TextFormField, 'Peso (kg)'), '-5');
       await tester.tap(find.text('Guardar'));
       await tester.pumpAndSettle();
 

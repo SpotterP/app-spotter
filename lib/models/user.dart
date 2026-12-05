@@ -6,8 +6,16 @@ class User {
   final String role;
   // Peso en kg, para calcular las calorías de los entrenos. Es null si el usuario no lo ha puesto
   final double? weightKg;
+  // Objetivo de calorías al día. Es null si el usuario no lo ha puesto
+  final int? calorieGoal;
 
-  User({required this.id, required this.name, required this.email, required this.role, this.weightKg});
+  User(
+      {required this.id,
+      required this.name,
+      required this.email,
+      required this.role,
+      this.weightKg,
+      this.calorieGoal});
 
   // La app es para usuarios normales: el backend protege sus rutas con RequireRole('USER')
   // (/users/me/workouts, /users/me/sessions, /users/me/progress). ADMIN es el rol del
@@ -26,7 +34,11 @@ class User {
       name: _campoObligatorio(json, 'name'),
       email: _campoObligatorio(json, 'email'),
       role: json['role'] is String ? json['role'] as String : 'USER',
-      weightKg: json['weightKg'] is num ? (json['weightKg'] as num).toDouble() : null,
+      weightKg:
+          json['weightKg'] is num ? (json['weightKg'] as num).toDouble() : null,
+      calorieGoal: json['calorieGoal'] is num
+          ? (json['calorieGoal'] as num).round()
+          : null,
     );
   }
 
@@ -35,11 +47,19 @@ class User {
     final valor = json[campo];
     if (valor is String && valor.isNotEmpty) return valor;
 
-    throw FormatException('La respuesta de la API no trae el campo obligatorio "$campo" del usuario');
+    throw FormatException(
+        'La respuesta de la API no trae el campo obligatorio "$campo" del usuario');
   }
 
   // Convierte el User a JSON (lo usamos para guardarlo en el móvil)
   Map<String, dynamic> toJson() {
-    return {'_id': id, 'name': name, 'email': email, 'role': role, if (weightKg != null) 'weightKg': weightKg};
+    return {
+      '_id': id,
+      'name': name,
+      'email': email,
+      'role': role,
+      if (weightKg != null) 'weightKg': weightKg,
+      if (calorieGoal != null) 'calorieGoal': calorieGoal,
+    };
   }
 }
