@@ -36,6 +36,10 @@ dependencies:
   # skeletonizer: el esqueleto gris que se ve mientras cargan los datos de una pantalla
   skeletonizer: 3.0.0
   socket_io_client: ^3.1.6
+  # flutter_local_notifications, timezone y flutter_timezone: los avisos del recordatorio de entreno, a la hora local del móvil
+  flutter_local_notifications: ^23.0.4
+  timezone: ^0.11.2
+  flutter_timezone: ^5.1.1
 
 dev_dependencies:
   flutter_test:
