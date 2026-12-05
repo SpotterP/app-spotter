@@ -8,6 +8,7 @@ import 'package:skeletonizer/skeletonizer.dart';
 import '../models/workout.dart';
 import '../providers/auth_provider.dart';
 import '../services/workout_service.dart';
+import '../widgets/exercise_media.dart';
 
 // Ejercicio de mentira. Solo sirve para dibujar el esqueleto mientras llega la primera página
 final _fakeExercise = Exercise(id: '', name: 'Nombre del ejercicio', category: 'CORE');
@@ -192,8 +193,42 @@ class _ExercisePickerScreenState extends State<ExercisePickerScreen> {
       subtitle: Text(_categoryLabel(exercise.category)),
       // Los que ya están en la rutina salen con un check y no se pueden volver a elegir
       enabled: !added,
-      trailing: added ? const Icon(Icons.check) : null,
+      trailing: added
+          ? const Icon(Icons.check)
+          // Abre la ficha con la imagen. En la lista no se carga ninguna, para no gastar datos
+          : IconButton(
+              icon: const Icon(Icons.info_outline),
+              tooltip: 'Ver cómo se hace',
+              onPressed: () => _openSheet(exercise),
+            ),
       onTap: () => Navigator.of(context).pop(exercise),
     );
+  }
+
+  // La ficha del ejercicio: su foto o GIF (se carga aquí, al abrirla) y el botón para añadirlo
+  Future<void> _openSheet(Exercise exercise) async {
+    final add = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ExerciseMedia(exercise: exercise),
+              const SizedBox(height: 16),
+              Text(exercise.name, style: Theme.of(sheetContext).textTheme.titleLarge),
+              Text(_categoryLabel(exercise.category)),
+              const SizedBox(height: 16),
+              FilledButton(onPressed: () => Navigator.of(sheetContext).pop(true), child: const Text('Añadir a la rutina')),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (add == true && mounted) Navigator.of(context).pop(exercise);
   }
 }

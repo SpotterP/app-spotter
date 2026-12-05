@@ -13,6 +13,7 @@ import '../services/rest_timer.dart';
 import '../services/training_draft_store.dart';
 import '../services/workout_service.dart';
 import '../theme/app_colors.dart';
+import '../widgets/exercise_media.dart';
 import '../widgets/rest_timer_panel.dart';
 import '../widgets/session_muscles_card.dart';
 import '../widgets/session_summary_dialog.dart';
@@ -369,6 +370,31 @@ class _ExerciseCardState extends State<_ExerciseCard> {
     super.dispose();
   }
 
+  // La foto o el GIF del ejercicio y lo que toca hacer. Es una hoja encima de la lista: al cerrarla se
+  // vuelve a la lista tal cual, con las series apuntadas
+  void _openMedia() {
+    final exercise = widget.exercise;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ExerciseMedia(exercise: exercise.exercise),
+              const SizedBox(height: 16),
+              Text(exercise.exercise.name, style: Theme.of(sheetContext).textTheme.titleLarge),
+              if (exercise.plannedSets != null) Text('Te toca: ${exercise.plannedSets} series de ${exercise.plannedReps}'),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   // Apunta una serie con las repeticiones y el peso escritos.
   // Las repeticiones tienen que ser un entero desde 1 y el peso un número desde 0 (acepta coma o punto)
   void _addSet() {
@@ -424,7 +450,14 @@ class _ExerciseCardState extends State<_ExerciseCard> {
                     Expanded(
                       child: Text(exercise.exercise.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                     ),
-                    const SizedBox(width: 8),
+                    // Abre la imagen del ejercicio. En la lista no se carga ninguna: solo al abrirla
+                    IconButton(
+                      icon: const Icon(Icons.info_outline),
+                      tooltip: 'Ver cómo se hace',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: _openMedia,
+                    ),
+                    const SizedBox(width: 4),
                     // Hecho o pendiente, con icono para no depender solo del color
                     done ? const _StatusChip(text: 'Hecho', icon: Icons.check_circle, done: true) : const _StatusChip(text: 'Pendiente', icon: Icons.schedule),
                   ],
