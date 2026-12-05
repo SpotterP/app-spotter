@@ -202,6 +202,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   const Text('Tema', style: TextStyle(fontWeight: FontWeight.bold)),
                   const SizedBox(height: 12),
                   SegmentedButton<ThemeMode>(
+                    // Sin el icono de la marca, que en un móvil estrecho parte "Sistema" en dos líneas.
+                    // La opción elegida se sigue viendo por su color de fondo
+                    showSelectedIcon: false,
                     segments: const [
                       ButtonSegment(value: ThemeMode.light, label: Text('Claro')),
                       ButtonSegment(value: ThemeMode.dark, label: Text('Oscuro')),
