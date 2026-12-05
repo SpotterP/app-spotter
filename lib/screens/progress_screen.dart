@@ -9,6 +9,7 @@ import '../services/progress_service.dart';
 import '../services/socket_service.dart';
 import '../widgets/exercise_stats_panel.dart';
 import '../widgets/muscles_card.dart';
+import '../widgets/progress_summary_card.dart';
 import 'session_detail_screen.dart';
 
 // Datos de mentira. Solo sirven para dibujar el esqueleto mientras llegan los de verdad
@@ -160,13 +161,27 @@ class _ProgressScreenState extends State<ProgressScreen> {
         actions: [IconButton(icon: const Icon(Icons.refresh), tooltip: 'Actualizar', onPressed: _load)],
       ),
       body: _error != null
-          ? Center(child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)))
+          ? Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                  const SizedBox(height: 12),
+                  OutlinedButton(onPressed: _load, child: const Text('Reintentar')),
+                ],
+              ),
+            )
           // Mientras cargan se pintan datos de mentira, y Skeletonizer los deja como esqueleto
           : Skeletonizer(
               enabled: loading,
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
+                  // Arriba del todo: la racha, los récords y el volumen por semana
+                  if (progress != null) ...[
+                    ProgressSummaryCard(refreshKey: progress),
+                    const SizedBox(height: 16),
+                  ],
                   _buildSummary(progress ?? _fakeProgress, sessions),
                   // Los músculos: los trabajados esta semana o este mes, o cómo se recupera cada grupo, con un selector
                   // para ver una figura u otra en el mismo sitio. Se vuelve a pedir cuando se recarga el progreso
