@@ -12,6 +12,7 @@ import '../utils/avatar_image.dart';
 import '../utils/initials.dart';
 import '../widgets/reminder_card.dart';
 import 'change_password_screen.dart';
+import 'delete_account_screen.dart';
 import 'meals_screen.dart';
 import 'profile_edit_screen.dart';
 
@@ -232,6 +233,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
             onPressed: () => context.read<AuthProvider>().logout(),
             icon: Icon(Icons.logout, color: Theme.of(context).colorScheme.error),
             label: Text('Cerrar sesión', style: TextStyle(color: Theme.of(context).colorScheme.error)),
+          ),
+          const SizedBox(height: 8),
+          // Borrar la cuenta: pide la contraseña y una confirmación más
+          TextButton(
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DeleteAccountScreen())),
+            child: Text('Borrar mi cuenta', style: TextStyle(color: Theme.of(context).colorScheme.error)),
           ),
         ],
       ),
