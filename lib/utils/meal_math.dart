@@ -1,3 +1,5 @@
+import '../models/meal.dart';
+
 // Los gramos mínimo y máximo que acepta la API
 const minGrams = 1;
 const maxGrams = 5000;
@@ -23,4 +25,25 @@ String dayKey(DateTime date) {
   final month = date.month.toString().padLeft(2, '0');
   final day = date.day.toString().padLeft(2, '0');
   return '${date.year}-$month-$day';
+}
+
+// Una franja del día con sus comidas y lo que suman
+class MealGroup {
+  final String time;
+  final List<Meal> meals;
+  final int calories;
+
+  MealGroup({required this.time, required this.meals, required this.calories});
+}
+
+// Junta las comidas por franja, en el orden desayuno, comida, cena y snack. Las franjas sin comidas no salen.
+List<MealGroup> groupByMealTime(List<Meal> meals) {
+  final groups = <MealGroup>[];
+  for (final time in mealTimes) {
+    final own = meals.where((meal) => meal.mealTime == time).toList();
+    if (own.isNotEmpty) {
+      groups.add(MealGroup(time: time, meals: own, calories: own.fold<int>(0, (sum, meal) => sum + meal.calories)));
+    }
+  }
+  return groups;
 }

@@ -20,13 +20,13 @@ class MealService {
     return DayMeals.fromJson(data as Map<String, dynamic>);
   }
 
-  // POST /users/me/meals. Apunta una comida: la API calcula las calorías.
+  // POST /users/me/meals. Apunta una comida en una franja (por defecto snack): la API calcula las calorías.
   // 404 si el alimento no existe y 422 si los gramos no valen
-  static Future<Meal> add(AuthProvider auth, {required String foodId, required int grams, required String date}) async {
+  static Future<Meal> add(AuthProvider auth, {required String foodId, required int grams, required String date, String mealTime = 'snack'}) async {
     final data = await auth.authorizedRequest(
       '/users/me/meals',
       method: 'POST',
-      body: {'food': foodId, 'grams': grams, 'date': date},
+      body: {'food': foodId, 'grams': grams, 'date': date, 'mealTime': mealTime},
     );
 
     return Meal.fromJson(data['meal'] as Map<String, dynamic>);
