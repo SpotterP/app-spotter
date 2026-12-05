@@ -3,6 +3,7 @@ import 'package:form_builder_validators/form_builder_validators.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
+import '../utils/calorie_goal.dart';
 import '../utils/weight_input.dart';
 
 // Pantalla para editar el nombre y el email del usuario (PUT /users/me).
@@ -20,6 +21,8 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
   late final _emailController = TextEditingController(text: context.read<AuthProvider>().user?.email ?? '');
   late final _weightController = TextEditingController(text: _weightText(context.read<AuthProvider>().user?.weightKg));
 
+  late final _goalController = TextEditingController(text: context.read<AuthProvider>().user?.calorieGoal?.toString() ?? '');
+
   // El peso se enseña sin decimales de más: 62 en vez de 62.0
   static String _weightText(double? weight) {
     if (weight == null) return '';
@@ -34,6 +37,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
     _nameController.dispose();
     _emailController.dispose();
     _weightController.dispose();
+    _goalController.dispose();
     super.dispose();
   }
 
@@ -48,9 +52,12 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
     final email = _emailController.text.trim();
     // Vacío significa que no se toca el peso
     final weight = parseWeightKg(_weightController.text);
+    // Con el objetivo pasa igual
+    final goal = parseCalorieGoal(_goalController.text);
 
     // Sin cambios no hay nada que guardar
-    if (name == auth.user?.name && email == auth.user?.email && (weight == null || weight == auth.user?.weightKg)) {
+    if (name == auth.user?.name && email == auth.user?.email && (weight == null || weight == auth.user?.weightKg) &&
+        (goal == null || goal == auth.user?.calorieGoal)) {
       navigator.pop();
       return;
     }
@@ -60,7 +67,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
       _error = null;
     });
 
-    final error = await auth.updateProfile(name: name, email: email, weightKg: weight);
+    final error = await auth.updateProfile(name: name, email: email, weightKg: weight, calorieGoal: goal);
 
     if (!mounted) return;
 
@@ -116,6 +123,17 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                     border: OutlineInputBorder(),
                   ),
                   validator: weightError,
+                ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: _goalController,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Objetivo de calorías al día',
+                    helperText: 'Sirve para ver cuántas calorías te quedan en Comidas',
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: calorieGoalError,
                 ),
                 if (_error != null) ...[
                   const SizedBox(height: 16),
