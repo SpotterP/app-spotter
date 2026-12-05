@@ -3,10 +3,12 @@ import 'package:provider/provider.dart';
 
 import '../models/progress.dart';
 import '../models/training.dart';
+import '../models/training_draft.dart';
 import '../models/workout.dart';
 import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
 import '../services/rest_timer.dart';
+import '../services/training_draft_store.dart';
 import '../services/workout_service.dart';
 import '../theme/app_colors.dart';
 import '../widgets/rest_timer_panel.dart';
@@ -19,18 +21,26 @@ import 'exercise_picker_screen.dart';
 // En cada ejercicio se apuntan las series hechas. Arriba se ve cómo va (series hechas, el ejercicio que toca
 // y lo que queda), cada ejercicio dice si está hecho, si toca o si está pendiente, y debajo la figura del
 // cuerpo se va coloreando con los músculos trabajados. Al finalizar se guarda (POST /users/me/sessions).
+// Mientras se entrena, lo apuntado se guarda en el móvil: si se cierra la app o falla el guardado, se puede
+// continuar después con un borrador (draft). Se borra al guardar el entrenamiento o al descartarlo.
 class TrainingSessionScreen extends StatefulWidget {
   final Workout? workout;
+  // Un entrenamiento a medias que se continúa. Si lo hay, manda sobre la rutina
+  final TrainingDraft? draft;
 
-  const TrainingSessionScreen({super.key, this.workout});
+  const TrainingSessionScreen({super.key, this.workout, this.draft});
 
   @override
   State<TrainingSessionScreen> createState() => _TrainingSessionScreenState();
 }
 
 class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
-  // Momento en que se empezó el entrenamiento
-  final _startedAt = DateTime.now();
+  // Momento en que se empezó el entrenamiento (el del borrador, si se continúa uno)
+  late final DateTime _startedAt = widget.draft?.startedAt ?? DateTime.now();
+
+  // La rutina que se hace y su nombre. Salen del borrador o de la rutina elegida; son null en un entrenamiento libre
+  String? get _workoutId => widget.draft != null ? widget.draft!.workoutId : widget.workout?.id;
+  String? get _workoutName => widget.draft != null ? widget.draft!.workoutName : widget.workout?.name;
 
   // Ejercicios del entrenamiento, en orden
   late final List<ActiveExercise> _exercises;
@@ -47,22 +57,24 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
   void initState() {
     super.initState();
     _restTimer.load();
-    // Con rutina, partimos de sus ejercicios y de lo que tenía previsto en cada uno
-    _exercises = (widget.workout?.exercises ?? []).map((e) => ActiveExercise(exercise: e.exercise, plannedSets: e.sets, plannedReps: e.reps)).toList();
+    // Con borrador, partimos de lo que había apuntado. Con rutina, de sus ejercicios y de lo que tenía previsto en cada uno
+    _exercises = widget.draft != null
+        ? widget.draft!.exercises
+        : (widget.workout?.exercises ?? []).map((e) => ActiveExercise(exercise: e.exercise, plannedSets: e.sets, plannedReps: e.reps)).toList();
     _loadLastTime();
   }
 
   // Pide el historial de la rutina y se queda con la última vez de cada ejercicio.
   // Si falla o no hay historial no se enseña nada: el entrenamiento sigue igual.
   Future<void> _loadLastTime() async {
-    final workout = widget.workout;
-    if (workout == null) return;
+    final workoutId = _workoutId;
+    if (workoutId == null) return;
 
     final auth = context.read<AuthProvider>();
     List<TrainingSession> sessions;
 
     try {
-      sessions = await WorkoutService.workoutHistory(auth, workout.id);
+      sessions = await WorkoutService.workoutHistory(auth, workoutId);
     } on ApiException {
       return;
     }
@@ -88,11 +100,23 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
   // También se repinta la pantalla, para que el resumen y la figura cuenten la serie nueva
   void _onSetAdded() {
     setState(() {});
+    _saveDraft();
     if (_restTimer.autoStart) _restTimer.start();
   }
 
   // Al quitar una serie solo se repinta (el temporizador no arranca)
-  void _onSetRemoved() => setState(() {});
+  void _onSetRemoved() {
+    setState(() {});
+    _saveDraft();
+  }
+
+  // Guarda en el móvil lo que lleva el entrenamiento, para no perderlo. Sin sesión no hay a nombre de quién guardarlo
+  void _saveDraft() {
+    final user = context.read<AuthProvider>().user;
+    if (user == null) return;
+
+    TrainingDraftStore.save(TrainingDraft(userId: user.id, workoutId: _workoutId, workoutName: _workoutName, startedAt: _startedAt, exercises: _exercises));
+  }
 
   // Abre el selector de ejercicios y añade el elegido al final del entrenamiento
   Future<void> _addExercise() async {
@@ -102,6 +126,7 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
 
     if (chosen != null) {
       setState(() => _exercises.add(ActiveExercise(exercise: chosen)));
+      _saveDraft();
     }
   }
 
@@ -122,7 +147,10 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
       ),
     );
 
-    if (confirmed == true && mounted) Navigator.of(context).pop();
+    if (confirmed == true) {
+      await TrainingDraftStore.clear();
+      if (mounted) Navigator.of(context).pop();
+    }
   }
 
   // Guarda el entrenamiento (POST /users/me/sessions) y vuelve al inicio
@@ -144,7 +172,7 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
     try {
       await WorkoutService.saveSession(
         auth,
-        workoutId: widget.workout?.id,
+        workoutId: _workoutId,
         startedAt: _startedAt,
         exercises: _exercises,
         note: summary.note,
@@ -158,6 +186,8 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
       return;
     }
 
+    // Ya está en el servidor: el borrador sobra
+    await TrainingDraftStore.clear();
     messenger.showSnackBar(const SnackBar(content: Text('Entrenamiento guardado')));
     if (mounted) Navigator.of(context).pop();
   }
@@ -175,7 +205,7 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: Text(widget.workout?.name ?? 'Entrenamiento libre'),
+          title: Text(_workoutName ?? 'Entrenamiento libre'),
           leading: IconButton(icon: const Icon(Icons.close), tooltip: 'Cancelar', onPressed: _cancel),
         ),
         // El temporizador va fijo abajo, para tenerlo a mano mientras se apuntan las series
