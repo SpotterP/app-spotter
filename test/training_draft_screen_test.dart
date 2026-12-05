@@ -9,6 +9,7 @@ import 'package:app_spotter/models/workout.dart';
 import 'package:app_spotter/providers/auth_provider.dart';
 import 'package:app_spotter/screens/training_session_screen.dart';
 import 'package:app_spotter/services/http_client.dart';
+import 'package:app_spotter/services/pending_session_store.dart';
 import 'package:app_spotter/services/training_draft_store.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,10 +19,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 // El entrenamiento en curso se guarda en el móvil: sin red no se pierde y se puede continuar
 void main() {
   late bool offline;
+  // true si el servidor contesta con un error (422) en vez de no tener red
+  late bool rejected;
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     offline = false;
+    rejected = false;
   });
 
   Workout pecho() => Workout(
@@ -40,6 +44,7 @@ void main() {
     final auth = AuthProvider(
       httpRequest: (path, {method = 'GET', body, token}) async {
         if (offline) throw ApiException('Sin conexión', 0);
+        if (rejected && method == 'POST') throw ApiException('dato incorrecto', 422);
         return {'sessions': <dynamic>[]};
       },
     );
@@ -116,7 +121,20 @@ void main() {
     expect(await saved(tester), isNull);
   });
 
-  testWidgets('si el guardado falla, el borrador sigue en el móvil', (tester) async {
+  testWidgets('si el servidor rechaza el guardado, el borrador sigue en el móvil', (tester) async {
+    await open(tester, workout: pecho());
+    await addSet(tester, '60');
+    rejected = true;
+
+    await tester.tap(find.text('Finalizar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+
+    expect((await saved(tester))!.doneSets, 1);
+  });
+
+  testWidgets('termino sin red: el entreno queda pendiente de subir, con sus series y sin borrador', (tester) async {
     await open(tester, workout: pecho());
     await addSet(tester, '60');
     offline = true;
@@ -126,6 +144,25 @@ void main() {
     await tester.tap(find.text('Guardar'));
     await tester.pumpAndSettle();
 
-    expect((await saved(tester))!.doneSets, 1);
+    final pending = await tester.runAsync(() => PendingSessionStore.list('u1'));
+    expect(pending!.length, 1);
+    expect(pending.single.workoutName, 'Pecho');
+    expect(pending.single.exercises.single.sets.single.weight, 60);
+    expect(pending.single.error, isNull);
+    expect(await saved(tester), isNull);
+  });
+
+  testWidgets('con un rechazo del servidor no se deja pendiente: se avisa y se puede corregir', (tester) async {
+    await open(tester, workout: pecho());
+    await addSet(tester, '60');
+    rejected = true;
+
+    await tester.tap(find.text('Finalizar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('dato incorrecto'), findsOneWidget);
+    expect(await tester.runAsync(() => PendingSessionStore.list('u1')), isEmpty);
   });
 }

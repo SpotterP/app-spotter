@@ -113,6 +113,8 @@ class WorkoutService {
     AuthProvider auth, {
     String? workoutId,
     required DateTime startedAt,
+    // Cuándo terminó. Si no se dice, es ahora; un entreno que estaba pendiente de subir manda la hora en que terminó de verdad
+    DateTime? finishedAt,
     required List<ActiveExercise> exercises,
     String? note,
     int? rating,
@@ -124,7 +126,7 @@ class WorkoutService {
       body: {
         if (workoutId != null) 'workout': workoutId,
         'startedAt': startedAt.toUtc().toIso8601String(),
-        'finishedAt': DateTime.now().toUtc().toIso8601String(),
+        'finishedAt': (finishedAt ?? DateTime.now()).toUtc().toIso8601String(),
         // La nota y la valoración son opcionales: si el usuario no las pone, no se mandan
         if (note != null) 'note': note,
         if (rating != null) 'rating': rating,

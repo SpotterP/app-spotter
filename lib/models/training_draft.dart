@@ -18,17 +18,7 @@ class TrainingDraft {
         'workoutId': workoutId,
         'workoutName': workoutName,
         'startedAt': startedAt.toIso8601String(),
-        'exercises': [
-          for (final e in exercises)
-            {
-              'exercise': {'_id': e.exercise.id, 'name': e.exercise.name, 'category': e.exercise.category},
-              'plannedSets': e.plannedSets,
-              'plannedReps': e.plannedReps,
-              'sets': [
-                for (final s in e.sets) {'reps': s.reps, 'weight': s.weight},
-              ],
-            },
-        ],
+        'exercises': exercisesToJson(exercises),
       };
 
   // Lee un borrador guardado. Si falta algo importante o está roto devuelve null, y se ignora
@@ -38,22 +28,8 @@ class TrainingDraft {
     final startedAt = DateTime.tryParse(json['startedAt'] as String);
     if (startedAt == null) return null;
 
-    final exercises = <ActiveExercise>[];
-    for (final item in (json['exercises'] as List? ?? [])) {
-      if (item is! Map || item['exercise'] is! Map) return null;
-
-      final exercise = ActiveExercise(
-        exercise: Exercise.fromJson(Map<String, dynamic>.from(item['exercise'] as Map)),
-        plannedSets: item['plannedSets'] as int?,
-        plannedReps: item['plannedReps'] as int?,
-      );
-      for (final set in (item['sets'] as List? ?? [])) {
-        if (set is Map && set['reps'] is num && set['weight'] is num) {
-          exercise.sets.add(ActiveSet(reps: (set['reps'] as num).toInt(), weight: (set['weight'] as num).toDouble()));
-        }
-      }
-      exercises.add(exercise);
-    }
+    final exercises = exercisesFromJson(json['exercises']);
+    if (exercises == null) return null;
 
     return TrainingDraft(
       userId: json['userId'] as String,
@@ -66,4 +42,38 @@ class TrainingDraft {
 
   // Series apuntadas en todo el borrador
   int get doneSets => exercises.fold(0, (sum, e) => sum + e.sets.length);
+}
+
+// Los ejercicios con sus series, para guardarlos en el móvil
+List<Map<String, dynamic>> exercisesToJson(List<ActiveExercise> exercises) => [
+      for (final e in exercises)
+        {
+          'exercise': {'_id': e.exercise.id, 'name': e.exercise.name, 'category': e.exercise.category},
+          'plannedSets': e.plannedSets,
+          'plannedReps': e.plannedReps,
+          'sets': [
+            for (final s in e.sets) {'reps': s.reps, 'weight': s.weight},
+          ],
+        },
+    ];
+
+// Lo contrario. Si algún ejercicio está roto devuelve null
+List<ActiveExercise>? exercisesFromJson(dynamic json) {
+  final exercises = <ActiveExercise>[];
+  for (final item in (json as List? ?? [])) {
+    if (item is! Map || item['exercise'] is! Map) return null;
+
+    final exercise = ActiveExercise(
+      exercise: Exercise.fromJson(Map<String, dynamic>.from(item['exercise'] as Map)),
+      plannedSets: item['plannedSets'] as int?,
+      plannedReps: item['plannedReps'] as int?,
+    );
+    for (final set in (item['sets'] as List? ?? [])) {
+      if (set is Map && set['reps'] is num && set['weight'] is num) {
+        exercise.sets.add(ActiveSet(reps: (set['reps'] as num).toInt(), weight: (set['weight'] as num).toDouble()));
+      }
+    }
+    exercises.add(exercise);
+  }
+  return exercises;
 }
