@@ -55,6 +55,25 @@ void main() {
     expect(TrainingSession.fromJson(json).caloriesBurned, isNull);
   });
 
+  test('un ejercicio de la API trae sus calorías, y si no hay peso son null', () {
+    Map<String, dynamic> session(dynamic kcal) => {
+          '_id': 's1',
+          'startedAt': '2026-11-20T18:00:00.000Z',
+          'exercises': [
+            {
+              'exercise': {'_id': 'e1', 'name': 'Sentadilla'},
+              'sets': [
+                {'reps': 10, 'weight': 60}
+              ],
+              'caloriesBurned': kcal,
+            },
+          ],
+        };
+
+    expect(TrainingSession.fromJson(session(54)).exercises.single.caloriesBurned, 54);
+    expect(TrainingSession.fromJson(session(null)).exercises.single.caloriesBurned, isNull);
+  });
+
   group('detalle del entreno', () {
     Widget detail(int? calories) => MaterialApp(
           home: SessionDetailScreen(
@@ -68,6 +87,30 @@ void main() {
 
       expect(find.text('300 kcal (aproximadas)'), findsOneWidget);
       expect(find.textContaining('Pon tu peso'), findsNothing);
+    });
+
+    testWidgets('las calorías salen junto a cada ejercicio, y el que no las tiene no enseña nada', (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        home: SessionDetailScreen(
+          session: TrainingSession(
+            id: 's1',
+            workoutId: null,
+            startedAt: DateTime(2026, 11, 20),
+            caloriesBurned: 100,
+            exercises: [
+              SessionExercise(name: 'Sentadilla', sets: [SessionSet(reps: 10, weight: 60)], caloriesBurned: 54),
+              SessionExercise(name: 'Prensa de piernas', sets: [SessionSet(reps: 12, weight: 100)], caloriesBurned: 46),
+              SessionExercise(name: 'Plancha', sets: [SessionSet(reps: 1, weight: 0)]),
+            ],
+          ),
+          routineName: 'Pierna',
+        ),
+      ));
+
+      expect(find.text('54 kcal'), findsOneWidget);
+      expect(find.text('46 kcal'), findsOneWidget);
+      // Solo hay tres textos con kcal: el total del entreno y los dos ejercicios con calorías
+      expect(find.textContaining('kcal'), findsNWidgets(3));
     });
 
     testWidgets('sin peso se ve un aviso en lugar de las calorías', (tester) async {

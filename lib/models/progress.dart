@@ -95,8 +95,10 @@ class SessionExercise {
   final String id;
   final String name;
   final List<SessionSet> sets;
+  // Calorías aproximadas de este ejercicio. Es null si el usuario no ha puesto su peso
+  final int? caloriesBurned;
 
-  SessionExercise({this.id = '', required this.name, required this.sets});
+  SessionExercise({this.id = '', required this.name, required this.sets, this.caloriesBurned});
 }
 
 // Un entrenamiento realizado (lo que devuelve GET /users/me/sessions).
@@ -139,6 +141,7 @@ class TrainingSession {
           .map((item) => SessionExercise(
                 id: item['exercise']['_id'] ?? '',
                 name: item['exercise']['name'] ?? '',
+                caloriesBurned: item['caloriesBurned'] is num ? (item['caloriesBurned'] as num).round() : null,
                 sets: (item['sets'] as List? ?? [])
                     .map((s) => SessionSet(reps: s['reps'] ?? 0, weight: s['weight'] ?? 0))
                     .toList(),
