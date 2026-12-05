@@ -10,6 +10,16 @@ typedef ApiRequest = Future<dynamic> Function(
   String? token,
 });
 
+// Lo mismo que ApiRequest, para subir un archivo (multipart)
+typedef ApiUpload = Future<dynamic> Function(
+  String path, {
+  String method,
+  required List<int> bytes,
+  required String filename,
+  required String contentType,
+  String? token,
+});
+
 // Lo que devuelve el login: los dos tokens y el usuario
 class Session {
   final String token;
