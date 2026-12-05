@@ -46,7 +46,8 @@ Future<dynamic> request(
         res = await http.put(url, headers: headers, body: jsonEncode(body));
         break;
       case 'DELETE':
-        res = await http.delete(url, headers: headers);
+        // Casi todos los DELETE van sin cuerpo; el de borrar la cuenta lleva la contraseña
+        res = await http.delete(url, headers: headers, body: body == null ? null : jsonEncode(body));
         break;
       default:
         res = await http.get(url, headers: headers);

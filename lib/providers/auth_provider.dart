@@ -293,6 +293,24 @@ class AuthProvider extends ChangeNotifier {
     return (error: null, wrongCurrent: false);
   }
 
+  // Borra la cuenta (DELETE /users/me). Hay que dar la contraseña.
+  // - Si no es correcta, la API responde 400 y no se borra nada: la sesión sigue abierta (wrongPassword: true).
+  // - Si va bien, el servidor borra la cuenta y cierra todas las sesiones: aquí se borra la sesión del móvil y la
+  //   app vuelve al login con un aviso. No se llama a /auth/logout, porque los tokens ya no valen.
+  Future<({String? error, bool wrongPassword})> deleteAccount(String password) async {
+    try {
+      await authorizedRequest('/users/me', method: 'DELETE', body: {'password': password});
+    } on ApiException catch (e) {
+      return (error: e.message, wrongPassword: e.status == 400);
+    }
+
+    // El aviso va antes, para que el login lo enseñe en cuanto aparece
+    notice = 'Tu cuenta se ha borrado.';
+    await _clearSession();
+
+    return (error: null, wrongPassword: false);
+  }
+
   // Pide el correo para recuperar la contraseña. Devuelve el mensaje de error, o null si ha ido bien.
   // La API responde 204 exista el email o no: la pantalla dice lo mismo en los dos casos
   Future<String?> forgotPassword(String email) async {
