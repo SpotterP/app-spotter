@@ -5,6 +5,7 @@ import '../models/friend.dart';
 import '../providers/auth_provider.dart';
 import '../services/friend_service.dart';
 import '../services/http_client.dart';
+import 'compare_screen.dart';
 
 // Amigos: el usuario añade a alguien por su email, acepta las solicitudes que le llegan
 // y ve a quién tiene de amigo. Se llega desde el Perfil.
@@ -183,7 +184,17 @@ class _FriendsScreenState extends State<FriendsScreen> {
           Card(
             child: ListTile(
               title: Text(friend.name),
-              trailing: IconButton(onPressed: () => _remove(friend), icon: const Icon(Icons.person_remove_outlined), tooltip: 'Quitar'),
+              // Comparar los músculos con ella, o quitarla de las amigas
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextButton(
+                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CompareScreen(friend: friend))),
+                    child: const Text('Comparar'),
+                  ),
+                  IconButton(onPressed: () => _remove(friend), icon: const Icon(Icons.person_remove_outlined), tooltip: 'Quitar'),
+                ],
+              ),
             ),
           ),
       ],
