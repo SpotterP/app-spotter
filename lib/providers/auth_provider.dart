@@ -194,9 +194,11 @@ class AuthProvider extends ChangeNotifier {
   // Guarda el nombre y el email nuevos (PUT /users/me). Devuelve el mensaje de error, o null si ha ido bien.
   // El rol no se manda: el servidor no deja cambiarlo. Si el email ya lo usa otra persona, la API
   // responde 409 y el usuario se queda como estaba.
-  Future<String?> updateProfile({required String name, required String email}) async {
+  // El peso es opcional: si no se manda, la API no lo toca (y no deja quitarlo una vez puesto).
+  Future<String?> updateProfile({required String name, required String email, double? weightKg}) async {
     try {
-      final data = await authorizedRequest('/users/me', method: 'PUT', body: {'name': name, 'email': email});
+      final body = {'name': name, 'email': email, if (weightKg != null) 'weightKg': weightKg};
+      final data = await authorizedRequest('/users/me', method: 'PUT', body: body);
 
       // Si mientras tanto se ha cerrado la sesión, no hay nada que guardar
       if (user != null) {

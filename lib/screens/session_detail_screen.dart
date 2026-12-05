@@ -34,6 +34,12 @@ class SessionDetailScreen extends StatelessWidget {
             const SizedBox(height: 8),
             Text(session.note!),
           ],
+          const SizedBox(height: 8),
+          // Las calorías son aproximadas. Sin el peso del usuario no se pueden calcular, y se le avisa
+          if (session.caloriesBurned != null)
+            Text('${session.caloriesBurned} kcal (aproximadas)', style: const TextStyle(fontWeight: FontWeight.bold))
+          else
+            const Text('Pon tu peso en el perfil para ver las calorías de tus entrenos'),
           const SizedBox(height: 16),
           if (session.exercises.isEmpty) const Text('Este entrenamiento no tiene ejercicios'),
           for (final exercise in session.exercises)

@@ -4,8 +4,10 @@ class User {
   final String name;
   final String email;
   final String role;
+  // Peso en kg, para calcular las calorías de los entrenos. Es null si el usuario no lo ha puesto
+  final double? weightKg;
 
-  User({required this.id, required this.name, required this.email, required this.role});
+  User({required this.id, required this.name, required this.email, required this.role, this.weightKg});
 
   // La app es para usuarios normales: el backend protege sus rutas con RequireRole('USER')
   // (/users/me/workouts, /users/me/sessions, /users/me/progress). ADMIN es el rol del
@@ -24,6 +26,7 @@ class User {
       name: _campoObligatorio(json, 'name'),
       email: _campoObligatorio(json, 'email'),
       role: json['role'] is String ? json['role'] as String : 'USER',
+      weightKg: json['weightKg'] is num ? (json['weightKg'] as num).toDouble() : null,
     );
   }
 
@@ -37,6 +40,6 @@ class User {
 
   // Convierte el User a JSON (lo usamos para guardarlo en el móvil)
   Map<String, dynamic> toJson() {
-    return {'_id': id, 'name': name, 'email': email, 'role': role};
+    return {'_id': id, 'name': name, 'email': email, 'role': role, if (weightKg != null) 'weightKg': weightKg};
   }
 }
