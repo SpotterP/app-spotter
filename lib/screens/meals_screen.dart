@@ -35,6 +35,8 @@ class _MealsScreenState extends State<MealsScreen> {
   List<Food> _results = [];
   bool _searched = false;
   Food? _selected;
+  // La franja donde se apunta. Si no se toca, es snack (igual que en la API)
+  String _mealTime = 'snack';
   bool _saving = false;
 
   // Cada búsqueda y cada carga de día suben su número, para ignorar las respuestas que llegan tarde
@@ -123,6 +125,7 @@ class _MealsScreenState extends State<MealsScreen> {
   void _select(Food food) {
     setState(() {
       _selected = food;
+      _mealTime = 'snack';
       _gramsController.clear();
     });
   }
@@ -139,7 +142,7 @@ class _MealsScreenState extends State<MealsScreen> {
     });
 
     try {
-      await MealService.add(auth, foodId: food.id, grams: grams, date: _date);
+      await MealService.add(auth, foodId: food.id, grams: grams, date: _date, mealTime: _mealTime);
       if (!mounted) return;
       // Vuelve a pedir el día: así el total sale tal cual lo calcula la API
       setState(() {
@@ -248,6 +251,15 @@ class _MealsScreenState extends State<MealsScreen> {
                 errorText: _gramsController.text.isEmpty ? null : gramsError(_gramsController.text),
               ),
             ),
+            const SizedBox(height: 8),
+            DropdownButtonFormField<String>(
+              // Con la clave, al elegir otro alimento el selector vuelve a empezar en snack
+              key: ValueKey(food.id),
+              initialValue: _mealTime,
+              decoration: const InputDecoration(labelText: 'Franja', border: OutlineInputBorder()),
+              items: [for (final time in mealTimes) DropdownMenuItem(value: time, child: Text(mealTimeLabel(time)))],
+              onChanged: (value) => setState(() => _mealTime = value ?? 'snack'),
+            ),
             if (valid && grams != null) ...[
               const SizedBox(height: 8),
               Text('${mealCalories(food.caloriesPer100g, grams)} kcal (aproximadas)'),
@@ -271,20 +283,27 @@ class _MealsScreenState extends State<MealsScreen> {
     if (data.meals.isEmpty) return [const Text('Todavía no has apuntado nada este día'), const SizedBox(height: 8), goalLine];
 
     return [
-      for (final meal in data.meals)
-        Card(
-          child: ListTile(
-            title: Text(meal.food.name),
-            subtitle: Text('${meal.grams} g'),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text('${meal.calories} kcal'),
-                IconButton(onPressed: () => _delete(meal), icon: const Icon(Icons.delete_outline), tooltip: 'Borrar'),
-              ],
+      // Las comidas del día, separadas por franja y con lo que suma cada una
+      for (final group in groupByMealTime(data.meals)) ...[
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text('${mealTimeLabel(group.time)} · ${group.calories} kcal', style: Theme.of(context).textTheme.titleSmall),
+        ),
+        for (final meal in group.meals)
+          Card(
+            child: ListTile(
+              title: Text(meal.food.name),
+              subtitle: Text('${meal.grams} g'),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text('${meal.calories} kcal'),
+                  IconButton(onPressed: () => _delete(meal), icon: const Icon(Icons.delete_outline), tooltip: 'Borrar'),
+                ],
+              ),
             ),
           ),
-        ),
+      ],
       const SizedBox(height: 8),
       Text('Total del día: ${data.totalCalories} kcal', style: const TextStyle(fontWeight: FontWeight.bold)),
       goalLine,

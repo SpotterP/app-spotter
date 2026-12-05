@@ -15,6 +15,23 @@ class Food {
   }
 }
 
+// Las franjas del día en las que se apunta una comida, en el orden en que se enseñan
+const mealTimes = ['desayuno', 'comida', 'cena', 'snack'];
+
+// El nombre de una franja para enseñarlo
+String mealTimeLabel(String time) {
+  switch (time) {
+    case 'desayuno':
+      return 'Desayuno';
+    case 'comida':
+      return 'Comida';
+    case 'cena':
+      return 'Cena';
+    default:
+      return 'Snack';
+  }
+}
+
 // Una comida que el usuario ha apuntado (POST y GET /users/me/meals)
 class Meal {
   final String id;
@@ -24,8 +41,10 @@ class Meal {
   final String date;
   // Calorías ya calculadas por la API
   final int calories;
+  // Franja del día. Una comida sin franja (apuntada antes de que existieran) cuenta como snack
+  final String mealTime;
 
-  Meal({required this.id, required this.food, required this.grams, required this.date, required this.calories});
+  Meal({required this.id, required this.food, required this.grams, required this.date, required this.calories, this.mealTime = 'snack'});
 
   factory Meal.fromJson(Map<String, dynamic> json) {
     return Meal(
@@ -34,6 +53,7 @@ class Meal {
       grams: (json['grams'] as num? ?? 0).round(),
       date: json['date'] ?? '',
       calories: (json['calories'] as num? ?? 0).round(),
+      mealTime: mealTimes.contains(json['mealTime']) ? json['mealTime'] as String : 'snack',
     );
   }
 }
