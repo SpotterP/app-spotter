@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/meal.dart';
+import '../models/meal_estimate.dart';
 import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
 import '../services/meal_service.dart';
@@ -22,6 +23,7 @@ class MealsScreen extends StatefulWidget {
 class _MealsScreenState extends State<MealsScreen> {
   final _searchController = TextEditingController();
   final _gramsController = TextEditingController();
+  final _descriptionController = TextEditingController();
   Timer? _debounce;
 
   // El día que se está viendo (empieza en hoy)
@@ -38,6 +40,9 @@ class _MealsScreenState extends State<MealsScreen> {
   // La franja donde se apunta. Si no se toca, es snack (igual que en la API)
   String _mealTime = 'snack';
   bool _saving = false;
+  bool _estimating = false;
+  MealEstimate? _estimate;
+  List<TextEditingController> _estimateGramControllers = [];
 
   // Cada búsqueda y cada carga de día suben su número, para ignorar las respuestas que llegan tarde
   int _searchId = 0;
@@ -54,6 +59,8 @@ class _MealsScreenState extends State<MealsScreen> {
     _debounce?.cancel();
     _searchController.dispose();
     _gramsController.dispose();
+    _descriptionController.dispose();
+    for (final controller in _estimateGramControllers) { controller.dispose(); }
     super.dispose();
   }
 
@@ -162,6 +169,48 @@ class _MealsScreenState extends State<MealsScreen> {
     }
   }
 
+  Future<void> _estimateByText() async {
+    final description = _descriptionController.text.trim();
+    if (description.length < 3) return;
+    setState(() { _estimating = true; _error = null; _estimate = null; });
+    try {
+      final estimate = await MealService.estimate(context.read<AuthProvider>(), description);
+      if (!mounted) return;
+      for (final controller in _estimateGramControllers) { controller.dispose(); }
+      _estimateGramControllers = [for (final item in estimate.items) TextEditingController(text: '${item.grams}')];
+      setState(() { _estimate = estimate; _estimating = false; });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() { _error = _message(e, 'No se ha podido estimar la comida'); _estimating = false; });
+    }
+  }
+
+  Future<void> _saveEstimate() async {
+    final estimate = _estimate;
+    if (estimate == null || estimate.items.isEmpty) return;
+    final grams = _estimateGramControllers.map((controller) => parseGrams(controller.text)).toList();
+    if (grams.any((value) => value == null)) {
+      setState(() => _error = 'Revisa las cantidades: deben estar entre 1 y 5000 gramos.');
+      return;
+    }
+    setState(() { _saving = true; _error = null; });
+    try {
+      await MealService.addBatch(
+        context.read<AuthProvider>(),
+        items: estimate.items,
+        grams: grams.cast<int>(),
+        date: _date,
+        mealTime: _mealTime,
+      );
+      if (!mounted) return;
+      setState(() { _estimate = null; _descriptionController.clear(); _saving = false; });
+      await _loadDay();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() { _error = _message(e, 'No se ha podido guardar la estimación'); _saving = false; });
+    }
+  }
+
   Future<void> _delete(Meal meal) async {
     final auth = context.read<AuthProvider>();
 
@@ -195,6 +244,44 @@ class _MealsScreenState extends State<MealsScreen> {
           ),
           const SizedBox(height: 8),
           Text('Apuntar una comida', style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _descriptionController,
+            onChanged: (_) => setState(() {}),
+            minLines: 1,
+            maxLines: 3,
+            maxLength: 500,
+            decoration: const InputDecoration(hintText: 'Describe lo que has comido', prefixIcon: Icon(Icons.auto_awesome), border: OutlineInputBorder()),
+          ),
+          FilledButton.icon(
+            onPressed: _estimating || _descriptionController.text.trim().length < 3 ? null : _estimateByText,
+            icon: _estimating ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.calculate_outlined),
+            label: Text(_estimating ? 'Buscando referencias fiables…' : 'Estimar con IA'),
+          ),
+          if (_estimate != null) ...[
+            const SizedBox(height: 8),
+            Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Estimación basada en USDA FoodData Central', style: TextStyle(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 6),
+              for (var index = 0; index < _estimate!.items.length; index++) ...[
+                ListTile(contentPadding: EdgeInsets.zero, title: Text(_estimate!.items[index].food.name), subtitle: Text('${mealCalories(_estimate!.items[index].food.caloriesPer100g, parseGrams(_estimateGramControllers[index].text) ?? _estimate!.items[index].grams)} kcal aprox. · ${_estimate!.items[index].source?['dataType'] ?? 'USDA'}')),
+                TextField(controller: _estimateGramControllers[index], keyboardType: TextInputType.number, onChanged: (_) => setState(() {}), decoration: InputDecoration(labelText: 'Gramos de ${_estimate!.items[index].food.name}', border: const OutlineInputBorder())),
+                const SizedBox(height: 8),
+              ],
+              Text('Total aproximado: ${_estimate!.items.asMap().entries.fold<int>(0, (sum, entry) => sum + mealCalories(entry.value.food.caloriesPer100g, parseGrams(_estimateGramControllers[entry.key].text) ?? entry.value.grams))} kcal'),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<String>(
+                initialValue: _mealTime,
+                decoration: const InputDecoration(labelText: 'Franja', border: OutlineInputBorder()),
+                items: [for (final time in mealTimes) DropdownMenuItem(value: time, child: Text(mealTimeLabel(time)))],
+                onChanged: (value) => setState(() => _mealTime = value ?? 'snack'),
+              ),
+              const SizedBox(height: 8),
+              FilledButton(onPressed: _saving ? null : _saveEstimate, child: const Text('Guardar estimación')),
+            ]))),
+          ],
+          const SizedBox(height: 16),
+          const Text('O busca en el catálogo'),
           const SizedBox(height: 8),
           TextField(
             controller: _searchController,
@@ -293,7 +380,7 @@ class _MealsScreenState extends State<MealsScreen> {
           Card(
             child: ListTile(
               title: Text(meal.food.name),
-              subtitle: Text('${meal.grams} g'),
+              subtitle: Text(meal.source == null ? '${meal.grams} g' : '${meal.grams} g · ${meal.source}'),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
