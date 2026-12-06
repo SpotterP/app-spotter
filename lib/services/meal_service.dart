@@ -1,9 +1,21 @@
 import '../models/meal.dart';
+import '../models/meal_estimate.dart';
 import '../providers/auth_provider.dart';
 
 // Llamadas a la API de los alimentos y las comidas del usuario.
 // Son rutas protegidas, así que usan auth.authorizedRequest (manda el token y lo renueva si caduca).
 class MealService {
+  // POST /users/me/meals/estimate. Devuelve alimentos sugeridos, sin guardarlos.
+  static Future<MealEstimate> estimate(AuthProvider auth, String description) async {
+    final data = await auth.authorizedRequest(
+      '/users/me/meals/estimate',
+      method: 'POST',
+      body: {'description': description},
+    );
+
+    return MealEstimate.fromJson(data as Map<String, dynamic>);
+  }
+
   // GET /foods?search=. Busca alimentos por nombre (sin mayúsculas ni tildes).
   // Sin texto, la API da los primeros por orden alfabético.
   static Future<List<Food>> foods(AuthProvider auth, String search, {int limit = 8}) async {
@@ -30,6 +42,21 @@ class MealService {
     );
 
     return Meal.fromJson(data['meal'] as Map<String, dynamic>);
+  }
+
+  // POST /users/me/meals/batch. Guarda juntos los alimentos revisados por Marta.
+  static Future<void> addBatch(AuthProvider auth, {required List<MealEstimateItem> items, required List<int> grams, required String date, String mealTime = 'snack'}) async {
+    await auth.authorizedRequest(
+      '/users/me/meals/batch',
+      method: 'POST',
+      body: {
+        'items': [
+          for (var index = 0; index < items.length; index++) {'estimateToken': items[index].estimateToken, 'grams': grams[index]},
+        ],
+        'date': date,
+        'mealTime': mealTime,
+      },
+    );
   }
 
   // DELETE /users/me/meals/:id. Borra una comida del usuario
