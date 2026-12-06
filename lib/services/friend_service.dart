@@ -22,6 +22,12 @@ class FriendService {
     await auth.authorizedRequest('/users/me/friends/$requestId/accept', method: 'POST');
   }
 
+  // DELETE /users/me/friends/requests/:requestId. Cancela una solicitud que envié o rechaza una que recibí.
+  // 404 si ya no existe o ya fue aceptada
+  static Future<void> deleteRequest(AuthProvider auth, String requestId) async {
+    await auth.authorizedRequest('/users/me/friends/requests/$requestId', method: 'DELETE');
+  }
+
   // GET /users/me/friends/:friendId/compare?days=. El volumen de cada músculo, el mío y el de mi amiga, en los últimos días.
   // 404 si no son amigas, 422 si los días no valen
   static Future<MuscleComparison> compare(AuthProvider auth, String friendId, int days) async {

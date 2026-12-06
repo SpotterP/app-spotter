@@ -97,6 +97,21 @@ class _FriendsScreenState extends State<FriendsScreen> {
     }
   }
 
+  // Cancela una solicitud que envié o rechaza una que recibí: es la misma llamada
+  Future<void> _deleteRequest(FriendRequest request, String fallback) async {
+    final auth = context.read<AuthProvider>();
+
+    try {
+      await FriendService.deleteRequest(auth, request.id);
+      if (!mounted) return;
+      setState(() => _error = null);
+      await _load();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = _message(e, fallback));
+    }
+  }
+
   // Antes de quitar a una amiga pide confirmación
   Future<void> _remove(Friend friend) async {
     final confirmed = await showDialog<bool>(
@@ -167,7 +182,16 @@ class _FriendsScreenState extends State<FriendsScreen> {
           Card(
             child: ListTile(
               title: Text(request.user.name),
-              trailing: TextButton(onPressed: () => _accept(request), child: const Text('Aceptar')),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextButton(
+                    onPressed: () => _deleteRequest(request, 'No se ha podido rechazar la solicitud'),
+                    child: const Text('Rechazar'),
+                  ),
+                  TextButton(onPressed: () => _accept(request), child: const Text('Aceptar')),
+                ],
+              ),
             ),
           ),
         const SizedBox(height: 16),
@@ -175,7 +199,21 @@ class _FriendsScreenState extends State<FriendsScreen> {
       if (data.sent.isNotEmpty) ...[
         Text('Solicitudes enviadas', style: Theme.of(context).textTheme.titleMedium),
         for (final request in data.sent)
-          Card(child: ListTile(title: Text(request.user.name), trailing: const Text('Pendiente'))),
+          Card(
+            child: ListTile(
+              title: Text(request.user.name),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('Pendiente'),
+                  TextButton(
+                    onPressed: () => _deleteRequest(request, 'No se ha podido cancelar la solicitud'),
+                    child: const Text('Cancelar'),
+                  ),
+                ],
+              ),
+            ),
+          ),
         const SizedBox(height: 16),
       ],
       if (data.friends.isNotEmpty) ...[
