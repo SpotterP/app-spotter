@@ -1,4 +1,8 @@
+import 'dart:ui';
+
 import 'package:intl/intl.dart';
+
+import 'workout.dart';
 
 import 'soreness.dart';
 
@@ -7,9 +11,13 @@ class ProgressExercise {
   // Id del ejercicio en el catálogo: hace falta para pedir sus estadísticas
   final String id;
   final String name;
+  final String? nameEn;
+  final String? nameCa;
   final int timesDone;
 
-  ProgressExercise({this.id = '', required this.name, required this.timesDone});
+  ProgressExercise({this.id = '', required this.name, this.nameEn, this.nameCa, required this.timesDone});
+
+  String displayName([Locale? locale]) => localizedName(name, nameEn, nameCa, locale);
 }
 
 // Resumen del progreso del usuario (lo que devuelve GET /users/me/progress)
@@ -26,7 +34,13 @@ class Progress {
       totalSessions: json['totalSessions'] ?? 0,
       trainedDays: (json['trainedDays'] as List? ?? []).map((d) => d.toString()).toList(),
       exercises: (json['exercises'] as List? ?? [])
-          .map((e) => ProgressExercise(id: e['exercise']['_id'] ?? '', name: e['exercise']['name'] ?? '', timesDone: e['timesDone'] ?? 0))
+          .map((e) => ProgressExercise(
+                id: e['exercise']['_id'] ?? '',
+                name: e['exercise']['name'] ?? '',
+                nameEn: e['exercise']['nameEn'] as String?,
+                nameCa: e['exercise']['nameCa'] as String?,
+                timesDone: e['timesDone'] ?? 0,
+              ))
           .toList(),
     );
   }
@@ -36,10 +50,14 @@ class Progress {
 class ProgressRecord {
   final String exerciseId;
   final String name;
+  final String? nameEn;
+  final String? nameCa;
   final num weight;
   final DateTime date;
 
-  ProgressRecord({required this.exerciseId, required this.name, required this.weight, required this.date});
+  ProgressRecord({required this.exerciseId, required this.name, this.nameEn, this.nameCa, required this.weight, required this.date});
+
+  String displayName([Locale? locale]) => localizedName(name, nameEn, nameCa, locale);
 }
 
 // Lo que se levantó en una semana (repeticiones × peso de todas sus series). weekStart es el lunes de esa semana
@@ -71,6 +89,8 @@ class ProgressSummary {
           .map((r) => ProgressRecord(
                 exerciseId: r['exercise']?['_id'] ?? '',
                 name: r['exercise']?['name'] ?? '',
+                nameEn: r['exercise']?['nameEn'] as String?,
+                nameCa: r['exercise']?['nameCa'] as String?,
                 weight: r['weight'] ?? 0,
                 date: DateTime.parse(r['date']).toLocal(),
               ))
@@ -107,11 +127,15 @@ class SessionExercise {
   // Id del ejercicio en el catálogo: sirve para saber qué ejercicio es al buscar "la última vez"
   final String id;
   final String name;
+  final String? nameEn;
+  final String? nameCa;
   final List<SessionSet> sets;
   // Calorías aproximadas de este ejercicio. Es null si el usuario no ha puesto su peso
   final int? caloriesBurned;
 
-  SessionExercise({this.id = '', required this.name, required this.sets, this.caloriesBurned});
+  SessionExercise({this.id = '', required this.name, this.nameEn, this.nameCa, required this.sets, this.caloriesBurned});
+
+  String displayName([Locale? locale]) => localizedName(name, nameEn, nameCa, locale);
 }
 
 // Un entrenamiento realizado (lo que devuelve GET /users/me/sessions).
@@ -162,6 +186,8 @@ class TrainingSession {
           .map((item) => SessionExercise(
                 id: item['exercise']['_id'] ?? '',
                 name: item['exercise']['name'] ?? '',
+                nameEn: item['exercise']['nameEn'] as String?,
+                nameCa: item['exercise']['nameCa'] as String?,
                 caloriesBurned: item['caloriesBurned'] is num ? (item['caloriesBurned'] as num).round() : null,
                 sets: (item['sets'] as List? ?? [])
                     .map((s) => SessionSet(reps: s['reps'] ?? 0, weight: s['weight'] ?? 0, isRecord: s['isRecord'] == true))
@@ -304,6 +330,8 @@ class BestSet {
 class ExerciseStats {
   final String id;
   final String name;
+  final String? nameEn;
+  final String? nameCa;
   final num maxWeight;
   final BestSet? bestSet;
   final num totalVolume;
@@ -316,6 +344,8 @@ class ExerciseStats {
   ExerciseStats({
     required this.id,
     required this.name,
+    this.nameEn,
+    this.nameCa,
     required this.maxWeight,
     required this.bestSet,
     required this.totalVolume,
@@ -324,12 +354,16 @@ class ExerciseStats {
     required this.points,
   });
 
+  String displayName([Locale? locale]) => localizedName(name, nameEn, nameCa, locale);
+
   factory ExerciseStats.fromJson(Map<String, dynamic> json) {
     final best = json['bestSet'];
 
     return ExerciseStats(
       id: json['exercise']?['_id'] ?? '',
       name: json['exercise']?['name'] ?? '',
+      nameEn: json['exercise']?['nameEn'] as String?,
+      nameCa: json['exercise']?['nameCa'] as String?,
       maxWeight: json['maxWeight'] ?? 0,
       bestSet: best is Map<String, dynamic>
           ? BestSet(reps: best['reps'] ?? 0, weight: best['weight'] ?? 0, date: DateTime.parse(best['date']).toLocal())

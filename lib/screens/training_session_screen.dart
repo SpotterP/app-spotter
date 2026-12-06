@@ -359,7 +359,7 @@ class _ProgressHeader extends StatelessWidget {
             else ...[
               Text.rich(TextSpan(children: [
                 TextSpan(text: 'Toca ahora: ', style: TextStyle(color: scheme.onSurfaceVariant)),
-                TextSpan(text: current.exercise.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+                TextSpan(text: current.exercise.displayName(), style: const TextStyle(fontWeight: FontWeight.bold)),
               ])),
               const SizedBox(height: 2),
               Text(
@@ -423,7 +423,7 @@ class _ExerciseCardState extends State<_ExerciseCard> {
             children: [
               ExerciseMedia(exercise: exercise.exercise),
               const SizedBox(height: 16),
-              Text(exercise.exercise.name, style: Theme.of(sheetContext).textTheme.titleLarge),
+              Text(exercise.exercise.displayName(), style: Theme.of(sheetContext).textTheme.titleLarge),
               if (exercise.plannedSets != null) Text('Te toca: ${exercise.plannedSets} series de ${exercise.plannedReps}'),
             ],
           ),
@@ -485,7 +485,7 @@ class _ExerciseCardState extends State<_ExerciseCard> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
-                      child: Text(exercise.exercise.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                      child: Text(exercise.exercise.displayName(), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                     ),
                     // Abre la imagen del ejercicio. En la lista no se carga ninguna: solo al abrirla
                     IconButton(

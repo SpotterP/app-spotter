@@ -135,7 +135,7 @@ class _PeriodMusclesCardState extends State<PeriodMusclesCard> {
                     padding: const EdgeInsets.symmetric(vertical: 4),
                     child: Row(
                       children: [
-                        Expanded(child: Text(exercise.name)),
+                        Expanded(child: Text(exercise.displayName())),
                         Text(_sets(exercise.sets)),
                       ],
                     ),

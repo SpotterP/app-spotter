@@ -2,6 +2,10 @@
 // Lo calcula el backend con GET /users/me/progress/muscles; aquí solo se leen los datos,
 // se calcula el periodo en hora local y se decide el tono de cada grupo.
 
+import 'dart:ui';
+
+import 'workout.dart';
+
 // Los dos periodos que se pueden ver: el actual, semana o mes
 enum MusclePeriod { week, month }
 
@@ -60,12 +64,22 @@ const categoryNames = {
 class MuscleExercise {
   final String id;
   final String name;
+  final String? nameEn;
+  final String? nameCa;
   final int sets;
 
-  MuscleExercise({required this.id, required this.name, required this.sets});
+  MuscleExercise({required this.id, required this.name, this.nameEn, this.nameCa, required this.sets});
+
+  String displayName([Locale? locale]) => localizedName(name, nameEn, nameCa, locale);
 
   factory MuscleExercise.fromJson(Map<String, dynamic> json) {
-    return MuscleExercise(id: json['_id'] ?? '', name: json['name'] ?? '', sets: (json['sets'] as num?)?.toInt() ?? 0);
+    return MuscleExercise(
+      id: json['_id'] ?? '',
+      name: json['name'] ?? '',
+      nameEn: json['nameEn'] as String?,
+      nameCa: json['nameCa'] as String?,
+      sets: (json['sets'] as num?)?.toInt() ?? 0,
+    );
   }
 }
 

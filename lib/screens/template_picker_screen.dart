@@ -126,7 +126,7 @@ class _TemplatePickerScreenState extends State<TemplatePickerScreen> {
                             ],
                             const SizedBox(height: 8),
                             for (final item in template.exercises)
-                              Text('${item.exercise.name} · ${item.sets} × ${item.reps}'),
+                              Text('${item.exercise.displayName()} · ${item.sets} × ${item.reps}'),
                             const SizedBox(height: 12),
                             FilledButton(
                               onPressed: _copying == null && templates != null ? () => _copy(template) : null,

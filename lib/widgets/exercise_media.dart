@@ -25,7 +25,7 @@ class ExerciseMedia extends StatelessWidget {
         child: Image.network(
           url,
           fit: BoxFit.contain,
-          semanticLabel: 'Cómo se hace ${exercise.name}',
+          semanticLabel: 'Cómo se hace ${exercise.displayName()}',
           // Hasta que llega el primer fotograma (incluso antes de recibir ningún byte) se ve el indicador,
           // así la ficha no se queda en blanco con un GIF pesado
           frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
@@ -48,7 +48,7 @@ class ExerciseMedia extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Text(
-            exercise.name,
+            exercise.displayName(),
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.titleMedium,
           ),

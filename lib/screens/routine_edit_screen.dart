@@ -197,7 +197,7 @@ class _RoutineEditScreenState extends State<RoutineEditScreen> {
               children: [
                 ReorderableDragStartListener(index: index, child: const Icon(Icons.drag_handle)),
                 const SizedBox(width: 12),
-                Expanded(child: Text(row.exercise.name, style: const TextStyle(fontWeight: FontWeight.bold))),
+                Expanded(child: Text(row.exercise.displayName(), style: const TextStyle(fontWeight: FontWeight.bold))),
                 IconButton(
                   icon: Icon(Icons.delete_outline, color: Theme.of(context).colorScheme.error),
                   tooltip: 'Quitar',

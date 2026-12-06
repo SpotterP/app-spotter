@@ -50,7 +50,7 @@ class _SessionMusclesCardState extends State<SessionMusclesCard> {
                 for (final e in exercises)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Row(children: [Expanded(child: Text(e.exercise.name)), Text(_sets(e.sets.length))]),
+                    child: Row(children: [Expanded(child: Text(e.exercise.displayName())), Text(_sets(e.sets.length))]),
                   ),
               ],
             ],

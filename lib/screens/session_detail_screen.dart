@@ -77,7 +77,7 @@ class SessionDetailScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(exercise.name,
+                    Text(exercise.displayName(),
                         style: const TextStyle(fontWeight: FontWeight.bold)),
                     // Sin el peso del usuario no hay calorías, y el aviso ya sale arriba, una sola vez
                     if (exercise.caloriesBurned != null)
