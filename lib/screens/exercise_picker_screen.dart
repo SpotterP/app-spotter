@@ -189,7 +189,7 @@ class _ExercisePickerScreenState extends State<ExercisePickerScreen> {
     final added = widget.selectedIds.contains(exercise.id);
 
     return ListTile(
-      title: Text(exercise.name),
+      title: Text(exercise.displayName()),
       subtitle: Text(_categoryLabel(exercise.category)),
       // Los que ya están en la rutina salen con un check y no se pueden volver a elegir
       enabled: !added,
@@ -219,7 +219,7 @@ class _ExercisePickerScreenState extends State<ExercisePickerScreen> {
             children: [
               ExerciseMedia(exercise: exercise),
               const SizedBox(height: 16),
-              Text(exercise.name, style: Theme.of(sheetContext).textTheme.titleLarge),
+              Text(exercise.displayName(), style: Theme.of(sheetContext).textTheme.titleLarge),
               Text(_categoryLabel(exercise.category)),
               const SizedBox(height: 16),
               FilledButton(onPressed: () => Navigator.of(sheetContext).pop(true), child: const Text('Añadir a la rutina')),

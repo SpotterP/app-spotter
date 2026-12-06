@@ -90,7 +90,7 @@ class _ExerciseStatsPanelState extends State<ExerciseStatsPanel> {
     final scheme = Theme.of(context).colorScheme;
     // Se está volviendo a pedir si lo que se enseña no es del ejercicio elegido o de la última versión del progreso
     final loading = stats != null && _error == null && (stats.id != _selectedId || !identical(_fetchedFor, widget.refreshKey));
-    final name = stats?.name ?? widget.exercises.firstWhere((e) => e.id == _selectedId, orElse: () => widget.exercises.first).name;
+    final name = stats?.displayName() ?? widget.exercises.firstWhere((e) => e.id == _selectedId, orElse: () => widget.exercises.first).displayName();
 
     return Card(
       child: Padding(
@@ -107,7 +107,7 @@ class _ExerciseStatsPanelState extends State<ExerciseStatsPanel> {
               decoration: const InputDecoration(labelText: 'Ejercicio', border: OutlineInputBorder(), isDense: true),
               items: [
                 for (final exercise in widget.exercises)
-                  DropdownMenuItem(value: exercise.id, child: Text(exercise.name, overflow: TextOverflow.ellipsis)),
+                  DropdownMenuItem(value: exercise.id, child: Text(exercise.displayName(), overflow: TextOverflow.ellipsis)),
               ],
               onChanged: (id) {
                 if (id != null) _select(id);

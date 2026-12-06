@@ -320,7 +320,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
                 padding: const EdgeInsets.symmetric(vertical: 2),
                 child: Row(
                   children: [
-                    Expanded(child: Text(exercise.name)),
+                    Expanded(child: Text(exercise.displayName())),
                     Text(exercise.timesDone == 1 ? '1 vez' : '${exercise.timesDone} veces'),
                   ],
                 ),

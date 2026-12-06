@@ -1,3 +1,7 @@
+import 'dart:ui';
+
+import 'package:flutter/widgets.dart' show WidgetsBinding;
+
 // Los días de la semana, de lunes a domingo. La API los guarda en inglés (la clave) y la app los
 // enseña en español. Los usan el calendario y la pantalla de entrenar.
 const weekDays = [
@@ -10,10 +14,25 @@ const weekDays = [
   ('SUNDAY', 'Domingo'),
 ];
 
+// El idioma del móvil, del que sale el nombre de los ejercicios
+// Se lee del binding (es el mismo PlatformDispatcher.instance en la app y se puede cambiar en los tests)
+Locale get deviceLocale => WidgetsBinding.instance.platformDispatcher.locale;
+
+// El nombre en el idioma pedido: en -> nameEn, ca -> nameCa, cualquier otro -> name (español).
+// Si falta la traducción (null o vacía) también name: nunca queda en blanco.
+String localizedName(String name, String? nameEn, String? nameCa, [Locale? locale]) {
+  final lang = (locale ?? deviceLocale).languageCode;
+  final translated = lang == 'en' ? nameEn : (lang == 'ca' ? nameCa : null);
+  return translated != null && translated.trim().isNotEmpty ? translated : name;
+}
+
 // Un ejercicio del catálogo (lo que devuelve GET /exercises)
 class Exercise {
   final String id;
   final String name;
+  // Traducciones del nombre. Pueden venir null (ejercicios creados a mano)
+  final String? nameEn;
+  final String? nameCa;
   // Categoría en inglés: CHEST, BACK, LEGS, SHOULDERS, ARMS, CORE o CARDIO
   final String category;
 
@@ -22,7 +41,10 @@ class Exercise {
   // IMAGE o GIF. null si no hay imagen
   final String? mediaType;
 
-  Exercise({required this.id, required this.name, this.category = '', this.mediaUrl, this.mediaType});
+  Exercise({required this.id, required this.name, this.nameEn, this.nameCa, this.category = '', this.mediaUrl, this.mediaType});
+
+  // El nombre para enseñar, en el idioma del móvil (o en el indicado)
+  String displayName([Locale? locale]) => localizedName(name, nameEn, nameCa, locale);
 
   bool get hasMedia => mediaUrl != null && mediaUrl!.isNotEmpty;
 
@@ -31,6 +53,8 @@ class Exercise {
     return Exercise(
       id: json['_id'] ?? '',
       name: json['name'] ?? '',
+      nameEn: json['nameEn'] as String?,
+      nameCa: json['nameCa'] as String?,
       category: json['category'] ?? '',
       mediaUrl: json['mediaUrl'] as String?,
       mediaType: json['mediaType'] as String?,

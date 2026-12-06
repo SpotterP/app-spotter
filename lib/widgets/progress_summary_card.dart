@@ -102,7 +102,7 @@ class _ProgressSummaryCardState extends State<ProgressSummaryCard> {
               padding: const EdgeInsets.symmetric(vertical: 2),
               child: Row(
                 children: [
-                  Expanded(child: Text(record.name)),
+                  Expanded(child: Text(record.displayName())),
                   Text('${_kg(record.weight)} · ${formatDate(record.date)}'),
                 ],
               ),
