@@ -1,3 +1,4 @@
+import '../models/achievements.dart';
 import '../models/period_muscles.dart';
 import '../models/progress.dart';
 import '../providers/auth_provider.dart';
@@ -35,6 +36,13 @@ class ProgressService {
     final data = await auth.authorizedRequest('/users/me/progress/muscles?from=$from&to=$to');
 
     return PeriodMuscles.fromJson(data['muscles']);
+  }
+
+  // GET /users/me/achievements. Por cada ejercicio hecho: los hitos de peso conseguidos y el siguiente
+  static Future<List<ExerciseAchievements>> achievements(AuthProvider auth) async {
+    final data = await auth.authorizedRequest('/users/me/achievements');
+
+    return [for (final item in (data['achievements'] as List? ?? [])) ExerciseAchievements.fromJson(item as Map<String, dynamic>)];
   }
 
   // GET /users/me/sessions/days?month=AAAA-MM. Los días (AAAA-MM-DD) de ese mes en los que el usuario entrenó

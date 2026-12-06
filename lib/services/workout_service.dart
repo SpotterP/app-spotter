@@ -1,3 +1,4 @@
+import '../models/achievements.dart';
 import '../models/progress.dart';
 import '../models/soreness.dart';
 import '../models/training.dart';
@@ -109,8 +110,9 @@ class WorkoutService {
   // workoutId es la rutina que se hizo; se omite si el entrenamiento se empezó de cero.
   // El fin del entrenamiento es el momento en que se llama a esta función.
   // Solo mandamos los ejercicios en los que se ha apuntado alguna serie.
-  // Devuelve los récords que se han batido (lo dice el servidor en cada serie con isRecord).
-  static Future<List<NewRecord>> saveSession(
+  // Devuelve los récords que se han batido (lo dice el servidor en cada serie con isRecord)
+  // y los logros de peso que ha conseguido (newAchievements).
+  static Future<SavedSession> saveSession(
     AuthProvider auth, {
     String? workoutId,
     required DateTime startedAt,
@@ -160,6 +162,20 @@ class WorkoutService {
       }
     }
 
-    return records;
+    // Los logros de peso nuevos. Si el servidor no los manda, no hay ninguno
+    final achievements = [
+      for (final a in (response is Map ? (response['newAchievements'] as List? ?? []) : []))
+        NewAchievement.fromJson(a as Map<String, dynamic>),
+    ];
+
+    return SavedSession(records: records, achievements: achievements);
   }
+}
+
+// Lo que cuenta el servidor al guardar un entrenamiento: los récords batidos y los logros nuevos
+class SavedSession {
+  final List<NewRecord> records;
+  final List<NewAchievement> achievements;
+
+  SavedSession({required this.records, required this.achievements});
 }
