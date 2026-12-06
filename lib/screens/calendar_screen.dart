@@ -6,10 +6,12 @@ import '../models/workout.dart';
 import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
 import '../services/local_reminder_notifier.dart';
+import '../services/progress_service.dart';
 import '../services/reminder_service.dart';
 import '../services/workout_service.dart';
+import '../widgets/trained_month.dart';
 
-// Pestaña "Calendario": enseña la semana con las rutinas de cada día.
+// Pestaña "Calendario": arriba el mes con los días entrenados y debajo la semana con las rutinas de cada día.
 // Se puede asignar una rutina a un día o quitarla. Se guarda en el campo days de la rutina.
 class CalendarScreen extends StatefulWidget {
   // El recordatorio de entreno, para que siga los días que cambien aquí. Por defecto usa los avisos del móvil
@@ -25,10 +27,45 @@ class _CalendarScreenState extends State<CalendarScreen> {
   List<Workout>? _workouts;
   String? _error;
 
+  // El mes que se enseña (el primer día) y sus días entrenados. Si no se pueden cargar, _daysError lleva el mensaje
+  DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
+  Set<String> _trainedDays = {};
+  String? _daysError;
+
   @override
   void initState() {
     super.initState();
     _load();
+    _loadDays();
+  }
+
+  // Pide los días entrenados del mes que se ve (GET /users/me/sessions/days)
+  Future<void> _loadDays() async {
+    final auth = context.read<AuthProvider>();
+    final month = _month;
+
+    try {
+      final days = await ProgressService.trainedDays(auth, monthKey(month));
+      // Si mientras tanto se cambió de mes, esta respuesta ya no sirve
+      if (!mounted || month != _month) return;
+      setState(() {
+        _trainedDays = days;
+        _daysError = null;
+      });
+    } on ApiException catch (e) {
+      if (!mounted || month != _month) return;
+      setState(() => _daysError = e.message);
+    }
+  }
+
+  // Pasa al mes anterior (-1) o al siguiente (1)
+  void _changeMonth(int step) {
+    setState(() {
+      _month = DateTime(_month.year, _month.month + step);
+      _trainedDays = {};
+      _daysError = null;
+    });
+    _loadDays();
   }
 
   // Pide las rutinas a la API (GET /users/me/workouts)
@@ -101,7 +138,16 @@ class _CalendarScreenState extends State<CalendarScreen> {
       appBar: AppBar(
         title: const Text('Calendario'),
         // Por si las rutinas han cambiado en otra pestaña
-        actions: [IconButton(icon: const Icon(Icons.refresh), tooltip: 'Actualizar', onPressed: _load)],
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            tooltip: 'Actualizar',
+            onPressed: () {
+              _load();
+              _loadDays();
+            },
+          ),
+        ],
       ),
       body: _error != null
           ? Center(child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)))
@@ -111,6 +157,13 @@ class _CalendarScreenState extends State<CalendarScreen> {
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
+                  TrainedMonth(
+                    month: _month,
+                    trainedDays: _trainedDays,
+                    error: _daysError,
+                    onPrevious: () => _changeMonth(-1),
+                    onNext: () => _changeMonth(1),
+                  ),
                   for (final (key, label) in weekDays) _buildDay(key, label, workouts ?? []),
                 ],
               ),

@@ -37,6 +37,13 @@ class ProgressService {
     return PeriodMuscles.fromJson(data['muscles']);
   }
 
+  // GET /users/me/sessions/days?month=AAAA-MM. Los días (AAAA-MM-DD) de ese mes en los que el usuario entrenó
+  static Future<Set<String>> trainedDays(AuthProvider auth, String month) async {
+    final data = await auth.authorizedRequest('/users/me/sessions/days?month=$month');
+
+    return {for (final day in (data['days'] as List? ?? [])) day as String};
+  }
+
   // GET /users/me/sessions. Los entrenamientos realizados, del más reciente al más antiguo.
   // La API pagina: pedimos una página (page empieza en 1) y devolvemos la lista con sus metadatos.
   // limit=100 es el máximo que acepta el backend, para traer el menor número de páginas posible.
