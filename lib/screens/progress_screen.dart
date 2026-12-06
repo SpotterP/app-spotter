@@ -12,6 +12,7 @@ import '../widgets/exercise_stats_panel.dart';
 import '../widgets/muscles_card.dart';
 import '../widgets/progress_summary_card.dart';
 import '../widgets/soreness_card.dart';
+import 'achievements_screen.dart';
 import 'session_detail_screen.dart';
 
 // Datos de mentira. Solo sirven para dibujar el esqueleto mientras llegan los de verdad
@@ -188,6 +189,19 @@ class _ProgressScreenState extends State<ProgressScreen> {
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
+                  // Entrada a los logros de peso por ejercicio
+                  if (progress != null) ...[
+                    Card(
+                      child: ListTile(
+                        leading: const Icon(Icons.military_tech),
+                        title: const Text('Logros'),
+                        subtitle: const Text('Tus medallas por pesos clave en cada ejercicio'),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AchievementsScreen())),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
                   // Arriba del todo: la racha, los récords y el volumen por semana
                   if (progress != null) ...[
                     ProgressSummaryCard(refreshKey: progress),

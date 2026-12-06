@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../models/achievements.dart';
 import '../models/pending_session.dart';
 import '../models/progress.dart';
 import '../models/training.dart';
@@ -174,10 +175,10 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
     final finishedAt = DateTime.now();
     setState(() => _saving = true);
     // Los récords que ha batido en este entrenamiento, para avisarle al guardar
-    var records = <NewRecord>[];
+    final SavedSession saved;
 
     try {
-      records = await WorkoutService.saveSession(
+      saved = await WorkoutService.saveSession(
         auth,
         workoutId: _workoutId,
         startedAt: _startedAt,
@@ -218,8 +219,25 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
     // Ya está en el servidor: el borrador sobra
     await TrainingDraftStore.clear();
     messenger.showSnackBar(const SnackBar(content: Text('Entrenamiento guardado')));
-    if (records.isNotEmpty && mounted) await _showRecords(records);
+    if (saved.records.isNotEmpty && mounted) await _showRecords(saved.records);
+    if (saved.achievements.isNotEmpty && mounted) await _showAchievements(saved.achievements);
     if (mounted) Navigator.of(context).pop();
+  }
+
+  // Avisa de los logros de peso que ha conseguido: el ejercicio y el peso del hito
+  Future<void> _showAchievements(List<NewAchievement> achievements) {
+    return showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Row(children: [Icon(Icons.military_tech, color: AppColors.spot), SizedBox(width: 8), Text('¡Nuevo logro!')]),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [for (final a in achievements) Text('${formatWeight(a.weight)} kg en ${a.name}')],
+        ),
+        actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Genial'))],
+      ),
+    );
   }
 
   // Avisa de los récords que ha batido: el ejercicio y la serie
