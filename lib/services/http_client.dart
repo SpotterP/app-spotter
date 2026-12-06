@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 
@@ -16,6 +17,12 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
+// Cabecera con la que la app se identifica como cliente móvil. El backend la usa para saber que no hay
+// cookies HttpOnly (como en la web): devuelve el refreshToken en el cuerpo y lo lee del cuerpo al renovar.
+// El nombre exacto lo fija la issue del backend; si cambia, se cambia solo aquí.
+const clientHeaderName = 'X-Client';
+const clientHeaderValue = 'mobile';
+
 // Función común para hacer peticiones a la API.
 // method: GET, POST, PUT o DELETE. body: mapa que se convierte a JSON.
 // token: si lo pasamos, se manda en la cabecera Authorization (para las rutas protegidas).
@@ -28,6 +35,8 @@ Future<dynamic> request(
   final url = Uri.parse('${Environment.apiUrl}$path');
   final headers = <String, String>{
     'Accept': 'application/json',
+    // En web no: ahí la sesión va por cookies, no es un cliente móvil, y el CORS del backend no admite la cabecera
+    if (!kIsWeb) clientHeaderName: clientHeaderValue,
     // solo mandamos Content-Type si hay cuerpo
     if (body != null) 'Content-Type': 'application/json',
     // la API espera "Authorization: Bearer <token>"
