@@ -78,6 +78,13 @@ void main() {
             friends.add(request['user'] as Map<String, dynamic>);
             return {'friendship': {}};
           }
+          if (path.contains('/requests/') && method == 'DELETE') {
+            final all = [...requests, ...sent];
+            if (!all.any((r) => r['_id'] == path.split('/').last)) throw ApiException('not found', 404);
+            requests.removeWhere((r) => r['_id'] == path.split('/').last);
+            sent.removeWhere((r) => r['_id'] == path.split('/').last);
+            return null;
+          }
           if (method == 'DELETE') {
             friends.clear();
             return null;
@@ -161,6 +168,53 @@ void main() {
       expect(called, contains('DELETE /users/me/friends/u2'));
       expect(find.text('Ana'), findsNothing);
       expect(find.textContaining('Todavía no tienes amigos'), findsOneWidget);
+    });
+
+    testWidgets('Marta cancela la solicitud que envió a Ana y desaparece de enviadas', (tester) async {
+      sent.add({
+        '_id': 'r2',
+        'user': {'_id': 'u2', 'name': 'Ana'}
+      });
+      await open(tester);
+      expect(find.text('Solicitudes enviadas'), findsOneWidget);
+
+      await tester.tap(find.text('Cancelar'));
+      await tester.pumpAndSettle();
+
+      expect(called, contains('DELETE /users/me/friends/requests/r2'));
+      expect(find.text('Ana'), findsNothing);
+      expect(find.text('Solicitudes enviadas'), findsNothing);
+    });
+
+    testWidgets('Marta rechaza la solicitud de Carla y, sin nada más, ve el mensaje de que no tiene amigos', (tester) async {
+      requests.add({
+        '_id': 'r3',
+        'user': {'_id': 'u3', 'name': 'Carla'}
+      });
+      await open(tester);
+
+      await tester.tap(find.text('Rechazar'));
+      await tester.pumpAndSettle();
+
+      expect(called, contains('DELETE /users/me/friends/requests/r3'));
+      expect(find.text('Carla'), findsNothing);
+      expect(find.text('Mis amigas'), findsNothing);
+      expect(find.textContaining('Todavía no tienes amigos'), findsOneWidget);
+    });
+
+    testWidgets('si la solicitud ya no existe, Cancelar enseña el error', (tester) async {
+      // La pantalla la ve en la lista, pero la API ya no la tiene
+      sent.add({
+        '_id': 'r4',
+        'user': {'_id': 'u2', 'name': 'Ana'}
+      });
+      await open(tester);
+      sent.clear();
+
+      await tester.tap(find.text('Cancelar'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('not found'), findsOneWidget);
     });
 
     testWidgets('si Marta cancela al quitar, Ana sigue en la lista', (tester) async {
