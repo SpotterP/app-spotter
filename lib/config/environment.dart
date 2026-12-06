@@ -6,6 +6,18 @@ class Environment {
   // El build de release de GitHub pasa la URL de producción desde la variable del repo API_URL.
   static const String _envApiUrl = String.fromEnvironment('API_URL');
 
+  // Client ID de Google (el de tipo "Aplicación web", el mismo que GOOGLE_CLIENT_ID de la API y
+  // VITE_GOOGLE_CLIENT_ID de la web). No es un secreto. Se pasa al arrancar:
+  // flutter run --dart-define=GOOGLE_CLIENT_ID=xxxx.apps.googleusercontent.com
+  // Si no se pasa, la app no enseña el botón "Entrar con Google".
+  static const String googleClientId = String.fromEnvironment('GOOGLE_CLIENT_ID');
+
+  // Solo para los tests: fuerza que el botón de Google se vea (true) o no (false) sin pasar --dart-define
+  @visibleForTesting
+  static bool? googleEnabledOverride;
+
+  static bool get googleEnabled => googleEnabledOverride ?? googleClientId.isNotEmpty;
+
   static String get apiUrl => normalizeUrl(_envApiUrl.isNotEmpty ? _envApiUrl : _defaultUrl);
 
   // Lo que se usa en desarrollo, cuando nadie pasó API_URL.
