@@ -43,6 +43,9 @@ dependencies:
   share_plus: ^13.3.1
   # fl_chart: la gráfica de barras para comparar los músculos con una amiga
   fl_chart: ^1.3.2
+  file_picker: ^13.4.1
+  # google_sign_in: la ventana de Google para "Entrar con Google" (da el ID token que comprueba la API)
+  google_sign_in: ^7.2.0
 
 dev_dependencies:
   flutter_test:

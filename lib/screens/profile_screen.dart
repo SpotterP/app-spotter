@@ -7,6 +7,7 @@ import '../providers/theme_provider.dart';
 import '../services/avatar_picker.dart';
 import '../services/export_service.dart';
 import '../services/http_client.dart';
+import '../services/import_service.dart';
 import '../services/local_reminder_notifier.dart';
 import '../services/reminder_service.dart';
 import '../services/workout_service.dart';
@@ -29,8 +30,10 @@ class ProfileScreen extends StatefulWidget {
   final ReminderService? reminders;
   // Cómo se entrega el archivo con los datos. Por defecto, el menú de compartir del móvil; los tests ponen el suyo
   final FileSharer? shareFile;
+  // Cómo se elige el archivo a importar. Por defecto, el selector de archivos del móvil; los tests ponen el suyo
+  final ImportPicker? pickImport;
 
-  const ProfileScreen({super.key, this.pickAvatar, this.reminders, this.shareFile});
+  const ProfileScreen({super.key, this.pickAvatar, this.reminders, this.shareFile, this.pickImport});
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -41,6 +44,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   bool _savingPhoto = false;
   // true mientras se descargan los datos
   bool _downloading = false;
+  // true mientras se importan los datos
+  bool _importing = false;
   late final ReminderService _reminders = widget.reminders ?? ReminderService(LocalReminderNotifier());
 
   @override
@@ -89,6 +94,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     if (!mounted) return;
     setState(() => _downloading = false);
+  }
+
+  // Elige el archivo con los datos, lo manda (POST /users/me/import) y avisa de lo que se ha importado.
+  // Si se cierra el selector sin elegir, no pasa nada. Si el archivo no vale o falla, avisa y se puede volver a intentar
+  Future<void> _importData() async {
+    final bytes = await (widget.pickImport ?? pickImportFile)();
+    if (bytes == null || !mounted) return;
+
+    final auth = context.read<AuthProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _importing = true);
+
+    try {
+      final result = await ImportService.importData(auth, bytes);
+      messenger.showSnackBar(SnackBar(content: Text(result.message)));
+    } on ApiException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('No se han podido importar tus datos: ${e.message}')));
+    }
+
+    if (!mounted) return;
+    setState(() => _importing = false);
   }
 
   // Las iniciales del nombre, para cuando no hay foto
@@ -259,6 +285,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
             onPressed: _downloading ? null : _downloadData,
             icon: const Icon(Icons.download_outlined),
             label: Text(_downloading ? 'Descargando…' : 'Descargar mis datos'),
+          ),
+          const SizedBox(height: 8),
+          // Traer de vuelta los datos: el JSON que se descargó antes
+          OutlinedButton.icon(
+            onPressed: _importing ? null : _importData,
+            icon: const Icon(Icons.upload_outlined),
+            label: Text(_importing ? 'Importando…' : 'Importar mis datos'),
           ),
           const SizedBox(height: 24),
           // Avisar los días que hay rutina
