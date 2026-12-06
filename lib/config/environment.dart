@@ -12,7 +12,11 @@ class Environment {
   // Si no se pasa, la app no enseña el botón "Entrar con Google".
   static const String googleClientId = String.fromEnvironment('GOOGLE_CLIENT_ID');
 
-  static bool get googleEnabled => googleClientId.isNotEmpty;
+  // Solo para los tests: fuerza que el botón de Google se vea (true) o no (false) sin pasar --dart-define
+  @visibleForTesting
+  static bool? googleEnabledOverride;
+
+  static bool get googleEnabled => googleEnabledOverride ?? googleClientId.isNotEmpty;
 
   static String get apiUrl => normalizeUrl(_envApiUrl.isNotEmpty ? _envApiUrl : _defaultUrl);
 

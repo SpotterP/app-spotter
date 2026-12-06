@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
+import '../widgets/google_sign_in_section.dart';
 import '../widgets/spotter_logo.dart';
 import 'forgot_password_screen.dart';
 
@@ -92,6 +93,8 @@ class _LoginScreenState extends State<LoginScreen> {
                           : const Text('Iniciar sesión'),
                     ),
                   ),
+                  // "o" y el botón de Google, bajo el formulario (si hay client ID)
+                  const GoogleSignInSection(),
                   const SizedBox(height: 8),
                   TextButton(
                     onPressed: () {
