@@ -173,9 +173,11 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
     // Cuándo termina de verdad el entreno: es la hora en que se pulsa Guardar, aunque luego no haya red
     final finishedAt = DateTime.now();
     setState(() => _saving = true);
+    // Los récords que ha batido en este entrenamiento, para avisarle al guardar
+    var records = <NewRecord>[];
 
     try {
-      await WorkoutService.saveSession(
+      records = await WorkoutService.saveSession(
         auth,
         workoutId: _workoutId,
         startedAt: _startedAt,
@@ -216,7 +218,24 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
     // Ya está en el servidor: el borrador sobra
     await TrainingDraftStore.clear();
     messenger.showSnackBar(const SnackBar(content: Text('Entrenamiento guardado')));
+    if (records.isNotEmpty && mounted) await _showRecords(records);
     if (mounted) Navigator.of(context).pop();
+  }
+
+  // Avisa de los récords que ha batido: el ejercicio y la serie
+  Future<void> _showRecords(List<NewRecord> records) {
+    return showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Row(children: [Icon(Icons.emoji_events, color: AppColors.spot), SizedBox(width: 8), Text('¡Nuevo récord!')]),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [for (final r in records) Text('${r.name}: ${r.reps} x ${formatWeight(r.weight)} kg')],
+        ),
+        actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Genial'))],
+      ),
+    );
   }
 
   @override

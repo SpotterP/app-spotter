@@ -109,7 +109,8 @@ class WorkoutService {
   // workoutId es la rutina que se hizo; se omite si el entrenamiento se empezó de cero.
   // El fin del entrenamiento es el momento en que se llama a esta función.
   // Solo mandamos los ejercicios en los que se ha apuntado alguna serie.
-  static Future<void> saveSession(
+  // Devuelve los récords que se han batido (lo dice el servidor en cada serie con isRecord).
+  static Future<List<NewRecord>> saveSession(
     AuthProvider auth, {
     String? workoutId,
     required DateTime startedAt,
@@ -120,7 +121,10 @@ class WorkoutService {
     int? rating,
     List<Soreness> soreness = const [],
   }) async {
-    await auth.authorizedRequest(
+    // Los ejercicios que se mandan, en este orden: así sabemos a cuál corresponde cada serie de la respuesta
+    final sent = [for (final e in exercises) if (e.sets.isNotEmpty) e];
+
+    final response = await auth.authorizedRequest(
       '/users/me/sessions',
       method: 'POST',
       body: {
@@ -133,14 +137,29 @@ class WorkoutService {
         // Las molestias solo se mandan si hay alguna
         if (soreness.isNotEmpty) 'soreness': [for (final s in soreness) s.toJson()],
         'exercises': [
-          for (final e in exercises)
-            if (e.sets.isNotEmpty)
-              {
-                'exercise': e.exercise.id,
-                'sets': [for (final s in e.sets) {'reps': s.reps, 'weight': s.weight}],
-              },
+          for (final e in sent)
+            {
+              'exercise': e.exercise.id,
+              'sets': [for (final s in e.sets) {'reps': s.reps, 'weight': s.weight}],
+            },
         ],
       },
     );
+
+    // Las series que el servidor marca como récord
+    final saved = response is Map && response['session'] is Map ? (response['session']['exercises'] as List? ?? []) : [];
+    final records = <NewRecord>[];
+
+    for (var i = 0; i < sent.length && i < saved.length; i++) {
+      final sets = saved[i]['sets'] as List? ?? [];
+
+      for (var j = 0; j < sets.length && j < sent[i].sets.length; j++) {
+        if (sets[j]['isRecord'] == true) {
+          records.add(NewRecord(name: sent[i].exercise.name, reps: sent[i].sets[j].reps, weight: sent[i].sets[j].weight));
+        }
+      }
+    }
+
+    return records;
   }
 }
