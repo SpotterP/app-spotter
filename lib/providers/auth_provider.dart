@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/user.dart';
 import '../services/auth_service.dart';
+import '../services/google_sign_in_service.dart';
 import '../services/http_client.dart';
 
 // Guarda la sesión del usuario (token y datos) y avisa a las pantallas cuando cambia.
@@ -14,16 +15,23 @@ import '../services/http_client.dart';
 // del usuario, que no son secretos, en SharedPreferences.
 class AuthProvider extends ChangeNotifier {
   // Sin argumentos usa la API de verdad; los tests le pasan su propia función
-  AuthProvider({ApiRequest? httpRequest, ApiUpload? httpUpload, ApiDownload? httpDownload})
-      : _httpRequest = httpRequest ?? request,
+  AuthProvider({
+    ApiRequest? httpRequest,
+    ApiUpload? httpUpload,
+    ApiDownload? httpDownload,
+    GoogleIdTokenProvider? googleIdToken,
+  })  : _httpRequest = httpRequest ?? request,
         _httpUpload = httpUpload ?? uploadFile,
-        _httpDownload = httpDownload ?? downloadFile;
+        _httpDownload = httpDownload ?? downloadFile,
+        _googleIdToken = googleIdToken ?? requestGoogleIdToken;
 
   final ApiRequest _httpRequest;
   // Cómo se sube un archivo (la foto de perfil)
   final ApiUpload _httpUpload;
   // Cómo se descarga un archivo (los datos del usuario)
   final ApiDownload _httpDownload;
+  // Cómo se pide el ID token a Google (null = el usuario cerró la ventana)
+  final GoogleIdTokenProvider _googleIdToken;
 
   // Almacenamiento seguro para los tokens
   final _storage = const FlutterSecureStorage();
@@ -93,40 +101,7 @@ class AuthProvider extends ChangeNotifier {
 
     try {
       final session = await AuthService.login(email, password, httpRequest: _httpRequest);
-
-      // El login sólo se acepta si la cuenta puede usar la app. Un administrador tiene su
-      // propio login en el backoffice; si entrara aquí, las cuatro pestañas de datos le
-      // responderían 403 y no entendería por qué.
-      if (!session.user.canUseApp) {
-        // Los tokens que acaba de crear el backend no se guardan en ningún sitio: se quedan en
-        // esta variable y se pierden. No pedimos cerrarlos en el servidor porque POST /auth/logout
-        // sube la versión de tokens del usuario, y eso echaría al administrador del backoffice en
-        // todos sus dispositivos justo cuando va a entrar ahí.
-        await _clearSession();
-
-        // Después de limpiar, porque _clearSession() borra el error
-        error = session.user.role == 'ADMIN'
-            ? 'Esta cuenta es de administrador: la app es para usuarios normales. '
-                'Los administradores entran por el backoffice.'
-            : 'Esta cuenta no puede usar la app: es para usuarios normales.';
-
-        loading = false;
-        notifyListeners();
-        return false;
-      }
-
-      token = session.token;
-      refreshToken = session.refreshToken;
-      user = session.user;
-
-      final prefs = await SharedPreferences.getInstance();
-      await _storage.write(key: 'token', value: session.token);
-      await _storage.write(key: 'refreshToken', value: session.refreshToken);
-      await prefs.setString('user', jsonEncode(session.user.toJson()));
-
-      loading = false;
-      notifyListeners();
-      return true;
+      return await _acceptSession(session);
     } on ApiException catch (e) {
       error = e.message;
     } on FormatException catch (e) {
@@ -137,6 +112,84 @@ class AuthProvider extends ChangeNotifier {
     loading = false;
     notifyListeners();
     return false;
+  }
+
+  // Entra con Google: pide el ID token a Google, lo manda a POST /auth/google y guarda la sesión
+  // igual que el login. Devuelve true si ha ido bien. Si el usuario cierra la ventana de Google
+  // devuelve false sin error; si la API falla, deja su mensaje y se puede volver a intentar.
+  Future<bool> loginWithGoogle() async {
+    loading = true;
+    error = null;
+    notice = null;
+    notifyListeners();
+
+    try {
+      final String? idToken;
+      try {
+        idToken = await _googleIdToken();
+      } catch (_) {
+        // El móvil o Google han fallado antes de llegar a la API
+        error = 'No se ha podido entrar con Google';
+        loading = false;
+        notifyListeners();
+        return false;
+      }
+
+      if (idToken == null) {
+        loading = false;
+        notifyListeners();
+        return false;
+      }
+
+      final session = await AuthService.googleLogin(idToken, httpRequest: _httpRequest);
+      return await _acceptSession(session);
+    } on ApiException catch (e) {
+      error = e.message;
+    } on FormatException catch (e) {
+      error = e.message.toString();
+    }
+
+    loading = false;
+    notifyListeners();
+    return false;
+  }
+
+  // Guarda la sesión que ha devuelto la API (login o Google) si la cuenta puede usar la app.
+  // Devuelve true si ha entrado.
+  Future<bool> _acceptSession(Session session) async {
+    // El login sólo se acepta si la cuenta puede usar la app. Un administrador tiene su
+    // propio login en el backoffice; si entrara aquí, las cuatro pestañas de datos le
+    // responderían 403 y no entendería por qué.
+    if (!session.user.canUseApp) {
+      // Los tokens que acaba de crear el backend no se guardan en ningún sitio: se quedan en
+      // esta variable y se pierden. No pedimos cerrarlos en el servidor porque POST /auth/logout
+      // sube la versión de tokens del usuario, y eso echaría al administrador del backoffice en
+      // todos sus dispositivos justo cuando va a entrar ahí.
+      await _clearSession();
+
+      // Después de limpiar, porque _clearSession() borra el error
+      error = session.user.role == 'ADMIN'
+          ? 'Esta cuenta es de administrador: la app es para usuarios normales. '
+              'Los administradores entran por el backoffice.'
+          : 'Esta cuenta no puede usar la app: es para usuarios normales.';
+
+      loading = false;
+      notifyListeners();
+      return false;
+    }
+
+    token = session.token;
+    refreshToken = session.refreshToken;
+    user = session.user;
+
+    final prefs = await SharedPreferences.getInstance();
+    await _storage.write(key: 'token', value: session.token);
+    await _storage.write(key: 'refreshToken', value: session.refreshToken);
+    await prefs.setString('user', jsonEncode(session.user.toJson()));
+
+    loading = false;
+    notifyListeners();
+    return true;
   }
 
   // Crea la cuenta. Devuelve true si ha ido bien (luego el usuario tiene que hacer login)
