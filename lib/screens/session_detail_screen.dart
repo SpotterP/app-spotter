@@ -113,11 +113,24 @@ class SessionDetailScreen extends StatelessWidget {
                 style: i == best
                     ? const TextStyle(fontWeight: FontWeight.bold)
                     : null),
-            Text(
-              '${formatWeight(sets[i].weight)} kg${i == best ? ' ★ Mejor serie' : ''}',
-              style: i == best
-                  ? const TextStyle(fontWeight: FontWeight.bold)
-                  : null,
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 6,
+              children: [
+                Text(
+                  '${formatWeight(sets[i].weight)} kg${i == best ? ' ★ Mejor serie' : ''}',
+                  style: i == best
+                      ? const TextStyle(fontWeight: FontWeight.bold)
+                      : null,
+                ),
+                // La insignia de récord, solo en las series que baten una marca
+                if (sets[i].isRecord)
+                  const Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(Icons.emoji_events, size: 16, color: AppColors.spot),
+                    SizedBox(width: 2),
+                    Text('Récord', style: TextStyle(color: AppColors.spot, fontWeight: FontWeight.bold)),
+                  ]),
+              ],
             ),
           ]),
       ],

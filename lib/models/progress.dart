@@ -87,8 +87,19 @@ class ProgressSummary {
 class SessionSet {
   final int reps;
   final num weight;
+  // true si esta serie es un récord personal (lo calcula el servidor). Los entrenamientos antiguos no lo traen: false
+  final bool isRecord;
 
-  SessionSet({required this.reps, required this.weight});
+  SessionSet({required this.reps, required this.weight, this.isRecord = false});
+}
+
+// Un récord que se ha batido al terminar un entrenamiento: el ejercicio y la serie que lo bate
+class NewRecord {
+  final String name;
+  final int reps;
+  final num weight;
+
+  NewRecord({required this.name, required this.reps, required this.weight});
 }
 
 // Un ejercicio de un entrenamiento con las series que se hicieron
@@ -153,7 +164,7 @@ class TrainingSession {
                 name: item['exercise']['name'] ?? '',
                 caloriesBurned: item['caloriesBurned'] is num ? (item['caloriesBurned'] as num).round() : null,
                 sets: (item['sets'] as List? ?? [])
-                    .map((s) => SessionSet(reps: s['reps'] ?? 0, weight: s['weight'] ?? 0))
+                    .map((s) => SessionSet(reps: s['reps'] ?? 0, weight: s['weight'] ?? 0, isRecord: s['isRecord'] == true))
                     .toList(),
               ))
           .toList(),
