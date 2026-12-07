@@ -25,6 +25,14 @@ class _SetRow {
         reps = TextEditingController(text: saved?.reps.toString() ?? ''),
         type = saved?.type ?? 'NORMAL';
 
+  _SetRow.from(TableRowData data)
+      : weight = TextEditingController(text: data.weight),
+        reps = TextEditingController(text: data.reps),
+        type = data.type,
+        saved = data.saved;
+
+  TableRowData get data => (weight: weight.text, reps: reps.text, type: type, saved: saved);
+
   void dispose() {
     weight.dispose();
     reps.dispose();
@@ -60,6 +68,12 @@ class _SetTableState extends State<SetTable> with AutomaticKeepAliveClientMixin 
   @override
   void initState() {
     super.initState();
+    // Al volver a un entreno minimizado, la tabla sale como se dejó
+    final kept = widget.exercise.tableRows;
+    if (kept != null) {
+      _rows = [for (final data in kept) _SetRow.from(data)];
+      return;
+    }
     // Primero las ya hechas (al continuar un borrador) y después filas vacías hasta las previstas
     _rows = [for (final set in widget.exercise.sets) _SetRow(saved: set)];
     final planned = widget.exercise.plannedSets ?? 1;
@@ -70,6 +84,7 @@ class _SetTableState extends State<SetTable> with AutomaticKeepAliveClientMixin 
 
   @override
   void dispose() {
+    widget.exercise.tableRows = [for (final row in _rows) row.data];
     for (final row in _rows) {
       row.dispose();
     }

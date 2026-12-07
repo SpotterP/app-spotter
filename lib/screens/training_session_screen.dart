@@ -14,6 +14,7 @@ import '../services/rest_timer.dart';
 import '../services/training_draft_store.dart';
 import '../services/workout_service.dart';
 import '../theme/app_colors.dart';
+import '../widgets/elapsed_time.dart';
 import '../widgets/exercise_media.dart';
 import '../widgets/rest_timer_panel.dart';
 import '../widgets/session_muscles_card.dart';
@@ -52,8 +53,10 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
 
   bool _saving = false;
 
-  // Temporizador de descanso entre series. Vive mientras dura el entrenamiento
-  final _restTimer = RestTimer();
+  // Temporizador de descanso entre series. Vive mientras dura el entrenamiento, también minimizado
+  late final RestTimer _restTimer;
+  // true al salir con el entreno a medias: el temporizador no se para
+  bool _minimized = false;
 
   // Lo que hizo la última vez en cada ejercicio de la rutina (la clave es el id del ejercicio)
   final Map<String, List<SessionSet>> _lastTime = {};
@@ -61,7 +64,8 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
   @override
   void initState() {
     super.initState();
-    _restTimer.load();
+    final kept = widget.draft == null ? null : TrainingDraftStore.takeRestTimer();
+    _restTimer = kept ?? (RestTimer()..load());
     // Con borrador, partimos de lo que había apuntado. Con rutina, de sus ejercicios y de lo que tenía previsto en cada uno
     _exercises = widget.draft != null
         ? widget.draft!.exercises
@@ -97,7 +101,11 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
 
   @override
   void dispose() {
-    _restTimer.dispose();
+    if (_minimized) {
+      TrainingDraftStore.keepRestTimer(_restTimer);
+    } else {
+      _restTimer.dispose();
+    }
     super.dispose();
   }
 
@@ -121,6 +129,14 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
     if (user == null) return;
 
     TrainingDraftStore.save(TrainingDraft(userId: user.id, workoutId: _workoutId, workoutName: _workoutName, startedAt: _startedAt, exercises: _exercises));
+  }
+
+  // Sale sin terminar: el entreno se queda en la barra de abajo
+  void _minimize() {
+    if (_saving) return;
+    _minimized = true;
+    _saveDraft();
+    Navigator.of(context).pop();
   }
 
   // Abre el selector de ejercicios y añade el elegido al final del entrenamiento
@@ -262,16 +278,25 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
     final progress = TrainingProgress(_exercises);
     final current = progress.current;
 
-    // canPop false: el botón de atrás del móvil no sale directamente, pide confirmación como Cancelar
+    // canPop false: el botón de atrás del móvil minimiza, igual que la cruz
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _cancel();
+        if (!didPop) _minimize();
       },
       child: Scaffold(
         appBar: AppBar(
           title: Text(_workoutName ?? 'Entrenamiento libre'),
-          leading: IconButton(icon: const Icon(Icons.close), tooltip: 'Cancelar', onPressed: _cancel),
+          leading: IconButton(icon: const Icon(Icons.close), tooltip: 'Minimizar', onPressed: _minimize),
+          // Cuánto rato lleva entrenando
+          actions: [
+            Padding(
+              padding: const EdgeInsets.only(right: 16),
+              child: Row(
+                children: [const Icon(Icons.schedule, size: 18), const SizedBox(width: 4), ElapsedTime(since: _startedAt)],
+              ),
+            ),
+          ],
         ),
         // Los ajustes del descanso van arriba; la cuenta atrás, fija abajo para tenerla a la vista
         body: Column(
@@ -298,6 +323,10 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
                   OutlinedButton.icon(onPressed: _addExercise, icon: const Icon(Icons.add), label: const Text('Añadir ejercicio')),
                   const SizedBox(height: 24),
                   FilledButton(onPressed: _saving ? null : _finish, child: Text(_saving ? 'Guardando…' : 'Finalizar')),
+                  TextButton(
+                    onPressed: _saving ? null : _cancel,
+                    child: Text('Descartar entrenamiento', style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                  ),
                 ],
               ),
             ),

@@ -154,7 +154,7 @@ void main() {
     await open(tester, workout: pecho());
     await addSet(tester, '60');
 
-    await tester.tap(find.byTooltip('Cancelar'));
+    await tester.tap(find.text('Descartar entrenamiento'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Descartar'));
     await tester.pumpAndSettle();
