@@ -2,13 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../services/rest_timer.dart';
 
-// Panel del temporizador de descanso, en la parte de abajo del entrenamiento.
-// Parado: botones con los tiempos y Empezar. En marcha: la cuenta atrás con Pausa, Reiniciar y Cancelar.
-// Al acabar: aviso de que el descanso ha terminado.
-class RestTimerPanel extends StatelessWidget {
+// Los ajustes del descanso, arriba del entrenamiento: si está activado y cuánto dura en general.
+class RestTimerSettings extends StatelessWidget {
   final RestTimer timer;
 
-  const RestTimerPanel({super.key, required this.timer});
+  const RestTimerSettings({super.key, required this.timer});
 
   // Pide un tiempo propio en minutos y segundos
   Future<void> _askCustomTime(BuildContext context) async {
@@ -21,54 +19,68 @@ class RestTimerPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: timer,
-      builder: (context, _) => Card(
-        margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: switch (timer.state) {
-            RestTimerState.idle => _idle(context),
-            RestTimerState.running || RestTimerState.paused => _counting(context),
-            RestTimerState.finished => _finished(context),
-          },
-        ),
-      ),
+      builder: (context, _) {
+        final isCustom = !RestTimer.quickTimes.contains(timer.selected);
+
+        return Card(
+          margin: const EdgeInsets.only(bottom: 12),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  title: const Text('Temporizador de descanso', style: TextStyle(fontWeight: FontWeight.bold)),
+                  subtitle: Text(timer.autoStart ? 'Arranca al apuntar una serie y avisa al acabar' : 'Desactivado'),
+                  value: timer.autoStart,
+                  onChanged: timer.setAutoStart,
+                ),
+                if (timer.autoStart)
+                  Wrap(
+                    spacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      for (final time in RestTimer.quickTimes)
+                        ChoiceChip(label: Text(formatRest(time)), selected: timer.selected == time, onSelected: (_) => timer.select(time)),
+                      ChoiceChip(
+                        label: Text(isCustom ? formatRest(timer.selected) : 'Otro'),
+                        selected: isCustom,
+                        onSelected: (_) => _askCustomTime(context),
+                      ),
+                      TextButton.icon(onPressed: timer.start, icon: const Icon(Icons.timer_outlined), label: const Text('Empezar')),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
+}
 
-  // Parado: elegir el tiempo y empezar
-  Widget _idle(BuildContext context) {
-    final isCustom = !RestTimer.quickTimes.contains(timer.selected);
+// La cuenta atrás, fija en la parte de abajo del entrenamiento para tenerla a la vista.
+// Solo se ve con un descanso en marcha, en pausa o recién terminado.
+class RestTimerPanel extends StatelessWidget {
+  final RestTimer timer;
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text('Descanso', style: TextStyle(fontWeight: FontWeight.bold)),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          children: [
-            for (final time in RestTimer.quickTimes)
-              ChoiceChip(label: Text(formatRest(time)), selected: timer.selected == time, onSelected: (_) => timer.select(time)),
-            ChoiceChip(
-              label: Text(isCustom ? formatRest(timer.selected) : 'Otro'),
-              selected: isCustom,
-              onSelected: (_) => _askCustomTime(context),
+  const RestTimerPanel({super.key, required this.timer});
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: timer,
+      builder: (context, _) => timer.state == RestTimerState.idle
+          ? const SizedBox.shrink()
+          : Card(
+              margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: timer.state == RestTimerState.finished ? _finished(context) : _counting(context),
+              ),
             ),
-          ],
-        ),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          dense: true,
-          title: const Text('Arrancar al terminar una serie'),
-          value: timer.autoStart,
-          onChanged: timer.setAutoStart,
-        ),
-        SizedBox(
-          width: double.infinity,
-          child: FilledButton.icon(onPressed: timer.start, icon: const Icon(Icons.timer_outlined), label: Text('Empezar ${formatRest(timer.selected)}')),
-        ),
-      ],
     );
   }
 
@@ -80,9 +92,21 @@ class RestTimerPanel extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(paused ? 'En pausa' : 'Descansando', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-        Text(formatRest(timer.remaining), style: const TextStyle(fontSize: 44, fontWeight: FontWeight.bold)),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+        // Con los botones de los lados se alarga o se acorta el descanso en marcha
+        // En un móvil estrecho los botones bajan de línea en vez de salirse
+        Wrap(
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 16,
+          children: [
+            OutlinedButton(onPressed: () => timer.adjust(-RestTimer.step), child: const Text('-15 s')),
+            Text(formatRest(timer.remaining), style: const TextStyle(fontSize: 44, fontWeight: FontWeight.bold)),
+            OutlinedButton(onPressed: () => timer.adjust(RestTimer.step), child: const Text('+15 s')),
+          ],
+        ),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 8,
           children: [
             TextButton.icon(
               onPressed: paused ? timer.resume : timer.pause,
@@ -115,7 +139,7 @@ class RestTimerPanel extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
           children: [
-            FilledButton(onPressed: timer.start, child: Text('Otra vez ${formatRest(timer.selected)}')),
+            FilledButton(onPressed: timer.reset, child: Text('Otra vez ${formatRest(timer.duration)}')),
             TextButton(onPressed: timer.cancel, child: const Text('Cerrar')),
           ],
         ),
