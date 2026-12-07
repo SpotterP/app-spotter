@@ -5,7 +5,6 @@ import 'package:provider/provider.dart';
 
 import '../models/pending_session.dart';
 import '../models/progress.dart';
-import '../models/training_draft.dart';
 import '../models/workout.dart';
 import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
@@ -18,8 +17,7 @@ import 'training_session_screen.dart';
 // Pestaña "Entrenar": un botón de play para empezar un entrenamiento. Al pulsarlo, la app propone
 // las rutinas asignadas al día de hoy en el calendario y deja elegir cualquier otra rutina
 // o empezar un entrenamiento vacío.
-// Si quedó un entrenamiento a medias guardado en el móvil (se cerró la app o no se pudo guardar), arriba se
-// ofrece continuarlo o descartarlo.
+// Si hay un entrenamiento a medias sale en la barra de abajo (TrainingBar), y antes de empezar otro se avisa.
 // También enseña los entrenamientos terminados sin red que aún no están en el servidor, y los va subiendo solos:
 // al abrir la pestaña, al volver a la app y cada medio minuto mientras haya alguno esperando.
 class TrainingScreen extends StatefulWidget {
@@ -33,9 +31,6 @@ class _TrainingScreenState extends State<TrainingScreen> with WidgetsBindingObse
   // true mientras se piden las rutinas a la API
   bool _loading = false;
 
-  // El entrenamiento que quedó a medias en este móvil, si lo hay
-  TrainingDraft? _draft;
-
   // Los entrenamientos terminados que esperan para subirse
   List<PendingSession> _pending = [];
   // Cada cuánto se reintenta la subida mientras haya alguno esperando
@@ -47,7 +42,6 @@ class _TrainingScreenState extends State<TrainingScreen> with WidgetsBindingObse
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _loadDraft();
     // La subida enseña un aviso (ScaffoldMessenger), y eso no se puede pedir dentro de initState: se hace al acabar de pintar
     WidgetsBinding.instance.addPostFrameCallback((_) => _sync());
   }
@@ -128,43 +122,41 @@ class _TrainingScreenState extends State<TrainingScreen> with WidgetsBindingObse
     await _loadPending();
   }
 
-  // Mira si hay un entrenamiento a medias de este usuario
-  Future<void> _loadDraft() async {
-    final userId = context.read<AuthProvider>().user?.id;
-    if (userId == null) return;
+  // Con un entreno a medias no se puede empezar otro sin decidir qué hacer con él.
+  // Devuelve true si se puede seguir (no había ninguno o se ha descartado)
+  Future<bool> _freeToStart(String? userId) async {
+    if (userId == null) return true;
 
     final draft = await TrainingDraftStore.load(userId);
-    if (mounted) setState(() => _draft = draft);
-  }
+    if (draft == null) return true;
+    if (!mounted) return false;
 
-  // Sigue con el entrenamiento a medias y, al volver, mira de nuevo (si se guardó, ya no está)
-  Future<void> _continueDraft() async {
-    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => TrainingSessionScreen(draft: _draft)));
-    await _loadDraft();
-  }
-
-  // Pide confirmación y, si el usuario acepta, borra el entrenamiento a medias
-  Future<void> _discardDraft() async {
-    final confirmed = await showDialog<bool>(
+    final choice = await showDialog<String>(
       context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('Descartar entrenamiento'),
-        content: const Text('Se perderá lo que habías apuntado. ¿Seguro?'),
+      builder: (context) => AlertDialog(
+        title: const Text('Ya tienes un entrenamiento en curso'),
+        content: Text(draft.workoutName ?? 'Entrenamiento libre'),
         actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Volver')),
-          TextButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Descartar')),
+          TextButton(onPressed: () => Navigator.of(context).pop('discard'), child: const Text('Descartar y empezar otro')),
+          FilledButton(onPressed: () => Navigator.of(context).pop('continue'), child: const Text('Continuar')),
         ],
       ),
     );
 
-    if (confirmed != true) return;
-    await TrainingDraftStore.clear();
-    if (mounted) setState(() => _draft = null);
+    if (choice == 'discard') {
+      await TrainingDraftStore.clear();
+      return true;
+    }
+    if (choice == 'continue' && mounted) {
+      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => TrainingSessionScreen(draft: draft)));
+    }
+    return false;
   }
 
   // Pide las rutinas, enseña las opciones y abre el entrenamiento que elija el usuario
   Future<void> _play() async {
     final auth = context.read<AuthProvider>();
+    if (!await _freeToStart(auth.user?.id) || !mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     setState(() => _loading = true);
 
@@ -189,7 +181,6 @@ class _TrainingScreenState extends State<TrainingScreen> with WidgetsBindingObse
 
     if (choice == null || !mounted) return;
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => TrainingSessionScreen(workout: choice.workout)));
-    await _loadDraft();
   }
 
   // El menú de opciones: primero las rutinas de hoy, luego el resto y por último el entrenamiento vacío
@@ -270,34 +261,6 @@ class _TrainingScreenState extends State<TrainingScreen> with WidgetsBindingObse
     );
   }
 
-  // El aviso del entrenamiento a medias, con sus dos botones
-  Widget _buildDraft(TrainingDraft draft) {
-    final series = draft.doneSets == 1 ? '1 serie' : '${draft.doneSets} series';
-
-    return Card(
-      margin: const EdgeInsets.all(16),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Tienes un entrenamiento sin terminar', style: TextStyle(fontWeight: FontWeight.bold)),
-            const SizedBox(height: 4),
-            Text('${draft.workoutName ?? 'Entrenamiento libre'} · empezado el ${formatDate(draft.startedAt)} a las ${formatTime(draft.startedAt)} · $series'),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                FilledButton(onPressed: _continueDraft, child: const Text('Continuar')),
-                const SizedBox(width: 8),
-                TextButton(onPressed: _discardDraft, child: const Text('Descartar')),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -307,7 +270,6 @@ class _TrainingScreenState extends State<TrainingScreen> with WidgetsBindingObse
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (_draft != null) _buildDraft(_draft!),
               for (final session in _pending) _buildPending(session),
               const Text('¿Listo para entrenar?', style: TextStyle(fontSize: 18)),
               const SizedBox(height: 16),

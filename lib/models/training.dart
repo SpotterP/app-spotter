@@ -18,6 +18,9 @@ class ActiveSet {
   ActiveSet({required this.reps, required this.weight, this.type = 'NORMAL'});
 }
 
+// Una fila de la tabla de series tal como se ve: lo escrito, el tipo y la serie si tiene el tick
+typedef TableRowData = ({String weight, String reps, String type, ActiveSet? saved});
+
 // Un ejercicio del entrenamiento en curso, con las series que se van apuntando
 class ActiveExercise {
   final Exercise exercise;
@@ -25,6 +28,8 @@ class ActiveExercise {
   final int? plannedSets;
   final int? plannedReps;
   final List<ActiveSet> sets = [];
+  // La tabla tal como estaba al minimizar, con las filas sin tick. No se guarda en el móvil
+  List<TableRowData>? tableRows;
 
   ActiveExercise({required this.exercise, this.plannedSets, this.plannedReps});
 
