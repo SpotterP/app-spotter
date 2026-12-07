@@ -19,6 +19,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
   final _formKey = GlobalKey<FormState>();
   late final _nameController = TextEditingController(text: context.read<AuthProvider>().user?.name ?? '');
   late final _emailController = TextEditingController(text: context.read<AuthProvider>().user?.email ?? '');
+  late final _usernameController = TextEditingController(text: context.read<AuthProvider>().user?.username ?? '');
   late final _weightController = TextEditingController(text: _weightText(context.read<AuthProvider>().user?.weightKg));
 
   late final _goalController = TextEditingController(text: context.read<AuthProvider>().user?.calorieGoal?.toString() ?? '');
@@ -36,6 +37,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
   void dispose() {
     _nameController.dispose();
     _emailController.dispose();
+    _usernameController.dispose();
     _weightController.dispose();
     _goalController.dispose();
     super.dispose();
@@ -50,13 +52,16 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
     final navigator = Navigator.of(context);
     final name = _nameController.text.trim();
     final email = _emailController.text.trim();
+    // Vacío significa que no se toca el nombre de usuario
+    final typed = _usernameController.text.trim().replaceFirst('@', '').toLowerCase();
+    final username = typed.isEmpty || typed == auth.user?.username ? null : typed;
     // Vacío significa que no se toca el peso
     final weight = parseWeightKg(_weightController.text);
     // Con el objetivo pasa igual
     final goal = parseCalorieGoal(_goalController.text);
 
     // Sin cambios no hay nada que guardar
-    if (name == auth.user?.name && email == auth.user?.email && (weight == null || weight == auth.user?.weightKg) &&
+    if (name == auth.user?.name && email == auth.user?.email && username == null && (weight == null || weight == auth.user?.weightKg) &&
         (goal == null || goal == auth.user?.calorieGoal)) {
       navigator.pop();
       return;
@@ -67,7 +72,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
       _error = null;
     });
 
-    final error = await auth.updateProfile(name: name, email: email, weightKg: weight, calorieGoal: goal);
+    final error = await auth.updateProfile(name: name, email: email, username: username, weightKg: weight, calorieGoal: goal);
 
     if (!mounted) return;
 
@@ -102,6 +107,22 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                     (value) => (value ?? '').trim(),
                     FormBuilderValidators.required(errorText: 'Escribe tu nombre'),
                   ),
+                ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: _usernameController,
+                  autocorrect: false,
+                  decoration: const InputDecoration(
+                    labelText: 'Nombre de usuario',
+                    prefixText: '@',
+                    helperText: 'Con él te añaden tus amigos',
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: (value) {
+                    final text = (value ?? '').trim().replaceFirst('@', '').toLowerCase();
+                    if (text.isEmpty || RegExp(r'^[a-z0-9._]{3,20}$').hasMatch(text)) return null;
+                    return 'De 3 a 20 letras, números, puntos o guiones bajos';
+                  },
                 ),
                 const SizedBox(height: 16),
                 TextFormField(

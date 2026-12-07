@@ -12,9 +12,9 @@ class FriendService {
     return FriendsData.fromJson(data as Map<String, dynamic>);
   }
 
-  // POST /users/me/friends. Envía una solicitud por email. 404 si no existe, 409 si ya la envió, 422 si es el suyo
-  static Future<void> sendRequest(AuthProvider auth, String email) async {
-    await auth.authorizedRequest('/users/me/friends', method: 'POST', body: {'email': email});
+  // POST /users/me/friends. Envía una solicitud por nombre de usuario. 404 si no existe, 409 si ya la envió, 422 si es el suyo
+  static Future<void> sendRequest(AuthProvider auth, String username) async {
+    await auth.authorizedRequest('/users/me/friends', method: 'POST', body: {'username': username});
   }
 
   // POST /users/me/friends/:requestId/accept. Acepta una solicitud que me han enviado

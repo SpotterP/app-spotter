@@ -65,8 +65,8 @@ void main() {
             return {'friends': friends, 'requests': requests, 'sent': sent};
           }
           if (path == '/users/me/friends' && method == 'POST') {
-            // Ese email no existe
-            if (body!['email'] == 'nadie@example.com') throw ApiException('not found', 404);
+            // Ese usuario no existe
+            if (body!['username'] == 'nadie') throw ApiException('not found', 404);
             sent.add({
               '_id': 'r9',
               'user': {'_id': 'u2', 'name': 'Ana'}
@@ -112,10 +112,10 @@ void main() {
       expect(find.text('Mis amigas'), findsNothing);
     });
 
-    testWidgets('Marta escribe el email de Ana, pulsa Añadir y ve la solicitud pendiente', (tester) async {
+    testWidgets('Marta escribe el usuario de Ana, pulsa Añadir y ve la solicitud pendiente', (tester) async {
       await open(tester);
 
-      await tester.enterText(find.widgetWithText(TextField, 'Email de tu amiga'), 'ana@example.com');
+      await tester.enterText(find.widgetWithText(TextField, 'Nombre de usuario'), '@Ana');
       await tester.tap(find.text('Añadir'));
       await tester.pumpAndSettle();
 
@@ -124,17 +124,17 @@ void main() {
       expect(find.text('Ana'), findsOneWidget);
       expect(find.text('Pendiente'), findsOneWidget);
       // El campo se queda vacío
-      expect(tester.widget<TextField>(find.widgetWithText(TextField, 'Email de tu amiga')).controller!.text, isEmpty);
+      expect(tester.widget<TextField>(find.widgetWithText(TextField, 'Nombre de usuario')).controller!.text, isEmpty);
     });
 
-    testWidgets('un email que no existe enseña el error', (tester) async {
+    testWidgets('un usuario que no existe enseña el aviso', (tester) async {
       await open(tester);
 
-      await tester.enterText(find.widgetWithText(TextField, 'Email de tu amiga'), 'nadie@example.com');
+      await tester.enterText(find.widgetWithText(TextField, 'Nombre de usuario'), 'nadie');
       await tester.tap(find.text('Añadir'));
       await tester.pumpAndSettle();
 
-      expect(find.text('not found'), findsOneWidget);
+      expect(find.text('No hay nadie con el nombre de usuario @nadie'), findsOneWidget);
     });
 
     testWidgets('Marta acepta la solicitud de Ana y Ana sale en su lista de amigas', (tester) async {

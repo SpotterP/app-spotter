@@ -3,6 +3,8 @@ class User {
   final String id;
   final String name;
   final String email;
+  // Nombre de usuario, con el que le añaden de amigo. Es null si aún no se ha pedido el perfil
+  final String? username;
   final String role;
   // Peso en kg, para calcular las calorías de los entrenos. Es null si el usuario no lo ha puesto
   final double? weightKg;
@@ -15,6 +17,7 @@ class User {
       {required this.id,
       required this.name,
       required this.email,
+      this.username,
       required this.role,
       this.weightKg,
       this.calorieGoal,
@@ -36,6 +39,7 @@ class User {
       id: _campoObligatorio(json, '_id'),
       name: _campoObligatorio(json, 'name'),
       email: _campoObligatorio(json, 'email'),
+      username: json['username'] is String ? json['username'] as String : null,
       role: json['role'] is String ? json['role'] as String : 'USER',
       weightKg:
           json['weightKg'] is num ? (json['weightKg'] as num).toDouble() : null,
@@ -63,6 +67,7 @@ class User {
       '_id': id,
       'name': name,
       'email': email,
+      if (username != null) 'username': username,
       'role': role,
       if (weightKg != null) 'weightKg': weightKg,
       if (calorieGoal != null) 'calorieGoal': calorieGoal,

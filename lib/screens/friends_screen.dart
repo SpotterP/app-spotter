@@ -7,7 +7,7 @@ import '../services/friend_service.dart';
 import '../services/http_client.dart';
 import 'compare_screen.dart';
 
-// Amigos: el usuario añade a alguien por su email, acepta las solicitudes que le llegan
+// Amigos: el usuario añade a alguien por su nombre de usuario, acepta las solicitudes que le llegan
 // y ve a quién tiene de amigo. Se llega desde el Perfil.
 class FriendsScreen extends StatefulWidget {
   const FriendsScreen({super.key});
@@ -17,7 +17,7 @@ class FriendsScreen extends StatefulWidget {
 }
 
 class _FriendsScreenState extends State<FriendsScreen> {
-  final _emailController = TextEditingController();
+  final _usernameController = TextEditingController();
 
   FriendsData? _data;
   bool _loading = true;
@@ -32,7 +32,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
 
   @override
   void dispose() {
-    _emailController.dispose();
+    _usernameController.dispose();
     super.dispose();
   }
 
@@ -59,8 +59,9 @@ class _FriendsScreenState extends State<FriendsScreen> {
   }
 
   Future<void> _send() async {
-    final email = _emailController.text.trim();
-    if (email.isEmpty) return;
+    // La @ se puede escribir o no
+    final username = _usernameController.text.trim().replaceFirst('@', '').toLowerCase();
+    if (username.isEmpty) return;
 
     final auth = context.read<AuthProvider>();
     setState(() {
@@ -69,15 +70,17 @@ class _FriendsScreenState extends State<FriendsScreen> {
     });
 
     try {
-      await FriendService.sendRequest(auth, email);
+      await FriendService.sendRequest(auth, username);
       if (!mounted) return;
-      _emailController.clear();
+      _usernameController.clear();
       setState(() => _sending = false);
       await _load();
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = _message(e, 'No se ha podido enviar la solicitud');
+        _error = e is ApiException && e.status == 404
+            ? 'No hay nadie con el nombre de usuario @$username'
+            : _message(e, 'No se ha podido enviar la solicitud');
         _sending = false;
       });
     }
@@ -152,9 +155,10 @@ class _FriendsScreenState extends State<FriendsScreen> {
           Text('Añadir una amiga', style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 8),
           TextField(
-            controller: _emailController,
-            keyboardType: TextInputType.emailAddress,
-            decoration: const InputDecoration(labelText: 'Email de tu amiga', border: OutlineInputBorder()),
+            controller: _usernameController,
+            autocorrect: false,
+            onSubmitted: (_) => _send(),
+            decoration: const InputDecoration(labelText: 'Nombre de usuario', prefixText: '@', border: OutlineInputBorder()),
           ),
           const SizedBox(height: 8),
           FilledButton(onPressed: _sending ? null : _send, child: const Text('Añadir')),
@@ -173,7 +177,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
 
   // Las solicitudes y las amigas. Sin nada de eso, un mensaje en vez de las listas vacías
   List<Widget> _lists(FriendsData data) {
-    if (data.isEmpty) return [const Text('Todavía no tienes amigos. Añade a alguien con su email')];
+    if (data.isEmpty) return [const Text('Todavía no tienes amigos. Añade a alguien con su nombre de usuario')];
 
     return [
       if (data.requests.isNotEmpty) ...[
@@ -182,6 +186,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
           Card(
             child: ListTile(
               title: Text(request.user.name),
+              subtitle: request.user.username == null ? null : Text('@${request.user.username}'),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -202,6 +207,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
           Card(
             child: ListTile(
               title: Text(request.user.name),
+              subtitle: request.user.username == null ? null : Text('@${request.user.username}'),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -222,6 +228,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
           Card(
             child: ListTile(
               title: Text(friend.name),
+              subtitle: friend.username == null ? null : Text('@${friend.username}'),
               // Comparar los músculos con ella, o quitarla de las amigas
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
