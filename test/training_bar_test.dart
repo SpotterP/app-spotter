@@ -98,7 +98,7 @@ void main() {
     await tester.pump();
 
     await minimize(tester);
-    expect(find.text('¿Listo para entrenar?'), findsOneWidget);
+    expect(find.text('Empezar entrenamiento vacío'), findsOneWidget);
     await expand(tester);
 
     expect(tableRows(tester).take(3), ['60x10', '60x10', '70x']);
@@ -133,7 +133,7 @@ void main() {
   testWidgets('con uno en curso, empezar otro avisa y Continuar abre el que había', (tester) async {
     await open(tester, saved: draft());
 
-    await tester.tap(find.text('Empezar entrenamiento'));
+    await tester.tap(find.text('Empezar entrenamiento vacío'));
     await tester.pumpAndSettle();
     expect(find.text('Ya tienes un entrenamiento en curso'), findsOneWidget);
 
@@ -146,12 +146,12 @@ void main() {
   testWidgets('también se puede descartar y empezar otro', (tester) async {
     await open(tester, saved: draft());
 
-    await tester.tap(find.text('Empezar entrenamiento'));
+    await tester.tap(find.text('Empezar entrenamiento vacío'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Descartar y empezar otro'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Entrenamiento vacío'), findsOneWidget);
+    expect(find.text('Entrenamiento libre'), findsOneWidget);
     expect(await tester.runAsync(() => TrainingDraftStore.load('u1')), isNull);
   });
 }

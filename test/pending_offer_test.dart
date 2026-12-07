@@ -62,7 +62,7 @@ void main() {
         if (failure != null) throw failure!;
         if (method == 'POST' && postFailure != null) throw postFailure!;
         if (method == 'POST') posted.add(body!['startedAt'] as String);
-        return {'sessions': <dynamic>[], 'pagination': {'page': 1, 'limit': 100, 'total': 0, 'totalPages': 1, 'hasNextPage': false}};
+        return {'workouts': <dynamic>[], 'sessions': <dynamic>[], 'pagination': {'page': 1, 'limit': 100, 'total': 0, 'totalPages': 1, 'hasNextPage': false}};
       },
     );
     auth.user = User(id: 'u1', name: 'Marta', email: 'marta@example.com', role: 'USER');
@@ -157,7 +157,7 @@ void main() {
     await open(tester);
 
     expect(find.textContaining('pendiente'), findsNothing);
-    expect(find.text('Empezar entrenamiento'), findsOneWidget);
+    expect(find.text('Empezar entrenamiento vacío'), findsOneWidget);
     await close(tester);
   });
 }
