@@ -100,12 +100,12 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
     super.dispose();
   }
 
-  // Al apuntar una serie, el temporizador arranca solo si Marta lo ha activado.
+  // Al apuntar una serie, el temporizador arranca solo (si Marta lo tiene activado) con el descanso de ese ejercicio.
   // También se repinta la pantalla, para que el resumen y la figura cuenten la serie nueva
-  void _onSetAdded() {
+  void _onSetAdded(String exerciseId) {
     setState(() {});
     _saveDraft();
-    if (_restTimer.autoStart) _restTimer.start();
+    if (_restTimer.autoStart) _restTimer.start(_restTimer.timeFor(exerciseId));
   }
 
   // Al quitar una serie solo se repinta (el temporizador no arranca)
@@ -272,13 +272,14 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
           title: Text(_workoutName ?? 'Entrenamiento libre'),
           leading: IconButton(icon: const Icon(Icons.close), tooltip: 'Cancelar', onPressed: _cancel),
         ),
-        // El temporizador va fijo abajo, para tenerlo a mano mientras se apuntan las series
+        // Los ajustes del descanso van arriba; la cuenta atrás, fija abajo para tenerla a la vista
         body: Column(
           children: [
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
+                  RestTimerSettings(timer: _restTimer),
                   // Sin ejercicios no hay nada que contar ni figura: solo el aviso
                   if (_exercises.isEmpty) const Text('Entrenamiento vacío. Añade el primer ejercicio.') else _ProgressHeader(progress: progress),
                   for (final exercise in _exercises)
@@ -287,7 +288,8 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
                       exercise: exercise,
                       isCurrent: identical(exercise, current),
                       lastSets: _lastTime[exercise.exercise.id],
-                      onSetAdded: _onSetAdded,
+                      onSetAdded: () => _onSetAdded(exercise.exercise.id),
+                      restTimer: _restTimer,
                       onSetRemoved: _onSetRemoved,
                     ),
                   if (_exercises.isNotEmpty) SessionMusclesCard(progress: progress),
@@ -389,7 +391,10 @@ class _ExerciseCard extends StatefulWidget {
   final VoidCallback onSetAdded;
   final VoidCallback onSetRemoved;
 
-  const _ExerciseCard({super.key, required this.exercise, required this.isCurrent, required this.lastSets, required this.onSetAdded, required this.onSetRemoved});
+  // El temporizador, para ver y cambiar el descanso de este ejercicio
+  final RestTimer restTimer;
+
+  const _ExerciseCard({super.key, required this.exercise, required this.isCurrent, required this.lastSets, required this.onSetAdded, required this.onSetRemoved, required this.restTimer});
 
   @override
   State<_ExerciseCard> createState() => _ExerciseCardState();
@@ -514,6 +519,31 @@ class _ExerciseCardState extends State<_ExerciseCard> {
                       ),
                     ],
                   )),
+                // El descanso entre las series de este ejercicio, con botones para cambiarlo. Solo si está activado
+                ListenableBuilder(
+                  listenable: widget.restTimer,
+                  builder: (context, _) => !widget.restTimer.autoStart
+                      ? const SizedBox.shrink()
+                      : Row(
+                          children: [
+                            Icon(Icons.timer_outlined, size: 18, color: scheme.onSurfaceVariant),
+                            const SizedBox(width: 4),
+                            Text('Descanso ${formatRest(widget.restTimer.timeFor(exercise.exercise.id))}'),
+                            IconButton(
+                              icon: const Icon(Icons.remove_circle_outline, size: 20),
+                              tooltip: 'Menos descanso',
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () => widget.restTimer.adjustFor(exercise.exercise.id, -RestTimer.step),
+                            ),
+                            IconButton(
+                              icon: const Icon(Icons.add_circle_outline, size: 20),
+                              tooltip: 'Más descanso',
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () => widget.restTimer.adjustFor(exercise.exercise.id, RestTimer.step),
+                            ),
+                          ],
+                        ),
+                ),
                 if (widget.lastSets != null)
                   Text(
                     'Última vez: ${lastTimeText(widget.lastSets!)}',
