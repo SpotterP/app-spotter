@@ -403,6 +403,8 @@ class _ExerciseCard extends StatefulWidget {
 class _ExerciseCardState extends State<_ExerciseCard> {
   late final _repsController = TextEditingController(text: widget.exercise.plannedReps?.toString() ?? '');
   final _weightController = TextEditingController();
+  // El tipo de la próxima serie. Sin tocar nada es normal
+  String _type = 'NORMAL';
   String? _error;
 
   @override
@@ -449,7 +451,8 @@ class _ExerciseCardState extends State<_ExerciseCard> {
     }
 
     setState(() {
-      widget.exercise.sets.add(ActiveSet(reps: reps, weight: weight));
+      widget.exercise.sets.add(ActiveSet(reps: reps, weight: weight, type: _type));
+      _type = 'NORMAL';
       _error = null;
     });
     widget.onSetAdded();
@@ -551,7 +554,13 @@ class _ExerciseCardState extends State<_ExerciseCard> {
                 for (var i = 0; i < exercise.sets.length; i++)
                   Row(
                     children: [
-                      Expanded(child: Text('Serie ${i + 1}: ${exercise.sets[i].reps} repeticiones con ${formatWeight(exercise.sets[i].weight)} kg')),
+                      Expanded(
+                        child: Text(
+                          'Serie ${i + 1}${exercise.sets[i].type == 'NORMAL' ? '' : ' (${setTypes[exercise.sets[i].type]})'}: ${exercise.sets[i].reps} repeticiones con ${formatWeight(exercise.sets[i].weight)} kg',
+                          // El calentamiento se ve más suave
+                          style: exercise.sets[i].type == 'WARMUP' ? TextStyle(fontStyle: FontStyle.italic, color: scheme.onSurfaceVariant) : null,
+                        ),
+                      ),
                       IconButton(
                         icon: const Icon(Icons.close, size: 18),
                         tooltip: 'Quitar serie',
@@ -562,6 +571,19 @@ class _ExerciseCardState extends State<_ExerciseCard> {
                       ),
                     ],
                   ),
+                const SizedBox(height: 8),
+                // El tipo de la serie que se va a apuntar
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final type in setTypes.entries)
+                      ChoiceChip(
+                        label: Text(type.value),
+                        selected: _type == type.key,
+                        onSelected: (_) => setState(() => _type = type.key),
+                      ),
+                  ],
+                ),
                 const SizedBox(height: 8),
                 // Formulario para apuntar una serie nueva
                 Row(

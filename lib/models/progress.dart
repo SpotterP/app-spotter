@@ -109,8 +109,10 @@ class SessionSet {
   final num weight;
   // true si esta serie es un récord personal (lo calcula el servidor). Los entrenamientos antiguos no lo traen: false
   final bool isRecord;
+  // NORMAL, WARMUP, FAILURE o DROPSET. Los entrenamientos antiguos no lo traen: NORMAL
+  final String type;
 
-  SessionSet({required this.reps, required this.weight, this.isRecord = false});
+  SessionSet({required this.reps, required this.weight, this.isRecord = false, this.type = 'NORMAL'});
 }
 
 // Un récord que se ha batido al terminar un entrenamiento: el ejercicio y la serie que lo bate
@@ -190,7 +192,7 @@ class TrainingSession {
                 nameCa: item['exercise']['nameCa'] as String?,
                 caloriesBurned: item['caloriesBurned'] is num ? (item['caloriesBurned'] as num).round() : null,
                 sets: (item['sets'] as List? ?? [])
-                    .map((s) => SessionSet(reps: s['reps'] ?? 0, weight: s['weight'] ?? 0, isRecord: s['isRecord'] == true))
+                    .map((s) => SessionSet(reps: s['reps'] ?? 0, weight: s['weight'] ?? 0, isRecord: s['isRecord'] == true, type: s['type'] ?? 'NORMAL'))
                     .toList(),
               ))
           .toList(),
