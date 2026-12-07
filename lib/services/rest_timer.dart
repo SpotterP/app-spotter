@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'rest_alert.dart';
 
 // En qué punto está el temporizador de descanso
 enum RestTimerState { idle, running, paused, finished }
@@ -17,28 +19,47 @@ String formatRest(Duration time) {
 // Temporizador de descanso entre series: se elige el tiempo y cuenta hacia atrás.
 // El tiempo que queda se calcula con la hora en la que acaba, no restando un segundo cada vez:
 // así sigue bien aunque el móvil se bloquee o la pantalla tarde en refrescarse.
-// El último tiempo elegido y la opción de arrancar solo se guardan en el móvil.
+// El tiempo general, el de cada ejercicio y si está activado se guardan en el móvil.
 class RestTimer extends ChangeNotifier {
   // Tiempos rápidos que enseña la pantalla
   static const quickTimes = [Duration(seconds: 60), Duration(seconds: 90), Duration(seconds: 120), Duration(seconds: 180)];
   static const maxTime = Duration(minutes: 60);
+  // Lo que suben y bajan los botones, y lo mínimo que puede durar el descanso de un ejercicio
+  static const step = Duration(seconds: 15);
 
   static const _secondsKey = 'rest_seconds';
   static const _autoStartKey = 'rest_auto_start';
+  static const _byExerciseKey = 'rest_by_exercise';
 
-  // La hora y el aviso se pueden cambiar para probarlo sin esperar de verdad
+  // La hora y los avisos se pueden cambiar para probarlo sin esperar de verdad
   final DateTime Function() _now;
   final VoidCallback _onFinished;
+  final VoidCallback _onStarted;
 
-  RestTimer({DateTime Function()? now, VoidCallback? onFinished})
+  RestTimer({DateTime Function()? now, VoidCallback? onFinished, VoidCallback? onStarted})
       : _now = now ?? DateTime.now,
-        _onFinished = onFinished ?? HapticFeedback.vibrate;
+        _onFinished = onFinished ?? RestAlert.ring,
+        _onStarted = onStarted ?? RestAlert.prepare;
 
   // Tiempo elegido (por defecto 3 minutos)
   Duration selected = const Duration(minutes: 3);
 
-  // Si es true, el temporizador arranca solo al apuntar una serie
-  bool autoStart = false;
+  // Si el temporizador está activado: arranca solo al apuntar una serie
+  bool autoStart = true;
+
+  // Los ejercicios que tienen un descanso distinto del general (id del ejercicio -> segundos)
+  final Map<String, int> _byExercise = {};
+
+  // Cuánto dura el descanso que se está haciendo (o el último que se hizo)
+  Duration? _duration;
+
+  Duration get duration => _duration ?? selected;
+
+  // El descanso de un ejercicio: el suyo, o el general si no se ha cambiado
+  Duration timeFor(String exerciseId) {
+    final seconds = _byExercise[exerciseId];
+    return seconds == null ? selected : Duration(seconds: seconds);
+  }
 
   RestTimerState state = RestTimerState.idle;
 
@@ -69,35 +90,66 @@ class RestTimer extends ChangeNotifier {
     if (seconds != null && seconds > 0 && seconds <= maxTime.inSeconds) {
       selected = Duration(seconds: seconds);
     }
-    autoStart = prefs.getBool(_autoStartKey) ?? false;
+    autoStart = prefs.getBool(_autoStartKey) ?? true;
+
+    // Los descansos de cada ejercicio. Si lo guardado no se entiende, se ignora
+    try {
+      final saved = jsonDecode(prefs.getString(_byExerciseKey) ?? '{}') as Map<String, dynamic>;
+      for (final entry in saved.entries) {
+        final value = entry.value;
+        if (value is int && value > 0 && value <= maxTime.inSeconds) _byExercise[entry.key] = value;
+      }
+    } catch (_) {}
     notifyListeners();
   }
 
-  // Elige un tiempo y lo guarda. Solo se puede cambiar con el temporizador parado
+  // Sube o baja el descanso de un ejercicio (nunca menos de 15 segundos ni más de 60 minutos) y lo guarda
+  Future<void> adjustFor(String exerciseId, Duration delta) async {
+    var time = timeFor(exerciseId) + delta;
+    if (time < step) time = step;
+    if (time > maxTime) time = maxTime;
+
+    _byExercise[exerciseId] = time.inSeconds;
+    notifyListeners();
+
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_byExerciseKey, jsonEncode(_byExercise));
+  }
+
+  // Elige el tiempo general y lo guarda. Si hay un descanso en marcha, no lo cambia: vale para el siguiente
   Future<void> select(Duration time) async {
-    if (state == RestTimerState.running || state == RestTimerState.paused) return;
     if (time <= Duration.zero || time > maxTime) return;
 
     selected = time;
-    state = RestTimerState.idle;
+    if (state == RestTimerState.finished) state = RestTimerState.idle;
+    if (state == RestTimerState.idle) _duration = null;
     notifyListeners();
 
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt(_secondsKey, time.inSeconds);
   }
 
+  // Activa o desactiva el temporizador. Al desactivarlo se para el descanso que hubiera
   Future<void> setAutoStart(bool value) async {
     autoStart = value;
+    if (!value) {
+      _ticker?.cancel();
+      state = RestTimerState.idle;
+    } else {
+      _onStarted();
+    }
     notifyListeners();
 
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_autoStartKey, value);
   }
 
-  // Empieza la cuenta atrás con el tiempo elegido (también vale para empezar otra vez)
-  void start() {
-    _endsAt = _now().add(selected);
+  // Empieza la cuenta atrás con el tiempo que se diga o, si no, con el general
+  void start([Duration? time]) {
+    _duration = time ?? selected;
+    _endsAt = _now().add(_duration!);
     state = RestTimerState.running;
+    _onStarted();
     _ticker?.cancel();
     _ticker = Timer.periodic(const Duration(milliseconds: 250), (_) => tick());
     notifyListeners();
@@ -121,8 +173,22 @@ class RestTimer extends ChangeNotifier {
     notifyListeners();
   }
 
-  // Vuelve a empezar la cuenta atrás con el tiempo elegido
-  void reset() => start();
+  // Vuelve a empezar la cuenta atrás con el mismo tiempo
+  void reset() => start(duration);
+
+  // Alarga o acorta el descanso que está en marcha o en pausa
+  void adjust(Duration delta) {
+    if (state == RestTimerState.running) {
+      _endsAt = _endsAt!.add(delta);
+      // Si al acortarlo ya no queda nada, termina y avisa
+      tick();
+    } else if (state == RestTimerState.paused) {
+      final left = _pausedRemaining + delta;
+      if (left <= Duration.zero) return;
+      _pausedRemaining = left > maxTime ? maxTime : left;
+    }
+    notifyListeners();
+  }
 
   // Cierra el temporizador sin avisar
   void cancel() {
