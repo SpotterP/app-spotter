@@ -236,6 +236,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
               children: [
                 ListTile(leading: const Icon(Icons.person_outline), title: const Text('Nombre'), subtitle: Text(user.name)),
                 const Divider(height: 1),
+                // El que hay que dar para que te añadan de amigo
+                if (user.username != null) ...[
+                  ListTile(leading: const Icon(Icons.alternate_email), title: const Text('Nombre de usuario'), subtitle: Text('@${user.username}')),
+                  const Divider(height: 1),
+                ],
                 ListTile(leading: const Icon(Icons.email_outlined), title: const Text('Email'), subtitle: Text(user.email)),
                 const Divider(height: 1),
                 ListTile(

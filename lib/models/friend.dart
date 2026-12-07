@@ -1,12 +1,14 @@
-// Una persona de la lista de amigos: su id y su nombre (la API nunca manda el email)
+// Una persona de la lista de amigos: su id, su nombre y su nombre de usuario (la API nunca manda el email)
 class Friend {
   final String id;
   final String name;
+  // Puede faltar si la API es anterior a los nombres de usuario
+  final String? username;
 
-  Friend({required this.id, required this.name});
+  Friend({required this.id, required this.name, this.username});
 
   factory Friend.fromJson(Map<String, dynamic> json) {
-    return Friend(id: json['_id'] ?? '', name: json['name'] ?? '');
+    return Friend(id: json['_id'] ?? '', name: json['name'] ?? '', username: json['username'] as String?);
   }
 }
 
