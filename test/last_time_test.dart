@@ -12,20 +12,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-// Tests sencillos del texto "Última vez" del entrenamiento
+// Tests sencillos de la columna "Anterior" del entrenamiento
 void main() {
-  test('series iguales se resumen como "3 x 10 con 60 kg"', () {
-    final sets = [for (var i = 0; i < 3; i++) SessionSet(reps: 10, weight: 60)];
-
-    expect(lastTimeText(sets), '3 x 10 con 60 kg');
-  });
-
-  test('series distintas se enseñan una a una', () {
-    final sets = [SessionSet(reps: 10, weight: 60), SessionSet(reps: 8, weight: 62.5)];
-
-    expect(lastTimeText(sets), '10 con 60 kg, 8 con 62.5 kg');
-  });
-
   test('un entrenamiento de la API guarda el id de cada ejercicio', () {
     final session = TrainingSession.fromJson({
       '_id': 's1',
@@ -42,13 +30,13 @@ void main() {
     });
 
     expect(session.exercises.first.id, 'e1');
-    expect(lastTimeText(session.exercises.first.sets), '1 x 10 con 80 kg');
+    expect(session.exercises.first.sets.single.weight, 80);
   });
 
   _screenTests();
 }
 
-// La pantalla de entrenar: la línea "Última vez" sale solo si ya hay historial de la rutina
+// La pantalla de entrenar: "Anterior" solo tiene datos si ya hay historial de la rutina
 void _screenTests() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -79,7 +67,7 @@ void _screenTests() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('si Marta ya hizo la rutina, ve la última vez debajo del ejercicio', (tester) async {
+  testWidgets('si Marta ya hizo la rutina, ve la última vez en la columna Anterior', (tester) async {
     await openTraining(tester, [
       {
         '_id': 's2',
@@ -106,14 +94,15 @@ void _screenTests() {
     ]);
 
     // Sale la más nueva, no la antigua
-    expect(find.text('Última vez: 3 x 10 con 60 kg'), findsOneWidget);
-    expect(find.textContaining('50 kg'), findsNothing);
+    expect(find.text('60kg x 10'), findsNWidgets(3));
+    expect(find.textContaining('50kg'), findsNothing);
   });
 
-  testWidgets('si nunca la ha hecho, no sale ninguna línea de última vez', (tester) async {
+  testWidgets('si nunca la ha hecho, la columna Anterior sale vacía', (tester) async {
     await openTraining(tester, []);
 
     expect(find.text('Sentadilla'), findsOneWidget);
-    expect(find.textContaining('Última vez'), findsNothing);
+    expect(find.textContaining('kg x'), findsNothing);
+    expect(find.text('-'), findsWidgets);
   });
 }

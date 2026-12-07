@@ -14,6 +14,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'set_helpers.dart';
+
 // Los logros por pesos clave (tarjeta #137): la pantalla Logros y el aviso al terminar un entrenamiento
 void main() {
   setUp(() {
@@ -150,9 +152,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.enterText(find.byType(TextField).last, '60');
-      await tester.tap(find.byTooltip('Añadir serie'));
-      await tester.pump();
+      await tickSet(tester, weight: '60');
 
       await tester.tap(find.text('Finalizar'));
       await tester.pumpAndSettle();

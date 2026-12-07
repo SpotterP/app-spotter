@@ -1,0 +1,342 @@
+import 'package:flutter/material.dart';
+
+import '../models/progress.dart';
+import '../models/training.dart';
+import '../theme/app_colors.dart';
+
+// Las letras que salen en la casilla de la serie según su tipo. Una serie normal enseña su número
+const _typeLetters = {'WARMUP': 'C', 'FAILURE': 'F', 'DROPSET': 'D'};
+
+// Anchos de las columnas. "Anterior" se queda con el sitio que sobra
+const _setWidth = 40.0;
+const _kgWidth = 62.0;
+const _repsWidth = 52.0;
+const _tickWidth = 48.0;
+
+// Una fila de la tabla: lo escrito en sus casillas, el tipo y, si tiene el tick, la serie hecha
+class _SetRow {
+  final TextEditingController weight;
+  final TextEditingController reps;
+  String type;
+  ActiveSet? saved;
+
+  _SetRow({this.saved})
+      : weight = TextEditingController(text: saved == null ? '' : formatWeight(saved.weight)),
+        reps = TextEditingController(text: saved?.reps.toString() ?? ''),
+        type = saved?.type ?? 'NORMAL';
+
+  void dispose() {
+    weight.dispose();
+    reps.dispose();
+  }
+}
+
+// Las series de un ejercicio como en una tabla: Serie, Anterior, Kg, Reps y el tick.
+// Solo cuentan (y se guardan) las filas con el tick: son las que quedan en exercise.sets.
+// Una casilla vacía enseña en gris lo que se apuntará si se marca la fila sin escribir nada.
+class SetTable extends StatefulWidget {
+  final ActiveExercise exercise;
+  // Las series de la última vez, para la columna "Anterior". Es null si no hay
+  final List<SessionSet>? lastSets;
+  // Se llama al marcar una serie como hecha
+  final VoidCallback onSetDone;
+  // Se llama cuando cambia lo apuntado sin marcar ninguna nueva (desmarcar, corregir, quitar)
+  final VoidCallback onChanged;
+
+  const SetTable({super.key, required this.exercise, required this.lastSets, required this.onSetDone, required this.onChanged});
+
+  @override
+  State<SetTable> createState() => _SetTableState();
+}
+
+class _SetTableState extends State<SetTable> with AutomaticKeepAliveClientMixin {
+  late final List<_SetRow> _rows;
+  String? _error;
+
+  // Así lo escrito en filas sin marcar no se pierde al desplazar la lista
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  void initState() {
+    super.initState();
+    // Primero las ya hechas (al continuar un borrador) y después filas vacías hasta las previstas
+    _rows = [for (final set in widget.exercise.sets) _SetRow(saved: set)];
+    final planned = widget.exercise.plannedSets ?? 1;
+    while (_rows.length < planned) {
+      _rows.add(_SetRow());
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final row in _rows) {
+      row.dispose();
+    }
+    super.dispose();
+  }
+
+  SessionSet? _previous(int i) {
+    final last = widget.lastSets;
+    return last != null && i < last.length ? last[i] : null;
+  }
+
+  double? _parseWeight(String text) {
+    final weight = double.tryParse(text.trim().replaceAll(',', '.'));
+    return weight == null || weight < 0 ? null : weight;
+  }
+
+  int? _parseReps(String text) {
+    final reps = int.tryParse(text.trim());
+    return reps == null || reps < 1 ? null : reps;
+  }
+
+  // El peso en gris de una fila: el de la última vez o, si no hay, el de la fila de arriba
+  double? _weightHint(int i) {
+    final saved = _rows[i].saved;
+    if (saved != null) return saved.weight;
+    final previous = _previous(i);
+    if (previous != null) return previous.weight.toDouble();
+    if (i == 0) return null;
+    return _parseWeight(_rows[i - 1].weight.text) ?? _weightHint(i - 1);
+  }
+
+  // Las repeticiones en gris: las de la última vez, las previstas o las de la fila de arriba
+  int? _repsHint(int i) {
+    final saved = _rows[i].saved;
+    if (saved != null) return saved.reps;
+    final hint = _previous(i)?.reps ?? widget.exercise.plannedReps;
+    if (hint != null) return hint;
+    if (i == 0) return null;
+    return _parseReps(_rows[i - 1].reps.text) ?? _repsHint(i - 1);
+  }
+
+  // La serie que sale de una fila. Es null si falta un dato o no vale
+  ActiveSet? _read(int i) {
+    final row = _rows[i];
+    final weight = row.weight.text.trim().isEmpty ? _weightHint(i) : _parseWeight(row.weight.text);
+    final reps = row.reps.text.trim().isEmpty ? _repsHint(i) : _parseReps(row.reps.text);
+    if (weight == null || reps == null) return null;
+    return ActiveSet(reps: reps, weight: weight, type: row.type);
+  }
+
+  // Deja en el ejercicio las filas marcadas, en el orden de la tabla
+  void _sync() {
+    widget.exercise.sets
+      ..clear()
+      ..addAll([for (final row in _rows) if (row.saved != null) row.saved!]);
+  }
+
+  // Marca o desmarca una serie
+  void _toggle(int i) {
+    final row = _rows[i];
+
+    if (row.saved != null) {
+      setState(() {
+        row.saved = null;
+        _error = null;
+        _sync();
+      });
+      widget.onChanged();
+      return;
+    }
+
+    final set = _read(i);
+    if (set == null) {
+      setState(() => _error = 'Escribe las repeticiones (1 o más) y el peso en kg (0 o más)');
+      return;
+    }
+
+    setState(() {
+      row.saved = set;
+      // Si se ha usado lo que salía en gris, queda escrito en la casilla
+      row.weight.text = formatWeight(set.weight);
+      row.reps.text = set.reps.toString();
+      _error = null;
+      _sync();
+    });
+    widget.onSetDone();
+  }
+
+  // Al escribir en una fila ya marcada se corrige la serie. Si lo escrito no vale, se queda la anterior
+  void _onTyped(int i) {
+    final row = _rows[i];
+    final changed = row.saved == null ? null : _read(i);
+
+    setState(() {
+      _error = null;
+      if (changed != null) {
+        row.saved = changed;
+        _sync();
+      }
+    });
+    if (changed != null) widget.onChanged();
+  }
+
+  // El menú de la casilla de la serie: elegir su tipo o quitarla
+  Future<void> _openSetMenu(int i) async {
+    final row = _rows[i];
+
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final type in setTypes.entries)
+                ListTile(
+                  leading: Text(_typeLetters[type.key] ?? '1', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                  title: Text(type.value),
+                  trailing: row.type == type.key ? const Icon(Icons.check) : null,
+                  onTap: () => Navigator.of(sheetContext).pop(type.key),
+                ),
+              ListTile(
+                leading: const Icon(Icons.delete_outline),
+                title: const Text('Quitar serie'),
+                onTap: () => Navigator.of(sheetContext).pop('REMOVE'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (choice == null || !mounted) return;
+
+    setState(() {
+      if (choice == 'REMOVE') {
+        _rows.remove(row);
+        // Se liberan cuando la fila ya no está en pantalla
+        WidgetsBinding.instance.addPostFrameCallback((_) => row.dispose());
+      } else {
+        row.type = choice;
+        final saved = row.saved;
+        if (saved != null) row.saved = ActiveSet(reps: saved.reps, weight: saved.weight, type: choice);
+      }
+      _error = null;
+      _sync();
+    });
+    widget.onChanged();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    final scheme = Theme.of(context).colorScheme;
+    final header = TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: scheme.onSurfaceVariant);
+
+    // El calentamiento no cuenta para el número de las series
+    var number = 0;
+    final labels = <String>[];
+    for (final row in _rows) {
+      if (row.type != 'WARMUP') number++;
+      labels.add(_typeLetters[row.type] ?? '$number');
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            SizedBox(width: _setWidth, child: Text('SERIE', textAlign: TextAlign.center, style: header)),
+            Expanded(child: Text('ANTERIOR', textAlign: TextAlign.center, style: header)),
+            SizedBox(width: _kgWidth, child: Text('KG', textAlign: TextAlign.center, style: header)),
+            SizedBox(width: _repsWidth, child: Text('REPS', textAlign: TextAlign.center, style: header)),
+            SizedBox(width: _tickWidth, child: Icon(Icons.check, size: 16, color: scheme.onSurfaceVariant)),
+          ],
+        ),
+        for (var i = 0; i < _rows.length; i++) _buildRow(context, i, labels[i]),
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(_error!, style: TextStyle(color: scheme.error)),
+          ),
+        const SizedBox(height: 8),
+        FilledButton.tonalIcon(
+          onPressed: () => setState(() => _rows.add(_SetRow())),
+          icon: const Icon(Icons.add),
+          label: const Text('Agregar serie'),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildRow(BuildContext context, int i, String label) {
+    final row = _rows[i];
+    final done = row.saved != null;
+    final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final success = dark ? AppColors.darkSuccess : AppColors.lightSuccess;
+    final previous = _previous(i);
+    final weightHint = _weightHint(i);
+
+    return Container(
+      key: ObjectKey(row),
+      // La fila hecha se tiñe del color de "conseguido"
+      color: done ? success.withValues(alpha: 0.18) : null,
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        children: [
+          SizedBox(
+            width: _setWidth,
+            child: IconButton(
+              tooltip: 'Opciones de la serie',
+              padding: EdgeInsets.zero,
+              onPressed: () => _openSetMenu(i),
+              icon: Text(label, style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: row.type == 'NORMAL' ? scheme.onSurface : scheme.primary)),
+            ),
+          ),
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                previous == null ? '-' : '${formatWeight(previous.weight)}kg x ${previous.reps}',
+                style: TextStyle(color: scheme.onSurfaceVariant),
+              ),
+            ),
+          ),
+          _buildField(const ValueKey('kg'), row.weight, _kgWidth, weightHint == null ? '-' : formatWeight(weightHint), true, () => _onTyped(i)),
+          _buildField(const ValueKey('reps'), row.reps, _repsWidth, _repsHint(i)?.toString() ?? '-', false, () => _onTyped(i)),
+          SizedBox(
+            width: _tickWidth,
+            child: IconButton.filled(
+              tooltip: done ? 'Desmarcar serie' : 'Serie hecha',
+              visualDensity: VisualDensity.compact,
+              onPressed: () => _toggle(i),
+              icon: const Icon(Icons.check, size: 20),
+              style: IconButton.styleFrom(
+                backgroundColor: done ? success : scheme.surfaceContainerHighest,
+                foregroundColor: done ? scheme.surface : scheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildField(Key key, TextEditingController controller, double width, String hint, bool decimal, VoidCallback onChanged) {
+    return SizedBox(
+      width: width,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 3),
+        child: TextField(
+          key: key,
+          controller: controller,
+          textAlign: TextAlign.center,
+          keyboardType: TextInputType.numberWithOptions(decimal: decimal),
+          onChanged: (_) => onChanged(),
+          decoration: InputDecoration(
+            hintText: hint,
+            isDense: true,
+            filled: true,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide.none),
+          ),
+        ),
+      ),
+    );
+  }
+}

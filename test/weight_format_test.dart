@@ -11,6 +11,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
+import 'set_helpers.dart';
+
 // Los pesos se tienen que leer igual en las dos pantallas donde salen: al apuntar una serie durante
 // el entrenamiento y en el detalle de un entrenamiento ya guardado. Un peso entero se ve "60 kg",
 // nunca "60.0 kg", y uno con decimales se ve tal cual ("12.5 kg").
@@ -66,13 +68,9 @@ void main() {
 
     // Los mismos tres pesos que en el detalle: "60.0", "12,5" (con coma) y "0"
     for (final weight in ['60.0', '12,5', '0']) {
-      await tester.enterText(find.byType(TextField).last, weight);
-      await tester.tap(find.byTooltip('Añadir serie'));
-      await tester.pump();
+      await tickSet(tester, weight: weight);
     }
 
-    expect(find.text('Serie 1: 10 repeticiones con 60 kg'), findsOneWidget);
-    expect(find.text('Serie 2: 10 repeticiones con 12.5 kg'), findsOneWidget);
-    expect(find.text('Serie 3: 10 repeticiones con 0 kg'), findsOneWidget);
+    expect(tableRows(tester), ['60x10', '12.5x10', '0x10']);
   });
 }

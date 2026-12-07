@@ -16,6 +16,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'set_helpers.dart';
+
 // El entrenamiento en curso se guarda en el móvil: sin red no se pierde y se puede continuar
 void main() {
   late bool offline;
@@ -63,9 +65,7 @@ void main() {
   }
 
   Future<void> addSet(WidgetTester tester, String weight) async {
-    await tester.enterText(find.byType(TextField).last, weight);
-    await tester.tap(find.byTooltip('Añadir serie'));
-    await tester.pump();
+    await tickSet(tester, weight: weight);
   }
 
   Future<TrainingDraft?> saved(WidgetTester tester) async => await tester.runAsync<TrainingDraft?>(() => TrainingDraftStore.load('u1'));
@@ -87,26 +87,24 @@ void main() {
     final draft = await saved(tester);
 
     expect(draft!.exercises.single.sets.single.type, 'NORMAL');
-    expect(find.textContaining('Serie 1: 10 repeticiones'), findsOneWidget);
+    expect(tableRows(tester).first, '60x10');
   });
 
-  testWidgets('Marta elige Calentamiento: la serie se guarda como calentamiento y se ve con su etiqueta', (tester) async {
+  testWidgets('Marta elige Calentamiento: la serie se guarda como calentamiento y se ve con su letra', (tester) async {
     await open(tester, workout: pecho());
 
-    await tester.tap(find.text('Calentamiento'));
-    await tester.pump();
+    await chooseInSetMenu(tester, 0, 'Calentamiento');
     await addSet(tester, '40');
     final draft = await saved(tester);
 
     expect(draft!.exercises.single.sets.single.type, 'WARMUP');
-    expect(find.textContaining('Serie 1 (Calentamiento)'), findsOneWidget);
+    expect(find.descendant(of: find.byTooltip('Opciones de la serie').first, matching: find.text('C')), findsOneWidget);
   });
 
   testWidgets('después de apuntar un calentamiento, la siguiente serie vuelve a ser normal', (tester) async {
     await open(tester, workout: pecho());
 
-    await tester.tap(find.text('Calentamiento'));
-    await tester.pump();
+    await chooseInSetMenu(tester, 0, 'Calentamiento');
     await addSet(tester, '40');
     await addSet(tester, '80');
     final draft = await saved(tester);
@@ -117,11 +115,9 @@ void main() {
   testWidgets('al guardar el entreno se manda el tipo de cada serie', (tester) async {
     await open(tester, workout: pecho());
 
-    await tester.tap(find.text('Calentamiento'));
-    await tester.pump();
+    await chooseInSetMenu(tester, 0, 'Calentamiento');
     await addSet(tester, '40');
-    await tester.tap(find.text('Al fallo'));
-    await tester.pump();
+    await chooseInSetMenu(tester, 1, 'Al fallo');
     await addSet(tester, '85');
 
     await tester.tap(find.text('Finalizar'));
@@ -139,7 +135,7 @@ void main() {
 
     await addSet(tester, '60');
 
-    expect(find.textContaining('Serie 1: 10 repeticiones con 60 kg'), findsOneWidget);
+    expect(tableRows(tester).first, '60x10');
     expect((await saved(tester))!.doneSets, 1);
   });
 
@@ -151,7 +147,7 @@ void main() {
     await open(tester, draft: draft);
 
     expect(find.text('Pecho'), findsWidgets);
-    expect(find.textContaining('Serie 1: 10 repeticiones con 60 kg'), findsOneWidget);
+    expect(tableRows(tester).first, '60x10');
   });
 
   testWidgets('al descartar el entreno se borra el borrador', (tester) async {

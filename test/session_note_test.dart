@@ -14,6 +14,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'set_helpers.dart';
+
 // La nota y las estrellas de un entrenamiento: el modelo, el resumen al finalizar y el detalle.
 // La API se sustituye por una función que apunta lo que le mandan.
 void main() {
@@ -97,9 +99,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.enterText(find.byType(TextField).last, '60');
-      await tester.tap(find.byTooltip('Añadir serie'));
-      await tester.pump();
+      await tickSet(tester, weight: '60');
 
       await tester.tap(find.text('Finalizar'));
       await tester.pumpAndSettle();

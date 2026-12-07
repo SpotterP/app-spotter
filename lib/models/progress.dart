@@ -254,16 +254,6 @@ String formatTime(DateTime date) => DateFormat('HH:mm').format(date);
 // Lleva punto decimal ('en_US'); si algún día se quiere coma, basta con cambiarlo por 'es'.
 String formatWeight(num weight) => NumberFormat('0.##', 'en_US').format(weight);
 
-// Lo que hizo la última vez en un ejercicio. Si todas las series fueron iguales: "3 x 10 con 60 kg".
-// Si no, cada serie por separado: "10 con 60 kg, 8 con 65 kg". Hay que pasarle al menos una serie.
-String lastTimeText(List<SessionSet> sets) {
-  final first = sets.first;
-  final allEqual = sets.every((s) => s.reps == first.reps && s.weight == first.weight);
-
-  if (allEqual) return '${sets.length} x ${first.reps} con ${formatWeight(first.weight)} kg';
-  return sets.map((s) => '${s.reps} con ${formatWeight(s.weight)} kg').join(', ');
-}
-
 // Un día como texto AAAA-MM-DD. Es el mismo formato que manda la API en trainedDays,
 // así los días calculados aquí se pintan con formatDay igual que los del resumen.
 String localDay(DateTime date) =>
