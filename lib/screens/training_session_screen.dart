@@ -18,6 +18,7 @@ import '../widgets/exercise_media.dart';
 import '../widgets/rest_timer_panel.dart';
 import '../widgets/session_muscles_card.dart';
 import '../widgets/session_summary_dialog.dart';
+import '../widgets/set_table.dart';
 import 'exercise_picker_screen.dart';
 
 // Entrenamiento en curso. Si recibe una rutina, enseña sus ejercicios en orden con las series y
@@ -100,7 +101,7 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
     super.dispose();
   }
 
-  // Al apuntar una serie, el temporizador arranca solo (si Marta lo tiene activado) con el descanso de ese ejercicio.
+  // Al marcar una serie, el temporizador arranca solo (si Marta lo tiene activado) con el descanso de ese ejercicio.
   // También se repinta la pantalla, para que el resumen y la figura cuenten la serie nueva
   void _onSetAdded(String exerciseId) {
     setState(() {});
@@ -108,7 +109,7 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
     if (_restTimer.autoStart) _restTimer.start(_restTimer.timeFor(exerciseId));
   }
 
-  // Al quitar una serie solo se repinta (el temporizador no arranca)
+  // Al desmarcar, corregir o quitar una serie solo se repinta (el temporizador no arranca)
   void _onSetRemoved() {
     setState(() {});
     _saveDraft();
@@ -376,9 +377,8 @@ class _ProgressHeader extends StatelessWidget {
   }
 }
 
-// Un ejercicio del entrenamiento: lo previsto, las series ya apuntadas y el formulario para apuntar otra.
+// Un ejercicio del entrenamiento: lo previsto, su descanso y la tabla de series.
 // Arriba dice si está hecho, si es el que toca ahora o si está pendiente.
-// Guarda el texto de los campos, por eso es un StatefulWidget aparte.
 class _ExerciseCard extends StatefulWidget {
   final ActiveExercise exercise;
   // true si es el ejercicio que toca ahora
@@ -387,7 +387,7 @@ class _ExerciseCard extends StatefulWidget {
   // Las series de la última vez que se hizo este ejercicio en la rutina. Es null si no hay
   final List<SessionSet>? lastSets;
 
-  // Se llama al apuntar una serie y al quitarla
+  // Se llama al marcar una serie y al cambiar o quitar lo apuntado
   final VoidCallback onSetAdded;
   final VoidCallback onSetRemoved;
 
@@ -401,19 +401,6 @@ class _ExerciseCard extends StatefulWidget {
 }
 
 class _ExerciseCardState extends State<_ExerciseCard> {
-  late final _repsController = TextEditingController(text: widget.exercise.plannedReps?.toString() ?? '');
-  final _weightController = TextEditingController();
-  // El tipo de la próxima serie. Sin tocar nada es normal
-  String _type = 'NORMAL';
-  String? _error;
-
-  @override
-  void dispose() {
-    _repsController.dispose();
-    _weightController.dispose();
-    super.dispose();
-  }
-
   // La foto o el GIF del ejercicio y lo que toca hacer. Es una hoja encima de la lista: al cerrarla se
   // vuelve a la lista tal cual, con las series apuntadas
   void _openMedia() {
@@ -437,25 +424,6 @@ class _ExerciseCardState extends State<_ExerciseCard> {
         ),
       ),
     );
-  }
-
-  // Apunta una serie con las repeticiones y el peso escritos.
-  // Las repeticiones tienen que ser un entero desde 1 y el peso un número desde 0 (acepta coma o punto)
-  void _addSet() {
-    final reps = int.tryParse(_repsController.text.trim());
-    final weight = double.tryParse(_weightController.text.trim().replaceAll(',', '.'));
-
-    if (reps == null || reps < 1 || weight == null || weight < 0) {
-      setState(() => _error = 'Escribe las repeticiones (1 o más) y el peso en kg (0 o más)');
-      return;
-    }
-
-    setState(() {
-      widget.exercise.sets.add(ActiveSet(reps: reps, weight: weight, type: _type));
-      _type = 'NORMAL';
-      _error = null;
-    });
-    widget.onSetAdded();
   }
 
   @override
@@ -519,108 +487,10 @@ class _ExerciseCardState extends State<_ExerciseCard> {
                       ),
                     ],
                   )),
-                // El descanso entre las series de este ejercicio, con botones para cambiarlo. Solo si está activado
-                ListenableBuilder(
-                  listenable: widget.restTimer,
-                  builder: (context, _) => !widget.restTimer.autoStart
-                      ? const SizedBox.shrink()
-                      : Row(
-                          children: [
-                            Icon(Icons.timer_outlined, size: 18, color: scheme.onSurfaceVariant),
-                            const SizedBox(width: 4),
-                            Text('Descanso ${formatRest(widget.restTimer.timeFor(exercise.exercise.id))}'),
-                            IconButton(
-                              icon: const Icon(Icons.remove_circle_outline, size: 20),
-                              tooltip: 'Menos descanso',
-                              visualDensity: VisualDensity.compact,
-                              onPressed: () => widget.restTimer.adjustFor(exercise.exercise.id, -RestTimer.step),
-                            ),
-                            IconButton(
-                              icon: const Icon(Icons.add_circle_outline, size: 20),
-                              tooltip: 'Más descanso',
-                              visualDensity: VisualDensity.compact,
-                              onPressed: () => widget.restTimer.adjustFor(exercise.exercise.id, RestTimer.step),
-                            ),
-                          ],
-                        ),
-                ),
-                if (widget.lastSets != null)
-                  Text(
-                    'Última vez: ${lastTimeText(widget.lastSets!)}',
-                    style: TextStyle(color: scheme.onSurfaceVariant),
-                  ),
+                // El descanso entre las series de este ejercicio
+                RestButton(timer: widget.restTimer, exerciseId: exercise.exercise.id),
                 const SizedBox(height: 8),
-                // Las series ya apuntadas, cada una con un botón para quitarla
-                for (var i = 0; i < exercise.sets.length; i++)
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          'Serie ${i + 1}${exercise.sets[i].type == 'NORMAL' ? '' : ' (${setTypes[exercise.sets[i].type]})'}: ${exercise.sets[i].reps} repeticiones con ${formatWeight(exercise.sets[i].weight)} kg',
-                          // El calentamiento se ve más suave
-                          style: exercise.sets[i].type == 'WARMUP' ? TextStyle(fontStyle: FontStyle.italic, color: scheme.onSurfaceVariant) : null,
-                        ),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.close, size: 18),
-                        tooltip: 'Quitar serie',
-                        onPressed: () {
-                          setState(() => exercise.sets.removeAt(i));
-                          widget.onSetRemoved();
-                        },
-                      ),
-                    ],
-                  ),
-                const SizedBox(height: 8),
-                // El tipo de la serie que se va a apuntar
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    for (final type in setTypes.entries)
-                      ChoiceChip(
-                        label: Text(type.value),
-                        selected: _type == type.key,
-                        onSelected: (_) => setState(() => _type = type.key),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                // Formulario para apuntar una serie nueva
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _repsController,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(labelText: 'Reps', border: OutlineInputBorder(), isDense: true),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: TextField(
-                        controller: _weightController,
-                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        decoration: const InputDecoration(labelText: 'Peso (kg)', border: OutlineInputBorder(), isDense: true),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    // Es la acción principal de la tarjeta, así que va en el amarillo de Spotter (primaryContainer)
-                    IconButton.filled(
-                      icon: const Icon(Icons.add),
-                      tooltip: 'Añadir serie',
-                      onPressed: _addSet,
-                      style: IconButton.styleFrom(
-                        backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-                        foregroundColor: Theme.of(context).colorScheme.onPrimaryContainer,
-                      ),
-                    ),
-                  ],
-                ),
-                if (_error != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-                  ),
+                SetTable(exercise: exercise, lastSets: widget.lastSets, onSetDone: widget.onSetAdded, onChanged: widget.onSetRemoved),
               ],
             ),
           ),

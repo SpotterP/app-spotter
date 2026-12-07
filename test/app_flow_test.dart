@@ -226,11 +226,9 @@ void main() {
         seconds: 1)); // acaba la animación de entrada de la pantalla
 
     // Apunta una serie de la sentadilla: 10 repeticiones (las previstas) con 60 kg
-    await tester.enterText(
-        find.widgetWithText(TextField, 'Peso (kg)').first, '60');
-    await tester.tap(find.byTooltip('Añadir serie').first);
-    await waitFor(
-        tester, find.textContaining('Serie 1: 10 repeticiones con 60 kg'));
+    await tester.enterText(find.byKey(const ValueKey('kg')).first, '60');
+    await tester.tap(find.byTooltip('Serie hecha').first);
+    await waitFor(tester, find.byTooltip('Desmarcar serie'));
 
     // Termina: el resumen y Guardar
     await tester.tap(find.text('Finalizar'));

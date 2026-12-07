@@ -15,6 +15,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'set_helpers.dart';
+
 // Las molestias musculares: el modelo, el resumen al finalizar y el detalle del entreno
 void main() {
   group('modelo', () {
@@ -130,9 +132,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.enterText(find.byType(TextField).last, '60');
-      await tester.tap(find.byTooltip('Añadir serie'));
-      await tester.pump();
+      await tickSet(tester, weight: '60');
 
       await tester.tap(find.text('Finalizar'));
       await tester.pumpAndSettle();

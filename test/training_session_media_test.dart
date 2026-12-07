@@ -13,6 +13,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'set_helpers.dart';
+
 // Ver cómo se hace un ejercicio mientras se entrena (issue #71): la sentadilla búlgara tiene GIF, el remo no.
 void main() {
   Workout rutina() => Workout(
@@ -83,9 +85,7 @@ void main() {
   testWidgets('al volver a la lista las series apuntadas siguen ahí', (tester) async {
     await open(tester);
 
-    await tester.enterText(find.descendant(of: card('Sentadilla búlgara'), matching: find.widgetWithText(TextField, 'Peso (kg)')), '60');
-    await tester.tap(find.descendant(of: card('Sentadilla búlgara'), matching: find.byTooltip('Añadir serie')));
-    await tester.pump();
+    await tickSet(tester, weight: '60', within: card('Sentadilla búlgara'));
 
     await tester.tap(infoButton('Sentadilla búlgara'));
     await tester.pump();

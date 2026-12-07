@@ -12,6 +12,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'set_helpers.dart';
+
 // El entrenamiento en curso: qué toca, lo hecho, lo que queda y la figura que se va coloreando
 // (los escenarios de la tarjeta #68)
 void main() {
@@ -51,9 +53,7 @@ void main() {
   // Apunta n series en un ejercicio
   Future<void> addSets(WidgetTester tester, String name, int n) async {
     for (var i = 0; i < n; i++) {
-      await tester.enterText(find.descendant(of: card(name), matching: find.widgetWithText(TextField, 'Peso (kg)')), '60');
-      await tester.tap(find.descendant(of: card(name), matching: find.byTooltip('Añadir serie')));
-      await tester.pump();
+      await tickSet(tester, weight: '60', within: card(name));
     }
   }
 
@@ -122,11 +122,11 @@ void main() {
     expect(figureLevels(tester)['QUADS'], 2);
   });
 
-  testWidgets('al quitar una serie se descuenta del resumen y de la figura', (tester) async {
+  testWidgets('al desmarcar una serie se descuenta del resumen y de la figura', (tester) async {
     await open(tester, pierna());
     await addSets(tester, 'Sentadilla', 1);
 
-    await tester.tap(find.byTooltip('Quitar serie'));
+    await tester.tap(find.byTooltip('Desmarcar serie'));
     await tester.pump();
 
     expect(rich('0 de 10 series'), findsOneWidget);

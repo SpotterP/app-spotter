@@ -8,6 +8,8 @@ import 'package:app_spotter/screens/training_session_screen.dart';
 import 'package:app_spotter/services/rest_timer.dart';
 import 'package:app_spotter/widgets/rest_timer_panel.dart';
 
+import 'set_helpers.dart';
+
 // Tests del temporizador de descanso. La hora es falsa: se adelanta a mano, sin esperar de verdad.
 void main() {
   late DateTime clock;
@@ -284,9 +286,7 @@ void trainingScreenTests() {
   }
 
   Future<void> addSet(WidgetTester tester) async {
-    await tester.enterText(find.widgetWithText(TextField, 'Peso (kg)'), '60');
-    await tester.tap(find.byTooltip('Añadir serie'));
-    await tester.pump();
+    await tickSet(tester, weight: '60');
   }
 
   // Cierra el descanso para que no quede el reloj en marcha al acabar el test
@@ -300,7 +300,7 @@ void trainingScreenTests() {
     await open(tester);
 
     expect(find.text('Temporizador de descanso'), findsOneWidget);
-    expect(find.text('Descanso 3:00'), findsOneWidget);
+    expect(find.text('Descanso: 3:00'), findsOneWidget);
     expect(find.text('Descansando'), findsNothing);
   });
 
@@ -311,7 +311,7 @@ void trainingScreenTests() {
     await addSet(tester);
 
     expect(find.text('Descansando'), findsOneWidget);
-    expect(find.text('Descanso 1:30'), findsOneWidget);
+    expect(find.text('Descanso: 1:30'), findsOneWidget);
     expect(find.text('-15 s'), findsOneWidget);
     await close(tester);
   });
@@ -320,9 +320,13 @@ void trainingScreenTests() {
     SharedPreferences.setMockInitialValues({'rest_seconds': 90});
     await open(tester);
 
+    await tester.tap(find.text('Descanso: 1:30'));
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Más descanso'));
     await tester.pump();
-    expect(find.text('Descanso 1:45'), findsOneWidget);
+    await tester.tap(find.text('Hecho').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Descanso: 1:45'), findsOneWidget);
 
     await addSet(tester);
 
@@ -339,6 +343,6 @@ void trainingScreenTests() {
     await addSet(tester);
 
     expect(find.text('Descansando'), findsNothing);
-    expect(find.byTooltip('Más descanso'), findsNothing);
+    expect(find.textContaining('Descanso:'), findsNothing);
   });
 }

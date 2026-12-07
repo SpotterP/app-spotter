@@ -221,3 +221,69 @@ class _CustomTimeDialogState extends State<_CustomTimeDialog> {
     );
   }
 }
+
+// El botón "Descanso: 1:30" de cada ejercicio. Al pulsarlo se puede subir o bajar.
+// Si el temporizador está desactivado no sale.
+class RestButton extends StatelessWidget {
+  final RestTimer timer;
+  final String exerciseId;
+
+  const RestButton({super.key, required this.timer, required this.exerciseId});
+
+  void _open(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: ListenableBuilder(
+            listenable: timer,
+            builder: (context, _) => Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('Descanso entre series'),
+                const SizedBox(height: 8),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    IconButton.filledTonal(
+                      icon: const Icon(Icons.remove),
+                      tooltip: 'Menos descanso',
+                      onPressed: () => timer.adjustFor(exerciseId, -RestTimer.step),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      child: Text(formatRest(timer.timeFor(exerciseId)), style: Theme.of(context).textTheme.headlineMedium),
+                    ),
+                    IconButton.filledTonal(
+                      icon: const Icon(Icons.add),
+                      tooltip: 'Más descanso',
+                      onPressed: () => timer.adjustFor(exerciseId, RestTimer.step),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                TextButton(onPressed: () => Navigator.of(sheetContext).pop(), child: const Text('Hecho')),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: timer,
+      builder: (context, _) => !timer.autoStart
+          ? const SizedBox.shrink()
+          : OutlinedButton.icon(
+              onPressed: () => _open(context),
+              icon: const Icon(Icons.timer_outlined, size: 18),
+              label: Text('Descanso: ${formatRest(timer.timeFor(exerciseId))}'),
+              style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact),
+            ),
+    );
+  }
+}

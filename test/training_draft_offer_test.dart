@@ -14,6 +14,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'set_helpers.dart';
+
 // La pestaña Entrenar ofrece continuar o descartar un entrenamiento que quedó a medias en el móvil
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
@@ -70,8 +72,8 @@ void main() {
     await tester.tap(find.text('Continuar'));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('Serie 1: 10 repeticiones con 60 kg'), findsOneWidget);
-    expect(find.textContaining('Serie 2: 10 repeticiones con 60 kg'), findsOneWidget);
+    expect(tableRows(tester).take(2), ['60x10', '60x10']);
+    expect(find.byTooltip('Desmarcar serie'), findsNWidgets(2));
   });
 
   testWidgets('Descartar pide confirmación y borra el borrador', (tester) async {
