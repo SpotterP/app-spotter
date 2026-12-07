@@ -142,7 +142,7 @@ class WorkoutService {
           for (final e in sent)
             {
               'exercise': e.exercise.id,
-              'sets': [for (final s in e.sets) {'reps': s.reps, 'weight': s.weight}],
+              'sets': [for (final s in e.sets) {'reps': s.reps, 'weight': s.weight, 'type': s.type}],
             },
         ],
       },

@@ -1,18 +1,21 @@
 import '../models/progress.dart';
 
-// Lo levantado en una lista de series: repeticiones × peso de cada una, sumado
-num setsVolume(List<SessionSet> sets) =>
-    sets.fold<num>(0, (sum, set) => sum + set.reps * set.weight);
+// Lo levantado en una lista de series: repeticiones × peso de cada una, sumado.
+// El calentamiento no cuenta
+num setsVolume(List<SessionSet> sets) => sets
+    .where((set) => set.type != 'WARMUP')
+    .fold<num>(0, (sum, set) => sum + set.reps * set.weight);
 
 // Lo levantado en todo el entrenamiento
 num sessionVolume(TrainingSession session) => session.exercises
     .fold<num>(0, (sum, exercise) => sum + setsVolume(exercise.sets));
 
 // La posición de la mejor serie: la de más peso y, si empatan, la de más repeticiones.
-// Si hay varias iguales, la primera. Sin series, -1
+// Si hay varias iguales, la primera. El calentamiento no cuenta. Sin series, -1
 int bestSetIndex(List<SessionSet> sets) {
   var best = -1;
   for (var i = 0; i < sets.length; i++) {
+    if (sets[i].type == 'WARMUP') continue;
     if (best == -1 ||
         sets[i].weight > sets[best].weight ||
         (sets[i].weight == sets[best].weight &&

@@ -3,6 +3,7 @@ import 'package:flutter_rating_bar/flutter_rating_bar.dart';
 
 import '../models/progress.dart';
 import '../models/soreness.dart';
+import '../models/training.dart';
 import '../theme/app_colors.dart';
 import '../utils/session_stats.dart';
 
@@ -121,8 +122,13 @@ class SessionDetailScreen extends StatelessWidget {
                   '${formatWeight(sets[i].weight)} kg${i == best ? ' ★ Mejor serie' : ''}',
                   style: i == best
                       ? const TextStyle(fontWeight: FontWeight.bold)
-                      : null,
+                      : sets[i].type == 'WARMUP'
+                          ? const TextStyle(fontStyle: FontStyle.italic)
+                          : null,
                 ),
+                // La etiqueta del tipo: la serie normal no lleva
+                if (sets[i].type != 'NORMAL' && setTypes.containsKey(sets[i].type))
+                  Text(setTypes[sets[i].type]!, style: const TextStyle(fontWeight: FontWeight.bold)),
                 // La insignia de récord, solo en las series que baten una marca
                 if (sets[i].isRecord)
                   const Row(mainAxisSize: MainAxisSize.min, children: [

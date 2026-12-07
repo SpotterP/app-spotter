@@ -21,11 +21,14 @@ void main() {
   late bool offline;
   // true si el servidor contesta con un error (422) en vez de no tener red
   late bool rejected;
+  // Lo que se manda al servidor al guardar el entreno
+  late Map<String, dynamic>? sentBody;
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     offline = false;
     rejected = false;
+    sentBody = null;
   });
 
   Workout pecho() => Workout(
@@ -45,6 +48,7 @@ void main() {
       httpRequest: (path, {method = 'GET', body, token}) async {
         if (offline) throw ApiException('Sin conexión', 0);
         if (rejected && method == 'POST') throw ApiException('dato incorrecto', 422);
+        if (method == 'POST') sentBody = body;
         return {'sessions': <dynamic>[]};
       },
     );
@@ -74,6 +78,59 @@ void main() {
 
     expect(draft!.workoutName, 'Pecho');
     expect(draft.exercises.single.sets.single.weight, 60);
+  });
+
+  testWidgets('sin elegir tipo la serie es normal y no lleva etiqueta', (tester) async {
+    await open(tester, workout: pecho());
+
+    await addSet(tester, '60');
+    final draft = await saved(tester);
+
+    expect(draft!.exercises.single.sets.single.type, 'NORMAL');
+    expect(find.textContaining('Serie 1: 10 repeticiones'), findsOneWidget);
+  });
+
+  testWidgets('Marta elige Calentamiento: la serie se guarda como calentamiento y se ve con su etiqueta', (tester) async {
+    await open(tester, workout: pecho());
+
+    await tester.tap(find.text('Calentamiento'));
+    await tester.pump();
+    await addSet(tester, '40');
+    final draft = await saved(tester);
+
+    expect(draft!.exercises.single.sets.single.type, 'WARMUP');
+    expect(find.textContaining('Serie 1 (Calentamiento)'), findsOneWidget);
+  });
+
+  testWidgets('después de apuntar un calentamiento, la siguiente serie vuelve a ser normal', (tester) async {
+    await open(tester, workout: pecho());
+
+    await tester.tap(find.text('Calentamiento'));
+    await tester.pump();
+    await addSet(tester, '40');
+    await addSet(tester, '80');
+    final draft = await saved(tester);
+
+    expect(draft!.exercises.single.sets.map((s) => s.type), ['WARMUP', 'NORMAL']);
+  });
+
+  testWidgets('al guardar el entreno se manda el tipo de cada serie', (tester) async {
+    await open(tester, workout: pecho());
+
+    await tester.tap(find.text('Calentamiento'));
+    await tester.pump();
+    await addSet(tester, '40');
+    await tester.tap(find.text('Al fallo'));
+    await tester.pump();
+    await addSet(tester, '85');
+
+    await tester.tap(find.text('Finalizar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+
+    final sets = (sentBody!['exercises'] as List).single['sets'] as List;
+    expect(sets.map((s) => s['type']), ['WARMUP', 'FAILURE']);
   });
 
   testWidgets('sin red sigo entrenando: la serie queda en pantalla y guardada', (tester) async {

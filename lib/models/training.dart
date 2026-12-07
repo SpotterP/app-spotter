@@ -1,11 +1,21 @@
 import 'workout.dart';
 
-// Una serie que el usuario ha apuntado durante el entrenamiento: repeticiones y peso en kg
+// Los tipos de serie: lo que se manda al servidor y lo que ve el usuario
+const setTypes = {
+  'NORMAL': 'Normal',
+  'WARMUP': 'Calentamiento',
+  'FAILURE': 'Al fallo',
+  'DROPSET': 'Dropset',
+};
+
+// Una serie que el usuario ha apuntado durante el entrenamiento: repeticiones, peso en kg y tipo.
+// Sin elegir tipo es una serie normal
 class ActiveSet {
   final int reps;
   final double weight;
+  final String type;
 
-  ActiveSet({required this.reps, required this.weight});
+  ActiveSet({required this.reps, required this.weight, this.type = 'NORMAL'});
 }
 
 // Un ejercicio del entrenamiento en curso, con las series que se van apuntando

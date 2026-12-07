@@ -34,6 +34,27 @@ void main() {
     expect(draft.doneSets, 2);
   });
 
+  test('el tipo de cada serie se guarda y se recupera, y un borrador antiguo sin tipo es normal', () async {
+    final draft = sample();
+    draft.exercises.first.sets.add(ActiveSet(reps: 12, weight: 30, type: 'WARMUP'));
+    await TrainingDraftStore.save(draft);
+
+    final loaded = await TrainingDraftStore.load('u1');
+
+    expect(loaded!.exercises.first.sets.map((s) => s.type), ['NORMAL', 'NORMAL', 'WARMUP']);
+
+    // Un borrador viejo no trae 'type'
+    final old = exercisesFromJson([
+      {
+        'exercise': {'_id': 'e1', 'name': 'Sentadilla', 'category': 'LEGS'},
+        'sets': [
+          {'reps': 10, 'weight': 60}
+        ],
+      }
+    ]);
+    expect(old!.single.sets.single.type, 'NORMAL');
+  });
+
   test('un entrenamiento libre no tiene rutina', () async {
     await TrainingDraftStore.save(TrainingDraft(userId: 'u1', workoutId: null, workoutName: null, startedAt: DateTime(2026, 12, 5), exercises: []));
 

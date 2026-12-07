@@ -29,6 +29,28 @@ void main() {
     });
   });
 
+  group('series de calentamiento', () {
+    final sets = [
+      SessionSet(reps: 10, weight: 100, type: 'WARMUP'),
+      SessionSet(reps: 5, weight: 80),
+      SessionSet(reps: 8, weight: 60, type: 'FAILURE'),
+    ];
+
+    test('el calentamiento no suma al volumen', () {
+      expect(setsVolume(sets), 5 * 80 + 8 * 60);
+    });
+
+    test('el calentamiento no es la mejor serie aunque pese más', () {
+      expect(bestSetIndex(sets), 1);
+      expect(bestSetIndex([SessionSet(reps: 10, weight: 40, type: 'WARMUP')]), -1);
+    });
+
+    test('una serie sin tipo (entreno antiguo) es normal', () {
+      expect(SessionSet(reps: 10, weight: 50).type, 'NORMAL');
+      expect(setsVolume([SessionSet(reps: 10, weight: 50)]), 500);
+    });
+  });
+
   group('comparación con la última vez', () {
     final lunes = session('1', DateTime(2026, 3, 2, 10), workout: 'pierna', sets: [SessionSet(reps: 10, weight: 60), SessionSet(reps: 8, weight: 70)]);
     final martes = session('2', DateTime(2026, 3, 3, 10), workout: 'pierna', sets: [SessionSet(reps: 10, weight: 50)]);
@@ -78,6 +100,22 @@ void main() {
       expect(find.text('Serie'), findsOneWidget);
       expect(find.text('60 kg'), findsOneWidget);
       expect(find.text('80 kg ★ Mejor serie'), findsOneWidget);
+    });
+
+    testWidgets('cada serie muestra su etiqueta y la normal no lleva', (tester) async {
+      final entreno = session('3', DateTime(2026, 12, 3, 10), sets: [
+        SessionSet(reps: 10, weight: 40, type: 'WARMUP'),
+        SessionSet(reps: 5, weight: 80),
+        SessionSet(reps: 8, weight: 85, type: 'FAILURE'),
+      ]);
+
+      await tester.pumpWidget(MaterialApp(home: SessionDetailScreen(session: entreno, routineName: 'Pecho', allSessions: [entreno])));
+
+      expect(find.text('Calentamiento'), findsOneWidget);
+      expect(find.text('Al fallo'), findsOneWidget);
+      expect(find.text('Normal'), findsNothing);
+      // El calentamiento no entra en el total: 5 × 80 + 8 × 85
+      expect(find.text('Total levantado: 1080 kg'), findsOneWidget);
     });
 
     testWidgets('un entreno sin rutina se ve sin comparación', (tester) async {

@@ -203,6 +203,11 @@ void trainingScreenTests() {
       );
 
   Future<void> open(WidgetTester tester) async {
+    // Pantalla alta: con la fila del tipo de serie, el botón Añadir no cabe en la de prueba por defecto
+    tester.view.physicalSize = const Size(800, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
     await tester.pumpWidget(
       ChangeNotifierProvider<AuthProvider>(
         create: (_) => AuthProvider(),
