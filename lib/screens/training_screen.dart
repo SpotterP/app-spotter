@@ -7,30 +7,28 @@ import '../models/pending_session.dart';
 import '../models/progress.dart';
 import '../models/workout.dart';
 import '../providers/auth_provider.dart';
-import '../services/http_client.dart';
 import '../services/pending_session_store.dart';
 import '../services/pending_session_sync.dart';
 import '../services/training_draft_store.dart';
-import '../services/workout_service.dart';
+import '../widgets/routines_section.dart';
 import 'training_session_screen.dart';
 
-// Pestaña "Entrenar": un botón de play para empezar un entrenamiento. Al pulsarlo, la app propone
-// las rutinas asignadas al día de hoy en el calendario y deja elegir cualquier otra rutina
-// o empezar un entrenamiento vacío.
+// Pestaña "Entrenar": empezar un entrenamiento vacío o una de las rutinas, que se gestionan aquí mismo
+// (RoutinesSection). Las asignadas al día de hoy en el calendario salen las primeras.
 // Si hay un entrenamiento a medias sale en la barra de abajo (TrainingBar), y antes de empezar otro se avisa.
 // También enseña los entrenamientos terminados sin red que aún no están en el servidor, y los va subiendo solos:
 // al abrir la pestaña, al volver a la app y cada medio minuto mientras haya alguno esperando.
 class TrainingScreen extends StatefulWidget {
-  const TrainingScreen({super.key});
+  // Cuántas veces se ha vuelto a la pestaña: al cambiar se piden de nuevo las rutinas
+  final int reload;
+
+  const TrainingScreen({super.key, this.reload = 0});
 
   @override
   State<TrainingScreen> createState() => _TrainingScreenState();
 }
 
 class _TrainingScreenState extends State<TrainingScreen> with WidgetsBindingObserver {
-  // true mientras se piden las rutinas a la API
-  bool _loading = false;
-
   // Los entrenamientos terminados que esperan para subirse
   List<PendingSession> _pending = [];
   // Cada cuánto se reintenta la subida mientras haya alguno esperando
@@ -153,82 +151,12 @@ class _TrainingScreenState extends State<TrainingScreen> with WidgetsBindingObse
     return false;
   }
 
-  // Pide las rutinas, enseña las opciones y abre el entrenamiento que elija el usuario
-  Future<void> _play() async {
-    final auth = context.read<AuthProvider>();
-    if (!await _freeToStart(auth.user?.id) || !mounted) return;
-    final messenger = ScaffoldMessenger.of(context);
-    setState(() => _loading = true);
+  // Abre un entrenamiento: con la rutina elegida, o vacío si es null
+  Future<void> _start(Workout? workout) async {
+    final userId = context.read<AuthProvider>().user?.id;
+    if (!await _freeToStart(userId) || !mounted) return;
 
-    List<Workout> workouts;
-    try {
-      workouts = await WorkoutService.myWorkouts(auth);
-    } on ApiException catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(e.message)));
-      if (mounted) setState(() => _loading = false);
-      return;
-    }
-
-    if (!mounted) return;
-    setState(() => _loading = false);
-
-    // choice es null si se cierra el menú sin elegir. Si se elige entrenamiento vacío,
-    // choice.workout es null
-    final choice = await showModalBottomSheet<({Workout? workout})>(
-      context: context,
-      builder: (_) => _buildOptions(workouts),
-    );
-
-    if (choice == null || !mounted) return;
-    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => TrainingSessionScreen(workout: choice.workout)));
-  }
-
-  // El menú de opciones: primero las rutinas de hoy, luego el resto y por último el entrenamiento vacío
-  Widget _buildOptions(List<Workout> workouts) {
-    // DateTime.weekday va de 1 (lunes) a 7 (domingo), y la lista weekDays empieza en lunes
-    final (todayKey, todayLabel) = weekDays[DateTime.now().weekday - 1];
-    final today = workouts.where((w) => w.days.contains(todayKey)).toList();
-    final others = workouts.where((w) => !w.days.contains(todayKey)).toList();
-
-    return SafeArea(
-      child: ListView(
-        shrinkWrap: true,
-        children: [
-          if (today.isNotEmpty) ...[
-            _header('Hoy toca ($todayLabel)'),
-            for (final workout in today)
-              ListTile(
-                leading: const Icon(Icons.star),
-                title: Text(workout.name),
-                onTap: () => Navigator.of(context).pop((workout: workout)),
-              ),
-          ],
-          if (others.isNotEmpty) ...[
-            _header(today.isNotEmpty ? 'Otras rutinas' : 'Tus rutinas'),
-            for (final workout in others)
-              ListTile(
-                leading: const Icon(Icons.fitness_center),
-                title: Text(workout.name),
-                onTap: () => Navigator.of(context).pop((workout: workout)),
-              ),
-          ],
-          const Divider(),
-          ListTile(
-            leading: const Icon(Icons.add),
-            title: const Text('Entrenamiento vacío'),
-            onTap: () => Navigator.of(context).pop((workout: null)),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // Título pequeño de cada grupo del menú
-  Widget _header(String text) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-      child: Text(text, style: const TextStyle(fontWeight: FontWeight.bold)),
-    );
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => TrainingSessionScreen(workout: workout)));
   }
 
   // Un entrenamiento terminado que aún no está en el servidor: o espera a la red, o el servidor lo ha rechazado
@@ -236,7 +164,7 @@ class _TrainingScreenState extends State<TrainingScreen> with WidgetsBindingObse
     final rejected = session.error != null;
 
     return Card(
-      margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+      margin: const EdgeInsets.only(bottom: 16),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -265,22 +193,18 @@ class _TrainingScreenState extends State<TrainingScreen> with WidgetsBindingObse
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Entrenar')),
-      body: Center(
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final session in _pending) _buildPending(session),
-              const Text('¿Listo para entrenar?', style: TextStyle(fontSize: 18)),
-              const SizedBox(height: 16),
-              FilledButton.icon(
-                onPressed: _loading ? null : _play,
-                icon: const Icon(Icons.play_arrow),
-                label: Text(_loading ? 'Cargando…' : 'Empezar entrenamiento'),
-              ),
-            ],
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          for (final session in _pending) _buildPending(session),
+          FilledButton.icon(
+            onPressed: () => _start(null),
+            icon: const Icon(Icons.add),
+            label: const Text('Empezar entrenamiento vacío'),
           ),
-        ),
+          const SizedBox(height: 24),
+          RoutinesSection(reload: widget.reload, onStart: _start),
+        ],
       ),
     );
   }

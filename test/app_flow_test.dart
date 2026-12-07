@@ -214,13 +214,14 @@ void main() {
 
     // Entra con su cuenta
     await logIn(tester, 'seminari7');
-    await waitFor(tester, find.text('Empezar entrenamiento'));
+    await waitFor(tester, find.text('Empezar entrenamiento vacío'));
 
     // Empieza la rutina Pierna
-    await tester.tap(find.text('Empezar entrenamiento'));
     await waitFor(tester, find.text('Pierna'));
     await tester.pump(const Duration(seconds: 1));
-    await tester.tap(find.text('Pierna').last);
+    final empezar = find.descendant(of: find.widgetWithText(Card, 'Pierna'), matching: find.text('Empezar rutina'));
+    await tester.ensureVisible(empezar);
+    await tester.tap(empezar);
     await waitFor(tester, find.text('Sentadilla'));
     await tester.pump(const Duration(
         seconds: 1)); // acaba la animación de entrada de la pantalla
@@ -234,12 +235,12 @@ void main() {
     await tester.tap(find.text('Finalizar'));
     await waitFor(tester, find.text('Guardar'));
     await tester.tap(find.text('Guardar'));
-    await waitFor(tester, find.text('Empezar entrenamiento'));
+    await waitFor(tester, find.text('Empezar entrenamiento vacío'));
 
     // Cierra la app y la vuelve a abrir: la sesión sigue y el entreno está guardado
     await closeApp(tester);
     await openApp(tester);
-    await waitFor(tester, find.text('Empezar entrenamiento'));
+    await waitFor(tester, find.text('Empezar entrenamiento vacío'));
 
     // En Progreso sale su entreno de Pierna
     await goToTab(tester, 'Progreso');
@@ -268,7 +269,7 @@ void main() {
     await waitFor(tester, find.text('Email o contraseña incorrectos'));
 
     expect(find.text('Iniciar sesión'), findsOneWidget);
-    expect(find.text('Empezar entrenamiento'), findsNothing);
+    expect(find.text('Empezar entrenamiento vacío'), findsNothing);
 
     await closeApp(tester);
   });

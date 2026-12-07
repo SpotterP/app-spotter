@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:app_spotter/models/workout.dart';
 import 'package:app_spotter/providers/auth_provider.dart';
-import 'package:app_spotter/screens/routines_screen.dart';
+import 'package:app_spotter/widgets/routines_section.dart';
 import 'package:app_spotter/screens/template_picker_screen.dart';
 import 'package:app_spotter/services/http_client.dart';
 import 'package:flutter/material.dart';
@@ -215,7 +215,7 @@ void main() {
       addTearDown(tester.view.reset);
 
       await tester.pumpWidget(
-        ChangeNotifierProvider<AuthProvider>.value(value: auth, child: const MaterialApp(home: RoutinesScreen())),
+        ChangeNotifierProvider<AuthProvider>.value(value: auth, child: MaterialApp(home: Scaffold(body: SingleChildScrollView(child: RoutinesSection(onStart: (_) {}))))),
       );
       await tester.pumpAndSettle();
     }
