@@ -26,6 +26,9 @@ void main() {
       return {
         'summary': {
           'streak': 3,
+          'weeklyStreak': 4,
+          'weekSessions': 2,
+          'weeklyGoal': 3,
           'records': [
             {'exercise': {'_id': 'e1', 'name': 'Sentadilla'}, 'weight': 85, 'date': '2026-12-02T17:30:00.000Z'},
           ],
@@ -41,6 +44,9 @@ void main() {
 
     expect(called, ['/users/me/progress/summary']);
     expect(summary.streak, 3);
+    expect(summary.weeklyStreak, 4);
+    expect(summary.weekSessions, 2);
+    expect(summary.weeklyGoal, 3);
     expect(summary.records.single.name, 'Sentadilla');
     expect(summary.records.single.weight, 85);
     expect(summary.weeks.map((w) => w.volume), [1800, 2400.5]);
@@ -51,7 +57,7 @@ void main() {
 
   test('sin entrenamientos el resumen viene vacío', () async {
     final auth = loggedIn((path, {method = 'GET', body, token}) async => {
-          'summary': {'streak': 0, 'records': [], 'weeks': []},
+          'summary': {'streak': 0, 'weeklyStreak': 0, 'weekSessions': 0, 'weeklyGoal': 3, 'records': [], 'weeks': []},
         });
 
     final summary = await ProgressService.summary(auth);

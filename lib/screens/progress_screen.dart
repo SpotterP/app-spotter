@@ -204,7 +204,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
                   ],
                   // Arriba del todo: la racha, los récords y el volumen por semana
                   if (progress != null) ...[
-                    ProgressSummaryCard(refreshKey: progress),
+                    ProgressSummaryCard(refreshKey: progress, userId: context.read<AuthProvider>().user?.id),
                     const SizedBox(height: 16),
                   ],
                   _buildSummary(progress ?? _fakeProgress, sessions),
