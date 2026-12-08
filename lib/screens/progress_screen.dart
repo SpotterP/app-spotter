@@ -7,6 +7,7 @@ import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
 import '../services/progress_service.dart';
 import '../services/socket_service.dart';
+import '../widgets/body_measurements_card.dart';
 import '../widgets/body_weight_card.dart';
 import '../widgets/exercise_stats_panel.dart';
 import '../widgets/muscles_card.dart';
@@ -232,6 +233,8 @@ class _ProgressScreenState extends State<ProgressScreen> {
                   if (progress != null) ...[
                     const SizedBox(height: 16),
                     const BodyWeightCard(),
+                    const SizedBox(height: 16),
+                    const BodyMeasurementsCard(),
                   ],
                   const SizedBox(height: 24),
                   const Text('Entrenamientos', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
