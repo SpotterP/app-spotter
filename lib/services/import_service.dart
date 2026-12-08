@@ -22,22 +22,26 @@ class ImportResult {
   final int routines;
   final int sessions;
   final int bodyWeights;
+  final int bodyMeasurements;
 
-  ImportResult({required this.routines, required this.sessions, required this.bodyWeights});
+  ImportResult({required this.routines, required this.sessions, required this.bodyWeights, this.bodyMeasurements = 0});
 
   factory ImportResult.fromJson(Map<String, dynamic> json) {
     return ImportResult(
       routines: (json['routines'] as num?)?.toInt() ?? 0,
       sessions: (json['sessions'] as num?)?.toInt() ?? 0,
       bodyWeights: (json['bodyWeights'] as num?)?.toInt() ?? 0,
+      bodyMeasurements: (json['bodyMeasurements'] as num?)?.toInt() ?? 0,
     );
   }
 
   // El aviso para el usuario, con lo que se ha importado
   String get message {
-    if (routines == 0 && sessions == 0 && bodyWeights == 0) return 'No había nada nuevo que importar';
+    if (routines == 0 && sessions == 0 && bodyWeights == 0 && bodyMeasurements == 0) return 'No había nada nuevo que importar';
 
-    return 'Importado: ${_count(routines, 'rutina', 'rutinas')}, ${_count(sessions, 'entrenamiento', 'entrenamientos')} y ${_count(bodyWeights, 'peso', 'pesos')}';
+    return 'Importado: ${_count(routines, 'rutina', 'rutinas')}, ${_count(sessions, 'entrenamiento', 'entrenamientos')} y ${_count(bodyWeights, 'peso', 'pesos')}'
+        // Las medidas solo se nombran si ha entrado alguna
+        '${bodyMeasurements > 0 ? '. También ${_count(bodyMeasurements, 'registro de medidas', 'registros de medidas')}' : ''}';
   }
 
   static String _count(int n, String one, String many) => '$n ${n == 1 ? one : many}';
