@@ -53,6 +53,9 @@ void main() {
           };
         }
 
+        // El detalle pide el entrenamiento suelto para sus fotos
+        if (!path.contains('?')) return {'session': {'photos': []}};
+
         final page = int.parse(Uri.parse(path).queryParameters['page']!);
         final limit = int.parse(Uri.parse(path).queryParameters['limit']!);
         return {

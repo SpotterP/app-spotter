@@ -7,6 +7,7 @@ import '../models/training.dart';
 import '../theme/app_colors.dart';
 import '../utils/session_stats.dart';
 import '../widgets/superset_mark.dart';
+import '../widgets/session_photos.dart';
 
 // Detalle de un entrenamiento: sus ejercicios con las series que se hicieron.
 // Recibe el entrenamiento ya cargado, porque la lista de la API ya trae los ejercicios y las series.
@@ -69,6 +70,9 @@ class SessionDetailScreen extends StatelessWidget {
           else
             const Text(
                 'Pon tu peso en el perfil para ver las calorías de tus entrenos'),
+          const SizedBox(height: 16),
+          // Las fotos del entrenamiento
+          SessionPhotos(sessionId: session.id),
           const SizedBox(height: 16),
           if (session.exercises.isEmpty)
             const Text('Este entrenamiento no tiene ejercicios'),

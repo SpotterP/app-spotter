@@ -50,7 +50,9 @@
 		</dict>
 	</dict>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Spotter necesita ver tus fotos para que puedas elegir tu foto de perfil.</string>
+	<string>Spotter necesita ver tus fotos para que puedas elegir tu foto de perfil y las de tus entrenos.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Spotter usa la cámara para que puedas hacer fotos de tus entrenos.</string>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>
