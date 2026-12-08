@@ -13,6 +13,7 @@ import '../services/reminder_service.dart';
 import '../services/workout_service.dart';
 import '../utils/avatar_image.dart';
 import '../utils/initials.dart';
+import '../widgets/recent_sessions_card.dart';
 import '../widgets/reminder_card.dart';
 import 'change_password_screen.dart';
 import 'delete_account_screen.dart';
@@ -33,7 +34,10 @@ class ProfileScreen extends StatefulWidget {
   // Cómo se elige el archivo a importar. Por defecto, el selector de archivos del móvil; los tests ponen el suyo
   final ImportPicker? pickImport;
 
-  const ProfileScreen({super.key, this.pickAvatar, this.reminders, this.shareFile, this.pickImport});
+  // Cambia cada vez que se vuelve a la pestaña, para pedir otra vez los últimos entrenos
+  final int reload;
+
+  const ProfileScreen({super.key, this.reload = 0, this.pickAvatar, this.reminders, this.shareFile, this.pickImport});
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -230,6 +234,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
           const SizedBox(height: 16),
           // Sin color propio: el texto toma el color del tema (oscuro en claro y claro en oscuro)
           Center(child: Text(user.name, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold))),
+          const SizedBox(height: 24),
+          // Los últimos entrenamientos, con acceso a todos
+          RecentSessionsCard(reload: widget.reload),
           const SizedBox(height: 24),
           Card(
             child: Column(

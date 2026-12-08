@@ -57,8 +57,8 @@ class ProgressService {
   // limit=100 es el máximo que acepta el backend, para traer el menor número de páginas posible.
   static const sessionsPerPage = 100;
 
-  static Future<SessionsPage> sessionsPage(AuthProvider auth, {int page = 1}) async {
-    final data = await auth.authorizedRequest('/users/me/sessions?page=$page&limit=$sessionsPerPage');
+  static Future<SessionsPage> sessionsPage(AuthProvider auth, {int page = 1, int limit = sessionsPerPage}) async {
+    final data = await auth.authorizedRequest('/users/me/sessions?page=$page&limit=$limit');
 
     return SessionsPage.fromJson(data);
   }
@@ -76,9 +76,11 @@ class ProgressService {
 // La página siguiente es la que dice el backend (pagination.page + 1) y se para cuando el
 // backend contesta que no hay más, así que no hay un contador propio que se pueda desincronizar.
 class SessionsPager {
-  SessionsPager(this.auth);
+  SessionsPager(this.auth, {this.limit = ProgressService.sessionsPerPage});
 
   final AuthProvider auth;
+  // Cuántos entrenamientos se piden en cada página
+  final int limit;
 
   // Los entrenamientos juntados hasta ahora
   final _sessions = <TrainingSession>[];
@@ -99,7 +101,7 @@ class SessionsPager {
     final page = _nextPage;
     if (page == null) return;
 
-    final result = await ProgressService.sessionsPage(auth, page: page);
+    final result = await ProgressService.sessionsPage(auth, page: page, limit: limit);
 
     _merge(result.sessions);
     _nextPage = result.nextPage;

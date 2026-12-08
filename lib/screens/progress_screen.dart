@@ -12,9 +12,9 @@ import '../widgets/body_weight_card.dart';
 import '../widgets/exercise_stats_panel.dart';
 import '../widgets/muscles_card.dart';
 import '../widgets/progress_summary_card.dart';
+import '../widgets/session_tile.dart';
 import '../widgets/soreness_card.dart';
 import 'achievements_screen.dart';
-import 'session_detail_screen.dart';
 
 // Datos de mentira. Solo sirven para dibujar el esqueleto mientras llegan los de verdad
 final _fakeProgress = Progress(
@@ -147,13 +147,6 @@ class _ProgressScreenState extends State<ProgressScreen> {
     }
   }
 
-  // Nombre de la rutina de un entrenamiento. Sin rutina, es un entrenamiento libre.
-  // Si tiene rutina pero ya no está en la lista, es que se borró.
-  String _routineName(TrainingSession session) {
-    if (session.workoutId == null) return 'Entrenamiento libre';
-    return _workoutNames[session.workoutId] ?? 'Rutina borrada';
-  }
-
   // Clave de filtro de un entrenamiento: su rutina, o 'free' si no tiene
   String _filterKey(TrainingSession session) => session.workoutId ?? 'free';
 
@@ -256,16 +249,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
                       onChanged: (value) => setState(() => _filter = value),
                     ),
                   for (final session in shown)
-                    Card(
-                      child: ListTile(
-                        title: Text(_routineName(session)),
-                        subtitle: Text(formatDate(session.startedAt)),
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                          builder: (_) => SessionDetailScreen(session: session, routineName: _routineName(session), allSessions: _sessions),
-                        )),
-                      ),
-                    ),
+                    SessionTile(session: session, workoutNames: _workoutNames, allSessions: _sessions),
                   // «Cargar más» solo aparece mientras el backend diga que hay más páginas
                   if (_pager?.hasMore ?? false) ...[
                     const SizedBox(height: 8),
