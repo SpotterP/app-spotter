@@ -19,12 +19,13 @@ void main() {
       'exercise': {'_id': id, 'name': name, 'category': 'CHEST'},
       'maxWeight': sessions == 0 ? 0 : weights[sessions - 1],
       'bestSet': sessions == 0 ? null : {'reps': 3, 'weight': 77.5, 'date': days.last.toIso8601String()},
+      'estimatedOneRepMax': sessions == 0 ? 0 : 85.3,
       'totalVolume': sessions == 0 ? 0 : 7185,
       'totalSets': sessions * 3,
       'sessions': sessions,
       'points': [
         for (var i = 0; i < sessions; i++)
-          {'date': days[i].toIso8601String(), 'sets': 3, 'maxWeight': weights[i], 'volume': 1000 + i * 100},
+          {'date': days[i].toIso8601String(), 'sets': 3, 'maxWeight': weights[i], 'volume': 1000 + i * 100, 'estimatedOneRepMax': weights[i] + 6},
       ],
     };
   }
@@ -178,6 +179,25 @@ void main() {
       // Una fila por entrenamiento, con el peso máximo de cada uno
       expect(find.text('67.5 kg'), findsOneWidget);
       expect(find.text('1500 kg'), findsOneWidget);
+    });
+
+    testWidgets('veo mi 1RM estimado y su evolución en la gráfica', (tester) async {
+      await open(tester, (id) async => ExerciseStats.fromJson(statsJson(id: id)));
+
+      expect(find.text('85.3 kg'), findsOneWidget);
+      expect(find.text('1RM estimado'), findsOneWidget);
+
+      await tester.tap(find.text('1RM').first);
+      await tester.pumpAndSettle();
+
+      expect(find.bySemanticsLabel(RegExp('^1RM estimado de Press banca')), findsOneWidget);
+    });
+
+    testWidgets('sin haber hecho el ejercicio no sale un 1RM vacío', (tester) async {
+      await open(tester, (id) async => ExerciseStats.fromJson(statsJson(id: id, sessions: 0)));
+
+      expect(find.text('1RM estimado'), findsNothing);
+      expect(find.text('Todavía no has hecho este ejercicio.'), findsOneWidget);
     });
 
     testWidgets('si el ejercicio no se ha hecho, lo dice y no dibuja la gráfica', (tester) async {

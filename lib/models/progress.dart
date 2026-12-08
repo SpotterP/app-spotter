@@ -302,8 +302,10 @@ class StatsPoint {
   final int sets;
   final num maxWeight;
   final num volume;
+  // 1RM estimado ese día. 0 si no se puede estimar (todas las series de más de 12 repeticiones)
+  final num estimatedOneRepMax;
 
-  StatsPoint({required this.date, required this.sets, required this.maxWeight, required this.volume});
+  StatsPoint({required this.date, required this.sets, required this.maxWeight, required this.volume, this.estimatedOneRepMax = 0});
 
   factory StatsPoint.fromJson(Map<String, dynamic> json) {
     return StatsPoint(
@@ -311,6 +313,7 @@ class StatsPoint {
       sets: json['sets'] ?? 0,
       maxWeight: json['maxWeight'] ?? 0,
       volume: json['volume'] ?? 0,
+      estimatedOneRepMax: json['estimatedOneRepMax'] ?? 0,
     );
   }
 }
@@ -333,6 +336,8 @@ class ExerciseStats {
   final String? nameCa;
   final num maxWeight;
   final BestSet? bestSet;
+  // Lo que se estima que levantaría a una repetición, 0 si no se puede estimar
+  final num estimatedOneRepMax;
   final num totalVolume;
   final int totalSets;
   // En cuántos entrenamientos lo ha hecho
@@ -347,6 +352,7 @@ class ExerciseStats {
     this.nameCa,
     required this.maxWeight,
     required this.bestSet,
+    this.estimatedOneRepMax = 0,
     required this.totalVolume,
     required this.totalSets,
     required this.sessions,
@@ -367,6 +373,7 @@ class ExerciseStats {
       bestSet: best is Map<String, dynamic>
           ? BestSet(reps: best['reps'] ?? 0, weight: best['weight'] ?? 0, date: DateTime.parse(best['date']).toLocal())
           : null,
+      estimatedOneRepMax: json['estimatedOneRepMax'] ?? 0,
       totalVolume: json['totalVolume'] ?? 0,
       totalSets: json['totalSets'] ?? 0,
       sessions: json['sessions'] ?? 0,
