@@ -6,6 +6,7 @@ import '../providers/auth_provider.dart';
 import '../services/friend_service.dart';
 import '../services/http_client.dart';
 import 'compare_screen.dart';
+import 'friend_profile_screen.dart';
 
 // Amigos: el usuario añade a alguien por su nombre de usuario, acepta las solicitudes que le llegan
 // y ve a quién tiene de amigo. Se llega desde el Perfil.
@@ -143,6 +144,12 @@ class _FriendsScreenState extends State<FriendsScreen> {
     }
   }
 
+  // Su perfil, con sus entrenos. Al volver se refresca la lista, por si ha dejado de ser amiga
+  Future<void> _openProfile(Friend friend) async {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => FriendProfileScreen(friend: friend)));
+    if (mounted) await _load();
+  }
+
   @override
   Widget build(BuildContext context) {
     final data = _data;
@@ -229,7 +236,8 @@ class _FriendsScreenState extends State<FriendsScreen> {
             child: ListTile(
               title: Text(friend.name),
               subtitle: friend.username == null ? null : Text('@${friend.username}'),
-              // Comparar los músculos con ella, o quitarla de las amigas
+              // Al tocarla se abre su perfil. A la derecha, comparar los músculos o quitarla
+              onTap: () => _openProfile(friend),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
