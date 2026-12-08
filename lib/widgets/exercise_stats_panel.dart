@@ -8,7 +8,7 @@ import '../services/progress_service.dart';
 import 'line_chart.dart';
 
 // Qué enseña la gráfica. Son escalas distintas (kg y kg de volumen), así que se ve una a la vez, nunca las dos en un eje
-enum StatsMetric { weight, volume }
+enum StatsMetric { weight, volume, oneRepMax }
 
 // Estadísticas por ejercicio: se elige un ejercicio y se ven su récord, su mejor serie, su volumen y una gráfica de
 // cómo ha ido evolucionando entrenamiento a entrenamiento (GET /users/me/progress/exercises/:id).
@@ -84,6 +84,13 @@ class _ExerciseStatsPanelState extends State<ExerciseStatsPanel> {
   static String _kg(num value) => '${formatWeight(value)} kg';
   static String _sets(int n) => n == 1 ? '1 serie' : '$n series';
 
+  // El valor de un día según lo que se haya elegido ver
+  num _value(StatsPoint point) => switch (_metric) {
+        StatsMetric.weight => point.maxWeight,
+        StatsMetric.volume => point.volume,
+        StatsMetric.oneRepMax => point.estimatedOneRepMax,
+      };
+
   @override
   Widget build(BuildContext context) {
     final stats = _stats;
@@ -118,6 +125,7 @@ class _ExerciseStatsPanelState extends State<ExerciseStatsPanel> {
               segments: const [
                 ButtonSegment(value: StatsMetric.weight, label: Text('Peso máximo')),
                 ButtonSegment(value: StatsMetric.volume, label: Text('Volumen')),
+                ButtonSegment(value: StatsMetric.oneRepMax, label: Text('1RM')),
               ],
               selected: {_metric},
               onSelectionChanged: (selection) => setState(() => _metric = selection.first),
@@ -141,6 +149,7 @@ class _ExerciseStatsPanelState extends State<ExerciseStatsPanel> {
                           value: stats.bestSet == null ? '—' : '${stats.bestSet!.reps} × ${_kg(stats.bestSet!.weight)}',
                           label: 'Mejor serie',
                         ),
+                        if (stats.estimatedOneRepMax > 0) _Figure(value: _kg(stats.estimatedOneRepMax), label: '1RM estimado'),
                         _Figure(value: _kg(stats.totalVolume), label: 'Volumen total'),
                         _Figure(value: '${stats.sessions}', label: 'Entrenamientos'),
                       ],
@@ -149,32 +158,36 @@ class _ExerciseStatsPanelState extends State<ExerciseStatsPanel> {
                     if (stats.sessions == 0)
                       Text('Todavía no has hecho este ejercicio.', style: TextStyle(color: scheme.onSurfaceVariant))
                     else ...[
-                      LineChart(
-                        points: [
-                          for (final point in stats.points)
-                            ChartPoint(
-                              date: point.date,
-                              value: (_metric == StatsMetric.weight ? point.maxWeight : point.volume).toDouble(),
-                              detail: _sets(point.sets),
-                            ),
-                        ],
-                        formatValue: _kg,
-                        formatDate: formatDate,
-                        semanticsLabel: _metric == StatsMetric.weight
-                            ? 'Peso máximo de $name en cada entrenamiento'
-                            : 'Volumen (repeticiones × peso) de $name en cada entrenamiento',
-                      ),
+                      if (_metric == StatsMetric.oneRepMax && stats.estimatedOneRepMax == 0)
+                        Text('Para estimar tu 1RM hace falta alguna serie de 12 repeticiones o menos.',
+                            style: TextStyle(color: scheme.onSurfaceVariant))
+                      else
+                        LineChart(
+                          points: [
+                            for (final point in stats.points)
+                              // Los días sin 1RM estimado no se dibujan: un 0 parecería una bajada
+                              if (_metric != StatsMetric.oneRepMax || point.estimatedOneRepMax > 0)
+                                ChartPoint(date: point.date, value: _value(point).toDouble(), detail: _sets(point.sets)),
+                          ],
+                          formatValue: _kg,
+                          formatDate: formatDate,
+                          semanticsLabel: switch (_metric) {
+                            StatsMetric.weight => 'Peso máximo de $name en cada entrenamiento',
+                            StatsMetric.volume => 'Volumen (repeticiones × peso) de $name en cada entrenamiento',
+                            StatsMetric.oneRepMax => '1RM estimado de $name en cada entrenamiento',
+                          },
+                        ),
                       // La misma información en una tabla: no depende de ver ni tocar la gráfica
                       ExpansionTile(
                         title: const Text('Ver como tabla'),
                         tilePadding: EdgeInsets.zero,
                         children: [
                           Table(
-                            columnWidths: const {0: FlexColumnWidth(1.4), 1: FlexColumnWidth(1.2), 2: FlexColumnWidth(1.2), 3: FlexColumnWidth(0.8)},
+                            columnWidths: const {0: FlexColumnWidth(1.4), 1: FlexColumnWidth(1.2), 2: FlexColumnWidth(1.2), 3: FlexColumnWidth(0.8), 4: FlexColumnWidth(1.1)},
                             children: [
                               TableRow(
                                 children: [
-                                  for (final header in ['Fecha', 'Peso máx.', 'Volumen', 'Series'])
+                                  for (final header in ['Fecha', 'Peso máx.', 'Volumen', 'Series', '1RM'])
                                     Padding(
                                       padding: const EdgeInsets.symmetric(vertical: 6),
                                       child: Text(header, style: TextStyle(fontWeight: FontWeight.bold, color: scheme.onSurfaceVariant)),
@@ -184,7 +197,13 @@ class _ExerciseStatsPanelState extends State<ExerciseStatsPanel> {
                               for (final point in stats.points)
                                 TableRow(
                                   children: [
-                                    for (final cell in [formatDate(point.date), _kg(point.maxWeight), _kg(point.volume), '${point.sets}'])
+                                    for (final cell in [
+                                      formatDate(point.date),
+                                      _kg(point.maxWeight),
+                                      _kg(point.volume),
+                                      '${point.sets}',
+                                      point.estimatedOneRepMax > 0 ? _kg(point.estimatedOneRepMax) : '—',
+                                    ])
                                       Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Text(cell)),
                                   ],
                                 ),
