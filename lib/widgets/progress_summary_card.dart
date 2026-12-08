@@ -6,8 +6,9 @@ import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
 import '../services/progress_service.dart';
 import 'line_chart.dart';
+import 'streak_pet.dart';
 
-// Arriba del Progreso: los días seguidos entrenando (racha), el récord de cada ejercicio y una gráfica con lo
+// Arriba del Progreso: la mascota que crece con la racha semanal, el récord de cada ejercicio y una gráfica con lo
 // que se ha levantado cada semana (GET /users/me/progress/summary).
 // Sin entrenamientos anima a hacer el primero. Si falla la carga, dice el error y deja reintentar.
 // Se vuelve a pedir sola cuando cambia refreshKey (la pantalla de progreso lo cambia al llegar un entrenamiento nuevo).
@@ -16,7 +17,10 @@ class ProgressSummaryCard extends StatefulWidget {
   // Cómo se pide el resumen. Por defecto, a la API con la sesión del usuario; los tests ponen la suya
   final Future<ProgressSummary> Function()? loader;
 
-  const ProgressSummaryCard({super.key, required this.refreshKey, this.loader});
+  // Id del usuario, para guardar la etapa de su mascota que ya ha visto
+  final String? userId;
+
+  const ProgressSummaryCard({super.key, required this.refreshKey, this.loader, this.userId});
 
   @override
   State<ProgressSummaryCard> createState() => _ProgressSummaryCardState();
@@ -79,21 +83,20 @@ class _ProgressSummaryCardState extends State<ProgressSummaryCard> {
     } else if (summary == null) {
       content = const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()));
     } else if (summary.isEmpty) {
-      content = Text('Todavía no has entrenado. Haz tu primer entreno y aquí verás tu racha y tus récords.', style: TextStyle(color: scheme.onSurfaceVariant));
+      // Sin racha se ve el huevo, y debajo el mensaje de ánimo
+      content = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          StreakPet(summary: summary, userId: widget.userId),
+          const SizedBox(height: 16),
+          Text('Todavía no has entrenado. Haz tu primer entreno y aquí verás tu racha y tus récords.', style: TextStyle(color: scheme.onSurfaceVariant)),
+        ],
+      );
     } else {
       content = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Icon(Icons.local_fire_department, color: scheme.primary),
-              const SizedBox(width: 8),
-              Text(
-                summary.streak == 1 ? '1 día seguido' : '${summary.streak} días seguidos',
-                style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-              ),
-            ],
-          ),
+          StreakPet(summary: summary, userId: widget.userId),
           const SizedBox(height: 16),
           const Text('Récords', style: TextStyle(fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),

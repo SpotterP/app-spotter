@@ -5,11 +5,14 @@ import 'package:app_spotter/widgets/progress_summary_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-// La tarjeta de arriba del Progreso: la racha, los récords, la gráfica del volumen por semana,
+// La tarjeta de arriba del Progreso: la mascota con la racha semanal, los récords, la gráfica del volumen por semana,
 // el mensaje sin entrenamientos y el error con su botón de reintentar. La API se sustituye por una función.
 void main() {
   final summary = ProgressSummary(
     streak: 3,
+    weeklyStreak: 3,
+    weekSessions: 2,
+    weeklyGoal: 3,
     records: [
       ProgressRecord(exerciseId: 'e1', name: 'Sentadilla', weight: 85, date: DateTime(2026, 12, 2)),
       ProgressRecord(exerciseId: 'e2', name: 'Press banca', weight: 62.5, date: DateTime(2026, 11, 25)),
@@ -31,16 +34,12 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('veo mi racha arriba', (tester) async {
+  testWidgets('veo mi mascota con mi racha semanal arriba, sin los días seguidos', (tester) async {
     await pump(tester, () async => summary);
 
-    expect(find.text('3 días seguidos'), findsOneWidget);
-  });
-
-  testWidgets('un solo día se lee en singular', (tester) async {
-    await pump(tester, () async => ProgressSummary(streak: 1, records: summary.records, weeks: summary.weeks));
-
-    expect(find.text('1 día seguido'), findsOneWidget);
+    expect(find.text('Joven'), findsOneWidget);
+    expect(find.text('Llevas 3 semanas de racha'), findsOneWidget);
+    expect(find.text('3 días seguidos'), findsNothing);
   });
 
   testWidgets('veo el mejor peso de cada ejercicio con su fecha', (tester) async {
@@ -66,6 +65,7 @@ void main() {
     await pump(tester, () async => ProgressSummary(streak: 0, records: [], weeks: []));
 
     expect(find.textContaining('Haz tu primer entreno'), findsOneWidget);
+    expect(find.text('🥚'), findsOneWidget);
     expect(find.byType(LineChart), findsNothing);
   });
 
@@ -79,12 +79,12 @@ void main() {
     });
 
     expect(find.text('No se pudo cargar el progreso'), findsOneWidget);
-    expect(find.text('3 días seguidos'), findsNothing);
+    expect(find.text('Joven'), findsNothing);
 
     await tester.tap(find.text('Reintentar'));
     await tester.pumpAndSettle();
 
     expect(find.text('No se pudo cargar el progreso'), findsNothing);
-    expect(find.text('3 días seguidos'), findsOneWidget);
+    expect(find.text('Joven'), findsOneWidget);
   });
 }

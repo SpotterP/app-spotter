@@ -70,21 +70,28 @@ class WeekVolume {
 
 // Racha, récords y volumen por semana (lo que devuelve GET /users/me/progress/summary)
 class ProgressSummary {
-  // Días seguidos entrenando hasta hoy
+  // Días seguidos entrenando hasta hoy (ya no se enseña, la racha que cuenta es la semanal)
   final int streak;
+  // Semanas seguidas cumpliendo el objetivo, entrenos de esta semana y objetivo semanal
+  final int weeklyStreak;
+  final int weekSessions;
+  final int weeklyGoal;
   // Del peso más alto al más bajo
   final List<ProgressRecord> records;
   // De la semana más antigua a la más reciente
   final List<WeekVolume> weeks;
 
-  ProgressSummary({required this.streak, required this.records, required this.weeks});
+  ProgressSummary({required this.streak, this.weeklyStreak = 0, this.weekSessions = 0, this.weeklyGoal = 3, required this.records, required this.weeks});
 
   // Sin ningún entrenamiento no hay nada que enseñar
-  bool get isEmpty => streak == 0 && records.isEmpty && weeks.isEmpty;
+  bool get isEmpty => weeklyStreak == 0 && records.isEmpty && weeks.isEmpty;
 
   factory ProgressSummary.fromJson(Map<String, dynamic> json) {
     return ProgressSummary(
       streak: json['streak'] ?? 0,
+      weeklyStreak: json['weeklyStreak'] ?? 0,
+      weekSessions: json['weekSessions'] ?? 0,
+      weeklyGoal: json['weeklyGoal'] ?? 3,
       records: (json['records'] as List? ?? [])
           .map((r) => ProgressRecord(
                 exerciseId: r['exercise']?['_id'] ?? '',
