@@ -20,6 +20,7 @@ import '../widgets/rest_timer_panel.dart';
 import '../widgets/session_muscles_card.dart';
 import '../widgets/session_summary_dialog.dart';
 import '../widgets/set_table.dart';
+import '../widgets/superset_mark.dart';
 import 'exercise_picker_screen.dart';
 
 // Entrenamiento en curso. Si recibe una rutina, enseña sus ejercicios en orden con las series y
@@ -69,7 +70,7 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
     // Con borrador, partimos de lo que había apuntado. Con rutina, de sus ejercicios y de lo que tenía previsto en cada uno
     _exercises = widget.draft != null
         ? widget.draft!.exercises
-        : (widget.workout?.exercises ?? []).map((e) => ActiveExercise(exercise: e.exercise, plannedSets: e.sets, plannedReps: e.reps)).toList();
+        : (widget.workout?.exercises ?? []).map((e) => ActiveExercise(exercise: e.exercise, plannedSets: e.sets, plannedReps: e.reps, supersetGroup: e.supersetGroup)).toList();
     _loadLastTime();
   }
 
@@ -111,10 +112,11 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
 
   // Al marcar una serie, el temporizador arranca solo (si Marta lo tiene activado) con el descanso de ese ejercicio.
   // También se repinta la pantalla, para que el resumen y la figura cuenten la serie nueva
-  void _onSetAdded(String exerciseId) {
+  void _onSetAdded(ActiveExercise exercise) {
     setState(() {});
     _saveDraft();
-    if (_restTimer.autoStart) _restTimer.start(_restTimer.timeFor(exerciseId));
+    // En una superserie no se descansa hasta cerrar la vuelta
+    if (_restTimer.autoStart && TrainingProgress(_exercises).restsAfter(exercise)) _restTimer.start(_restTimer.timeFor(exercise.exercise.id));
   }
 
   // Al desmarcar, corregir o quitar una serie solo se repinta (el temporizador no arranca)
@@ -314,7 +316,7 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
                       exercise: exercise,
                       isCurrent: identical(exercise, current),
                       lastSets: _lastTime[exercise.exercise.id],
-                      onSetAdded: () => _onSetAdded(exercise.exercise.id),
+                      onSetAdded: () => _onSetAdded(exercise),
                       restTimer: _restTimer,
                       onSetRemoved: _onSetRemoved,
                     ),
@@ -486,6 +488,7 @@ class _ExerciseCardState extends State<_ExerciseCard> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (exercise.supersetGroup != null) SupersetMark(group: exercise.supersetGroup!),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [

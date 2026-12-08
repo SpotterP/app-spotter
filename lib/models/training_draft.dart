@@ -51,6 +51,7 @@ List<Map<String, dynamic>> exercisesToJson(List<ActiveExercise> exercises) => [
           'exercise': {'_id': e.exercise.id, 'name': e.exercise.name, 'category': e.exercise.category},
           'plannedSets': e.plannedSets,
           'plannedReps': e.plannedReps,
+          if (e.supersetGroup != null) 'supersetGroup': e.supersetGroup,
           'sets': [
             for (final s in e.sets) {'reps': s.reps, 'weight': s.weight, 'type': s.type},
           ],
@@ -67,6 +68,7 @@ List<ActiveExercise>? exercisesFromJson(dynamic json) {
       exercise: Exercise.fromJson(Map<String, dynamic>.from(item['exercise'] as Map)),
       plannedSets: item['plannedSets'] as int?,
       plannedReps: item['plannedReps'] as int?,
+      supersetGroup: item['supersetGroup'] as int?,
     );
     for (final set in (item['sets'] as List? ?? [])) {
       if (set is Map && set['reps'] is num && set['weight'] is num) {

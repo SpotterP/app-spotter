@@ -68,8 +68,10 @@ class WorkoutExercise {
   final Exercise exercise;
   int sets;
   int reps;
+  // Los ejercicios con el mismo número forman una superserie. Es null si va suelto
+  int? supersetGroup;
 
-  WorkoutExercise({required this.exercise, required this.sets, required this.reps});
+  WorkoutExercise({required this.exercise, required this.sets, required this.reps, this.supersetGroup});
 }
 
 // Una rutina del usuario. El orden de la lista exercises es el orden de la rutina
@@ -98,6 +100,7 @@ class Workout {
                 exercise: Exercise.fromJson(item['exercise']),
                 sets: item['sets'] ?? 3,
                 reps: item['reps'] ?? 10,
+                supersetGroup: item['supersetGroup'] as int?,
               ))
           .toList(),
     );
@@ -127,6 +130,7 @@ class WorkoutTemplate {
                 exercise: Exercise.fromJson(item['exercise']),
                 sets: item['sets'] ?? 3,
                 reps: item['reps'] ?? 10,
+                supersetGroup: item['supersetGroup'] as int?,
               ))
           .toList(),
     );

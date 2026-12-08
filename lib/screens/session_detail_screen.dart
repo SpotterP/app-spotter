@@ -6,6 +6,7 @@ import '../models/soreness.dart';
 import '../models/training.dart';
 import '../theme/app_colors.dart';
 import '../utils/session_stats.dart';
+import '../widgets/superset_mark.dart';
 
 // Detalle de un entrenamiento: sus ejercicios con las series que se hicieron.
 // Recibe el entrenamiento ya cargado, porque la lista de la API ya trae los ejercicios y las series.
@@ -78,6 +79,9 @@ class SessionDetailScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    // Solo se marca si en este entreno hizo al menos dos de la superserie
+                    if (exercise.supersetGroup != null && session.exercises.where((e) => e.supersetGroup == exercise.supersetGroup).length > 1)
+                      SupersetMark(group: exercise.supersetGroup!),
                     Text(exercise.displayName(),
                         style: const TextStyle(fontWeight: FontWeight.bold)),
                     // Sin el peso del usuario no hay calorías, y el aviso ya sale arriba, una sola vez

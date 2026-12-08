@@ -27,11 +27,13 @@ class ActiveExercise {
   // Lo que la rutina tenía previsto. Es null si el ejercicio se añadió sobre la marcha
   final int? plannedSets;
   final int? plannedReps;
+  // Número de la superserie, si la rutina lo une con otros
+  final int? supersetGroup;
   final List<ActiveSet> sets = [];
   // La tabla tal como estaba al minimizar, con las filas sin tick. No se guarda en el móvil
   List<TableRowData>? tableRows;
 
-  ActiveExercise({required this.exercise, this.plannedSets, this.plannedReps});
+  ActiveExercise({required this.exercise, this.plannedSets, this.plannedReps, this.supersetGroup});
 
   // Series que cuentan como previstas: las de la rutina o, si se añadió sobre la marcha, las que lleve
   int get targetSets => plannedSets ?? sets.length;
@@ -53,12 +55,28 @@ class TrainingProgress {
   // Series previstas en todo el entrenamiento
   int get plannedSets => exercises.fold(0, (sum, e) => sum + e.targetSets);
 
-  // El ejercicio que toca ahora: el primero, en orden, que no está hecho. null si ya está todo hecho
+  // El ejercicio que toca ahora: el primero, en orden, que no está hecho. null si ya está todo hecho.
+  // En una superserie se van alternando: toca el que menos series lleva
   ActiveExercise? get current {
     for (final e in exercises) {
-      if (!e.isDone) return e;
+      if (e.isDone) continue;
+      if (e.supersetGroup == null) return e;
+
+      return exercises
+          .where((o) => o.supersetGroup == e.supersetGroup && !o.isDone)
+          .reduce((best, o) => o.sets.length < best.sets.length ? o : best);
     }
     return null;
+  }
+
+  // Si después de marcar una serie de este ejercicio toca descansar. En una superserie solo al cerrar la vuelta,
+  // es decir, cuando a ninguno de los que van detrás le falta su serie
+  bool restsAfter(ActiveExercise done) {
+    if (done.supersetGroup == null) return true;
+
+    return !exercises
+        .skip(exercises.indexOf(done) + 1)
+        .any((o) => o.supersetGroup == done.supersetGroup && !o.isDone && o.sets.length < done.sets.length);
   }
 
   // Los que faltan por hacer, en orden (el que toca ahora también cuenta)
