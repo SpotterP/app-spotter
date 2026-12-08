@@ -20,6 +20,8 @@ class _HomeScreenState extends State<HomeScreen> {
   int _index = 0;
   // Las veces que se ha vuelto a Entrenar, para que pida otra vez las rutinas (pueden haber cambiado en el Calendario)
   int _trainingVisits = 0;
+  // Lo mismo con el Perfil: puede haber un entrenamiento nuevo que enseñar
+  int _profileVisits = 0;
 
   @override
   Widget build(BuildContext context) {
@@ -31,7 +33,7 @@ class _HomeScreenState extends State<HomeScreen> {
           TrainingScreen(reload: _trainingVisits),
           const CalendarScreen(),
           const ProgressScreen(),
-          const ProfileScreen(),
+          ProfileScreen(reload: _profileVisits),
         ],
       ),
       // Encima de las pestañas va el entreno minimizado, si lo hay
@@ -43,6 +45,7 @@ class _HomeScreenState extends State<HomeScreen> {
             selectedIndex: _index,
             onDestinationSelected: (i) => setState(() {
               if (i == 0 && _index != 0) _trainingVisits++;
+              if (i == 3 && _index != 3) _profileVisits++;
               _index = i;
             }),
             destinations: const [
