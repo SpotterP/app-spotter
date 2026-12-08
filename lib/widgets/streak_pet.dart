@@ -77,7 +77,7 @@ class _StreakPetState extends State<StreakPet> {
                   Text(petNames[stage]!, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
                   Text(
                     weeks == 0
-                        ? 'Cumple tu objetivo esta semana para que nazca tu mascota'
+                        ? '0 semanas de racha. Cumple tu objetivo esta semana para que nazca tu mascota'
                         : weeks == 1
                             ? 'Llevas 1 semana de racha'
                             : 'Llevas $weeks semanas de racha',

@@ -166,6 +166,7 @@ void main() {
 
       // Hay dos campos vacíos (peso y objetivo): se elige el del peso por su etiqueta
       await tester.enterText(find.widgetWithText(TextFormField, 'Peso (kg)'), '62,5');
+      await tester.ensureVisible(find.text('Guardar'));
       await tester.tap(find.text('Guardar'));
       await tester.pumpAndSettle();
 
@@ -177,6 +178,7 @@ void main() {
       await open(tester, session());
 
       await tester.enterText(find.widgetWithText(TextFormField, 'Peso (kg)'), '-5');
+      await tester.ensureVisible(find.text('Guardar'));
       await tester.tap(find.text('Guardar'));
       await tester.pumpAndSettle();
 

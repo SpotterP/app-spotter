@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
 import '../utils/calorie_goal.dart';
+import '../utils/weekly_goal.dart';
 import '../utils/weight_input.dart';
 
 // Pantalla para editar el nombre y el email del usuario (PUT /users/me).
@@ -24,6 +25,8 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
 
   late final _goalController = TextEditingController(text: context.read<AuthProvider>().user?.calorieGoal?.toString() ?? '');
 
+  late final _weeklyController = TextEditingController(text: context.read<AuthProvider>().user?.weeklyGoal?.toString() ?? '');
+
   // El peso se enseña sin decimales de más: 62 en vez de 62.0
   static String _weightText(double? weight) {
     if (weight == null) return '';
@@ -40,6 +43,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
     _usernameController.dispose();
     _weightController.dispose();
     _goalController.dispose();
+    _weeklyController.dispose();
     super.dispose();
   }
 
@@ -59,10 +63,11 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
     final weight = parseWeightKg(_weightController.text);
     // Con el objetivo pasa igual
     final goal = parseCalorieGoal(_goalController.text);
+    final weekly = parseWeeklyGoal(_weeklyController.text);
 
     // Sin cambios no hay nada que guardar
     if (name == auth.user?.name && email == auth.user?.email && username == null && (weight == null || weight == auth.user?.weightKg) &&
-        (goal == null || goal == auth.user?.calorieGoal)) {
+        (goal == null || goal == auth.user?.calorieGoal) && (weekly == null || weekly == auth.user?.weeklyGoal)) {
       navigator.pop();
       return;
     }
@@ -72,7 +77,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
       _error = null;
     });
 
-    final error = await auth.updateProfile(name: name, email: email, username: username, weightKg: weight, calorieGoal: goal);
+    final error = await auth.updateProfile(name: name, email: email, username: username, weightKg: weight, calorieGoal: goal, weeklyGoal: weekly);
 
     if (!mounted) return;
 
@@ -155,6 +160,17 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                     border: OutlineInputBorder(),
                   ),
                   validator: calorieGoalError,
+                ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: _weeklyController,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Entrenos por semana',
+                    helperText: 'Tu racha cuenta las semanas en las que lo cumples',
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: weeklyGoalError,
                 ),
                 if (_error != null) ...[
                   const SizedBox(height: 16),

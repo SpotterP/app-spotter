@@ -163,6 +163,7 @@ void main() {
 
       await tester.enterText(find.widgetWithText(TextFormField, 'Marta'), '   ');
       await tester.enterText(find.widgetWithText(TextFormField, 'marta@example.com'), 'esto-no-es-un-email');
+      await tester.ensureVisible(find.text('Guardar'));
       await tester.tap(find.text('Guardar'));
       await tester.pumpAndSettle();
 
@@ -178,6 +179,7 @@ void main() {
       await open(tester, auth);
 
       await tester.enterText(find.widgetWithText(TextFormField, 'Marta'), 'Marta Nueva');
+      await tester.ensureVisible(find.text('Guardar'));
       await tester.tap(find.text('Guardar'));
       await tester.pumpAndSettle();
 
@@ -191,6 +193,7 @@ void main() {
       final auth = session((path, method, body) async => null);
       await open(tester, auth);
 
+      await tester.ensureVisible(find.text('Guardar'));
       await tester.tap(find.text('Guardar'));
       await tester.pumpAndSettle();
 
@@ -203,6 +206,7 @@ void main() {
       await open(tester, auth);
 
       await tester.enterText(find.widgetWithText(TextFormField, 'marta@example.com'), 'otra@example.com');
+      await tester.ensureVisible(find.text('Guardar'));
       await tester.tap(find.text('Guardar'));
       await tester.pumpAndSettle();
 
