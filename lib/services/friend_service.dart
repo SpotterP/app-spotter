@@ -1,4 +1,5 @@
 import '../models/friend.dart';
+import '../models/friend_session.dart';
 import '../models/muscle_comparison.dart';
 import '../providers/auth_provider.dart';
 
@@ -35,6 +36,25 @@ class FriendService {
 
     return MuscleComparison.fromJson(data['comparison'] as Map<String, dynamic>);
   }
+
+  // GET /users/me/friends/:friendId/sessions. Los entrenamientos de una amiga, del más reciente al más antiguo.
+  // 404 si ya no son amigas
+  static Future<FriendSessionsPage> sessions(AuthProvider auth, String friendId, int page) async {
+    final data = await auth.authorizedRequest('/users/me/friends/$friendId/sessions?page=$page&limit=20');
+
+    return FriendSessionsPage.fromJson(data as Map<String, dynamic>);
+  }
+
+  // GET /users/me/friends/:friendId/sessions/:sessionId. Un entrenamiento suyo
+  static Future<FriendSession> session(AuthProvider auth, String friendId, String sessionId) async {
+    final data = await auth.authorizedRequest('/users/me/friends/$friendId/sessions/$sessionId');
+
+    return FriendSession.fromJson(data['session'] as Map<String, dynamic>);
+  }
+
+  // La imagen de una foto que ha compartido con sus amigas
+  static Future<List<int>> photo(AuthProvider auth, String friendId, String sessionId, String photoId) =>
+      auth.authorizedDownload('/users/me/friends/$friendId/sessions/$sessionId/photos/$photoId');
 
   // DELETE /users/me/friends/:friendId. Quita a una amiga (el id es el del usuario amigo)
   static Future<void> remove(AuthProvider auth, String friendId) async {
