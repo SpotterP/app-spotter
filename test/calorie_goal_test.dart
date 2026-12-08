@@ -89,6 +89,7 @@ void main() {
       await open(tester, auth);
 
       await tester.enterText(find.widgetWithText(TextFormField, 'Objetivo de calorías al día'), '2500');
+      await tester.ensureVisible(find.text('Guardar'));
       await tester.tap(find.text('Guardar'));
       await tester.pumpAndSettle();
 
@@ -100,6 +101,7 @@ void main() {
       await open(tester, session());
 
       await tester.enterText(find.widgetWithText(TextFormField, 'Objetivo de calorías al día'), '100');
+      await tester.ensureVisible(find.text('Guardar'));
       await tester.tap(find.text('Guardar'));
       await tester.pumpAndSettle();
 
