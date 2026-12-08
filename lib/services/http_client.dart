@@ -24,7 +24,7 @@ const clientHeaderName = 'X-Client';
 const clientHeaderValue = 'mobile';
 
 // Función común para hacer peticiones a la API.
-// method: GET, POST, PUT o DELETE. body: mapa que se convierte a JSON.
+// method: GET, POST, PUT, PATCH o DELETE. body: mapa que se convierte a JSON.
 // token: si lo pasamos, se manda en la cabecera Authorization (para las rutas protegidas).
 Future<dynamic> request(
   String path, {
@@ -53,6 +53,9 @@ Future<dynamic> request(
         break;
       case 'PUT':
         res = await http.put(url, headers: headers, body: jsonEncode(body));
+        break;
+      case 'PATCH':
+        res = await http.patch(url, headers: headers, body: jsonEncode(body));
         break;
       case 'DELETE':
         // Casi todos los DELETE van sin cuerpo; el de borrar la cuenta lleva la contraseña
