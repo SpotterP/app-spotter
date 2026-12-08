@@ -101,7 +101,10 @@ class WorkoutService {
       method: 'PUT',
       body: {
         'name': name,
-        'exercises': exercises.map((e) => {'exercise': e.exercise.id, 'sets': e.sets, 'reps': e.reps}).toList(),
+        'exercises': [
+          for (final e in exercises)
+            {'exercise': e.exercise.id, 'sets': e.sets, 'reps': e.reps, if (e.supersetGroup != null) 'supersetGroup': e.supersetGroup},
+        ],
       },
     );
   }
@@ -143,6 +146,7 @@ class WorkoutService {
             {
               'exercise': e.exercise.id,
               'sets': [for (final s in e.sets) {'reps': s.reps, 'weight': s.weight, 'type': s.type}],
+              if (e.supersetGroup != null) 'supersetGroup': e.supersetGroup,
             },
         ],
       },

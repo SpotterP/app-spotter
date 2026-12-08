@@ -7,6 +7,8 @@ import '../models/workout.dart';
 import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
 import '../services/workout_service.dart';
+import '../utils/supersets.dart';
+import '../widgets/superset_mark.dart';
 import 'exercise_picker_screen.dart';
 
 // Ejercicios de mentira. Solo sirven para dibujar el esqueleto mientras llega la rutina de verdad.
@@ -95,7 +97,23 @@ class _RoutineEditScreenState extends State<RoutineEditScreen> {
     setState(() {
       final item = _rows.removeAt(oldIndex);
       _rows.insert(newIndex, item);
+      _renumber();
     });
+  }
+
+  // Rehace los números de las superseries: solo siguen juntos los que están seguidos
+  void _renumber([List<bool>? links]) {
+    final groups = supersetGroups(links ?? supersetLinks([for (final r in _rows) r.supersetGroup]));
+    for (var i = 0; i < _rows.length; i++) {
+      _rows[i].supersetGroup = groups[i];
+    }
+  }
+
+  // Une o separa un ejercicio del siguiente
+  void _toggleSuperset(int index) {
+    final links = supersetLinks([for (final r in _rows) r.supersetGroup]);
+    links[index] = !links[index];
+    setState(() => _renumber(links));
   }
 
   // Guarda la rutina (PUT /users/me/workouts/:id) con el nombre, los ejercicios y su orden
@@ -187,12 +205,16 @@ class _RoutineEditScreenState extends State<RoutineEditScreen> {
   // Un ejercicio de la rutina: asa para arrastrar, nombre, botón de quitar y series y repeticiones.
   // La key tiene que ser única para que Flutter sepa qué ejercicio se ha movido
   Widget _buildRow(WorkoutExercise row, int index) {
+    final links = supersetLinks([for (final r in _loading ? _fakeRows : _rows) r.supersetGroup]);
+    final linked = links[index];
+
     return Card(
       key: ValueKey(row.exercise.id),
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(
           children: [
+            if (row.supersetGroup != null) Align(alignment: Alignment.centerLeft, child: SupersetMark(group: row.supersetGroup!)),
             Row(
               children: [
                 ReorderableDragStartListener(index: index, child: const Icon(Icons.drag_handle)),
@@ -201,7 +223,10 @@ class _RoutineEditScreenState extends State<RoutineEditScreen> {
                 IconButton(
                   icon: Icon(Icons.delete_outline, color: Theme.of(context).colorScheme.error),
                   tooltip: 'Quitar',
-                  onPressed: () => setState(() => _rows.removeAt(index)),
+                  onPressed: () => setState(() {
+                    _rows.removeAt(index);
+                    _renumber();
+                  }),
                 ),
               ],
             ),
@@ -212,6 +237,12 @@ class _RoutineEditScreenState extends State<RoutineEditScreen> {
                 _buildCounter('Reps', row.reps, (value) => setState(() => row.reps = value)),
               ],
             ),
+            if (!_loading && (linked || canLinkSuperset(links, index)))
+              TextButton.icon(
+                onPressed: () => _toggleSuperset(index),
+                icon: Icon(linked ? Icons.link_off : Icons.link),
+                label: Text(linked ? 'Separar del siguiente' : 'Superserie con el siguiente'),
+              ),
           ],
         ),
       ),
