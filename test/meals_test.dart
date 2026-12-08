@@ -104,6 +104,11 @@ void main() {
     }
 
     Future<void> open(WidgetTester tester) async {
+      // Pantalla alta: con el bloque de la IA encima, en la de por defecto los botones quedan fuera de la vista
+      tester.view.physicalSize = const Size(800, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
       await tester.pumpWidget(
         ChangeNotifierProvider<AuthProvider>.value(value: session(), child: const MaterialApp(home: MealsScreen())),
       );
