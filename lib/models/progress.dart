@@ -166,6 +166,8 @@ class TrainingSession {
   final int? caloriesBurned;
   // Los grupos que dolían al terminar. Va vacía en los entrenamientos que no tienen molestias
   final List<Soreness> soreness;
+  // Si ya tiene enlace para compartir. La API solo dice sí o no (nunca manda el enlace); si no lo manda, es false
+  final bool shared;
 
   TrainingSession({
     required this.id,
@@ -177,6 +179,7 @@ class TrainingSession {
     this.rating,
     this.caloriesBurned,
     this.soreness = const [],
+    this.shared = false,
   });
 
   // Los ejercicios llegan completos (populate), así que se lee su nombre.
@@ -192,6 +195,7 @@ class TrainingSession {
       note: json['note'],
       rating: json['rating'],
       soreness: Soreness.listFromJson(json['soreness']),
+      shared: json['shared'] == true,
       caloriesBurned: json['caloriesBurned'] is num ? (json['caloriesBurned'] as num).round() : null,
       exercises: items
           .map((item) => SessionExercise(

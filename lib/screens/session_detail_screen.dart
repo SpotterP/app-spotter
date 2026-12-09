@@ -36,8 +36,9 @@ class SessionDetailScreen extends StatefulWidget {
 class _SessionDetailScreenState extends State<SessionDetailScreen> {
   TrainingSession get session => widget.session;
 
-  // La API no dice si un entrenamiento ya estaba compartido: solo se sabe lo que se hace en esta pantalla
-  bool _shared = false;
+  // Empieza con lo que dice la API ("shared"), así un entrenamiento ya compartido se abre con
+  // Dejar de compartir aunque se haya reiniciado la app. Luego cambia con lo que se hace en esta pantalla
+  late bool _shared = widget.session.shared;
   bool _busy = false;
 
   void _say(String message) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
