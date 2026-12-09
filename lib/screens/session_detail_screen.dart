@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_rating_bar/flutter_rating_bar.dart';
+import 'package:provider/provider.dart';
 
 import '../models/progress.dart';
 import '../models/soreness.dart';
+import '../providers/auth_provider.dart';
+import '../services/http_client.dart';
+import '../services/share_service.dart';
 import '../theme/app_colors.dart';
 import '../utils/session_stats.dart';
 import '../widgets/session_exercises.dart';
@@ -10,25 +14,94 @@ import '../widgets/session_photos.dart';
 
 // Detalle de un entrenamiento: sus ejercicios con las series que se hicieron.
 // Recibe el entrenamiento ya cargado, porque la lista de la API ya trae los ejercicios y las series.
-class SessionDetailScreen extends StatelessWidget {
+class SessionDetailScreen extends StatefulWidget {
   final TrainingSession session;
   final String routineName;
   // Los entrenamientos ya cargados, para comparar con la última vez de la misma rutina
   final List<TrainingSession> allSessions;
+  // Cómo se abre el menú de compartir con el enlace. Por defecto el del móvil; los tests ponen el suyo
+  final LinkSharer linkSharer;
 
   const SessionDetailScreen(
       {super.key,
       required this.session,
       required this.routineName,
-      this.allSessions = const []});
+      this.allSessions = const [],
+      this.linkSharer = shareLinkWithPhone});
+
+  @override
+  State<SessionDetailScreen> createState() => _SessionDetailScreenState();
+}
+
+class _SessionDetailScreenState extends State<SessionDetailScreen> {
+  TrainingSession get session => widget.session;
+
+  // La API no dice si un entrenamiento ya estaba compartido: solo se sabe lo que se hace en esta pantalla
+  bool _shared = false;
+  bool _busy = false;
+
+  void _say(String message) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+
+  Future<void> _share() async {
+    final auth = context.read<AuthProvider>();
+    setState(() => _busy = true);
+    try {
+      await ShareService.shareLink(auth, session.id, sharer: widget.linkSharer);
+      if (mounted) setState(() => _shared = true);
+    } on ApiException catch (e) {
+      if (mounted) _say('No se ha podido compartir: ${e.message}');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _unshare() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Dejar de compartir'),
+        content: const Text('El enlace que mandaste dejará de funcionar.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancelar')),
+          TextButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Dejar de compartir')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    final auth = context.read<AuthProvider>();
+    setState(() => _busy = true);
+    try {
+      await ShareService.unshare(auth, session.id);
+      if (!mounted) return;
+      setState(() => _shared = false);
+      _say('Has dejado de compartir este entrenamiento');
+    } on ApiException catch (e) {
+      if (mounted) _say('No se ha podido dejar de compartir: ${e.message}');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final minutes = sessionMinutes(session);
-    final comparison = comparisonText(session, allSessions);
+    final comparison = comparisonText(session, widget.allSessions);
+    // Sin sesión (el detalle pintado suelto, como en algunos tests) no hay nada que compartir
+    final canShare = context.read<AuthProvider?>() != null;
 
     return Scaffold(
-      appBar: AppBar(title: Text(routineName)),
+      appBar: AppBar(
+        title: Text(widget.routineName),
+        actions: [
+          if (canShare)
+            IconButton(
+              tooltip: _shared ? 'Dejar de compartir' : 'Compartir',
+              icon: Icon(_shared ? Icons.link_off : Icons.share),
+              onPressed: _busy ? null : (_shared ? _unshare : _share),
+            ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
