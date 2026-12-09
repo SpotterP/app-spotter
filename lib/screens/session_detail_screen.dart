@@ -21,13 +21,17 @@ class SessionDetailScreen extends StatefulWidget {
   final List<TrainingSession> allSessions;
   // Cómo se abre el menú de compartir con el enlace. Por defecto el del móvil; los tests ponen el suyo
   final LinkSharer linkSharer;
+  // Se llama con el nuevo estado justo después de compartir o dejar de compartir (no si falla ni si se
+  // cancela), para que quien abrió el detalle lo recuerde al volver a abrirlo
+  final ValueChanged<bool>? onSharedChanged;
 
   const SessionDetailScreen(
       {super.key,
       required this.session,
       required this.routineName,
       this.allSessions = const [],
-      this.linkSharer = shareLinkWithPhone});
+      this.linkSharer = shareLinkWithPhone,
+      this.onSharedChanged});
 
   @override
   State<SessionDetailScreen> createState() => _SessionDetailScreenState();
@@ -36,8 +40,9 @@ class SessionDetailScreen extends StatefulWidget {
 class _SessionDetailScreenState extends State<SessionDetailScreen> {
   TrainingSession get session => widget.session;
 
-  // La API no dice si un entrenamiento ya estaba compartido: solo se sabe lo que se hace en esta pantalla
-  bool _shared = false;
+  // Empieza con lo que dice la API ("shared"), así un entrenamiento ya compartido se abre con
+  // Dejar de compartir aunque se haya reiniciado la app. Luego cambia con lo que se hace en esta pantalla
+  late bool _shared = widget.session.shared;
   bool _busy = false;
 
   void _say(String message) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
@@ -47,6 +52,7 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
     setState(() => _busy = true);
     try {
       await ShareService.shareLink(auth, session.id, sharer: widget.linkSharer);
+      widget.onSharedChanged?.call(true);
       if (mounted) setState(() => _shared = true);
     } on ApiException catch (e) {
       if (mounted) _say('No se ha podido compartir: ${e.message}');
@@ -73,6 +79,7 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
     setState(() => _busy = true);
     try {
       await ShareService.unshare(auth, session.id);
+      widget.onSharedChanged?.call(false);
       if (!mounted) return;
       setState(() => _shared = false);
       _say('Has dejado de compartir este entrenamiento');

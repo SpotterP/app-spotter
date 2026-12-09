@@ -17,6 +17,7 @@ void main() {
   late List<String> calls;
   late List<String> opened;
   late ApiException? shareFails;
+  late List<bool> sharedChanges;
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -24,9 +25,10 @@ void main() {
     calls = [];
     opened = [];
     shareFails = null;
+    sharedChanges = [];
   });
 
-  Future<void> open(WidgetTester tester) async {
+  Future<void> open(WidgetTester tester, {bool shared = false}) async {
     final auth = AuthProvider(
       httpRequest: (path, {method = 'GET', body, token}) async {
         if (!path.endsWith('/share')) return {'session': <String, dynamic>{}};
@@ -42,9 +44,10 @@ void main() {
         value: auth,
         child: MaterialApp(
           home: SessionDetailScreen(
-            session: TrainingSession(id: 's1', workoutId: null, startedAt: DateTime(2026, 11, 20), exercises: []),
+            session: TrainingSession(id: 's1', workoutId: null, startedAt: DateTime(2026, 11, 20), exercises: [], shared: shared),
             routineName: 'Pierna',
             linkSharer: (link) async => opened.add(link),
+            onSharedChanged: sharedChanges.add,
           ),
         ),
       ),
@@ -107,6 +110,59 @@ void main() {
     expect(find.textContaining('No se puede conectar'), findsOneWidget);
     expect(opened, isEmpty);
     expect(find.byTooltip('Compartir'), findsOneWidget);
+  });
+
+  testWidgets('avisa a quien abrió el detalle al compartir y al dejar de compartir, no si falla ni si cancelo',
+      (tester) async {
+    await open(tester);
+    shareFails = ApiException('No se puede conectar con la API', 0);
+    await tester.tap(find.byTooltip('Compartir'));
+    await tester.pumpAndSettle();
+    expect(sharedChanges, isEmpty);
+
+    shareFails = null;
+    await tester.tap(find.byTooltip('Compartir'));
+    await tester.pumpAndSettle();
+    expect(sharedChanges, [true]);
+
+    await tester.tap(find.byTooltip('Dejar de compartir'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancelar'));
+    await tester.pumpAndSettle();
+    expect(sharedChanges, [true]);
+
+    await tester.tap(find.byTooltip('Dejar de compartir'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Dejar de compartir'));
+    await tester.pumpAndSettle();
+    expect(sharedChanges, [true, false]);
+  });
+
+  testWidgets('un entrenamiento que ya compartí se abre con Dejar de compartir', (tester) async {
+    await open(tester, shared: true);
+
+    expect(find.byTooltip('Dejar de compartir'), findsOneWidget);
+    expect(find.byTooltip('Compartir'), findsNothing);
+  });
+
+  testWidgets('dejo de compartir un entrenamiento que ya venía compartido y vuelve a Compartir', (tester) async {
+    await open(tester, shared: true);
+
+    await tester.tap(find.byTooltip('Dejar de compartir'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Dejar de compartir'));
+    await tester.pumpAndSettle();
+
+    expect(calls, ['DELETE /users/me/sessions/s1/share']);
+    expect(find.byTooltip('Compartir'), findsOneWidget);
+    expect(find.byTooltip('Dejar de compartir'), findsNothing);
+  });
+
+  testWidgets('un entrenamiento sin el dato de compartido se abre con Compartir', (tester) async {
+    await open(tester);
+
+    expect(find.byTooltip('Compartir'), findsOneWidget);
+    expect(find.byTooltip('Dejar de compartir'), findsNothing);
   });
 
   testWidgets('el detalle sin sesión (pintado suelto) sigue funcionando y no enseña el botón', (tester) async {

@@ -166,6 +166,8 @@ class TrainingSession {
   final int? caloriesBurned;
   // Los grupos que dolían al terminar. Va vacía en los entrenamientos que no tienen molestias
   final List<Soreness> soreness;
+  // Si ya tiene enlace para compartir. La API solo dice sí o no (nunca manda el enlace); si no lo manda, es false
+  final bool shared;
 
   TrainingSession({
     required this.id,
@@ -177,7 +179,23 @@ class TrainingSession {
     this.rating,
     this.caloriesBurned,
     this.soreness = const [],
+    this.shared = false,
   });
+
+  // Una copia igual pero con otro "shared". La usa la lista para abrir el detalle con lo que se
+  // hizo al compartir o dejar de compartir, sin tener que recargar los entrenamientos
+  TrainingSession withShared(bool shared) => TrainingSession(
+        id: id,
+        workoutId: workoutId,
+        startedAt: startedAt,
+        finishedAt: finishedAt,
+        exercises: exercises,
+        note: note,
+        rating: rating,
+        caloriesBurned: caloriesBurned,
+        soreness: soreness,
+        shared: shared,
+      );
 
   // Los ejercicios llegan completos (populate), así que se lee su nombre.
   // Si un ejercicio ya no existe en el catálogo llega como null y se salta.
@@ -192,6 +210,7 @@ class TrainingSession {
       note: json['note'],
       rating: json['rating'],
       soreness: Soreness.listFromJson(json['soreness']),
+      shared: json['shared'] == true,
       caloriesBurned: json['caloriesBurned'] is num ? (json['caloriesBurned'] as num).round() : null,
       exercises: items
           .map((item) => SessionExercise(
