@@ -17,6 +17,7 @@ void main() {
   late List<String> calls;
   late List<String> opened;
   late ApiException? shareFails;
+  late List<bool> sharedChanges;
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -24,6 +25,7 @@ void main() {
     calls = [];
     opened = [];
     shareFails = null;
+    sharedChanges = [];
   });
 
   Future<void> open(WidgetTester tester, {bool shared = false}) async {
@@ -45,6 +47,7 @@ void main() {
             session: TrainingSession(id: 's1', workoutId: null, startedAt: DateTime(2026, 11, 20), exercises: [], shared: shared),
             routineName: 'Pierna',
             linkSharer: (link) async => opened.add(link),
+            onSharedChanged: sharedChanges.add,
           ),
         ),
       ),
@@ -107,6 +110,32 @@ void main() {
     expect(find.textContaining('No se puede conectar'), findsOneWidget);
     expect(opened, isEmpty);
     expect(find.byTooltip('Compartir'), findsOneWidget);
+  });
+
+  testWidgets('avisa a quien abrió el detalle al compartir y al dejar de compartir, no si falla ni si cancelo',
+      (tester) async {
+    await open(tester);
+    shareFails = ApiException('No se puede conectar con la API', 0);
+    await tester.tap(find.byTooltip('Compartir'));
+    await tester.pumpAndSettle();
+    expect(sharedChanges, isEmpty);
+
+    shareFails = null;
+    await tester.tap(find.byTooltip('Compartir'));
+    await tester.pumpAndSettle();
+    expect(sharedChanges, [true]);
+
+    await tester.tap(find.byTooltip('Dejar de compartir'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancelar'));
+    await tester.pumpAndSettle();
+    expect(sharedChanges, [true]);
+
+    await tester.tap(find.byTooltip('Dejar de compartir'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Dejar de compartir'));
+    await tester.pumpAndSettle();
+    expect(sharedChanges, [true, false]);
   });
 
   testWidgets('un entrenamiento que ya compartí se abre con Dejar de compartir', (tester) async {

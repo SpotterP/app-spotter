@@ -21,4 +21,40 @@ void main() {
   test('un valor que no es booleano cuenta como no compartido', () {
     expect(TrainingSession.fromJson(json({'shared': 'yes'})).shared, isFalse);
   });
+
+  test('withShared cambia solo shared y copia lo demás', () {
+    final original = TrainingSession.fromJson(json({
+      'workout': 'w1',
+      'finishedAt': '2026-11-20T11:00:00.000Z',
+      'note': 'Bien',
+      'rating': 4,
+      'caloriesBurned': 300,
+      'soreness': [
+        {'category': 'legs', 'level': 2}
+      ],
+      'exercises': [
+        {
+          'exercise': {'_id': 'e1', 'name': 'Sentadilla'},
+          'sets': [
+            {'reps': 5, 'weight': 100}
+          ],
+        }
+      ],
+    }));
+
+    final copy = original.withShared(true);
+
+    expect(copy.shared, isTrue);
+    expect(original.shared, isFalse);
+    expect(copy.id, original.id);
+    expect(copy.workoutId, original.workoutId);
+    expect(copy.startedAt, original.startedAt);
+    expect(copy.finishedAt, original.finishedAt);
+    expect(copy.note, original.note);
+    expect(copy.rating, original.rating);
+    expect(copy.caloriesBurned, original.caloriesBurned);
+    expect(copy.soreness, same(original.soreness));
+    expect(copy.exercises, same(original.exercises));
+    expect(copy.withShared(false).shared, isFalse);
+  });
 }
