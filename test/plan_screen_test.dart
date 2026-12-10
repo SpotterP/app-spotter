@@ -144,12 +144,20 @@ void main() {
     expect(inStrip('MONDAY', find.text('Descanso')), findsOneWidget);
   });
 
-  testWidgets('el selector Mes enseña el calendario', (tester) async {
+  testWidgets('el selector Mes enseña el calendario dentro de Plan, sin otra cabecera, y Semana vuelve a las rutinas', (tester) async {
     await open(tester);
 
     await tester.tap(find.text('Mes'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Calendario'), findsOneWidget);
+    expect(find.text('ENTRENOS'), findsOneWidget);
+    expect(find.text('Calendario'), findsNothing);
+    expect(find.text('PLAN'), findsOneWidget);
+    expect(find.text('TUS RUTINAS'), findsNothing);
+
+    await tester.tap(find.text('Semana'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('TUS RUTINAS'), findsOneWidget);
   });
 }

@@ -10,11 +10,11 @@ import '../services/progress_service.dart';
 import '../services/reminder_service.dart';
 import '../services/training_draft_store.dart';
 import '../services/workout_service.dart';
+import '../widgets/plan_day_panel.dart';
 import '../widgets/plan_routine_card.dart';
 import '../widgets/plan_week_strip.dart';
 import '../widgets/routine_dialogs.dart';
 import '../widgets/trained_month.dart';
-import 'calendar_screen.dart';
 import 'routine_edit_screen.dart';
 import 'template_picker_screen.dart';
 import 'training_session_screen.dart';
@@ -24,7 +24,8 @@ final _fakeWorkouts = List.filled(2, Workout(id: '', name: 'Nombre de la rutina'
 
 // Pestaña "Plan". Con el selector en Semana: arriba los siete días con la rutina de cada uno (los hechos marcados
 // y hoy destacado) y debajo cada rutina en su tarjeta, donde se asignan o quitan los días. Se guarda en el campo
-// days de la rutina. Con Mes enseña el calendario de siempre. Aquí también se crean, editan, borran las rutinas
+// days de la rutina. Con Mes enseña el calendario del mes (entrenados, planificados y hoy) y, al tocar un día,
+// la rutina de ese día con sus botones. Aquí también se crean, editan, borran las rutinas
 // y se copian de una plantilla.
 class PlanScreen extends StatefulWidget {
   // El recordatorio de entreno, para que siga los días que cambien aquí. Por defecto usa los avisos del móvil
@@ -46,6 +47,12 @@ class _PlanScreenState extends State<PlanScreen> {
   bool _monthView = false;
   bool _creating = false;
 
+  // El mes que se enseña (el primer día), sus días entrenados y el día elegido. Si no se pueden cargar, _monthError lleva el mensaje
+  late DateTime _month = DateTime(_today.year, _today.month);
+  Set<String> _monthTrained = {};
+  String? _monthError;
+  late DateTime _selected = DateTime(_today.year, _today.month, _today.day);
+
   // El lunes de la semana de hoy
   late final DateTime _today = DateTime.now();
   late final DateTime _monday = DateTime(_today.year, _today.month, _today.day - (_today.weekday - 1));
@@ -55,6 +62,7 @@ class _PlanScreenState extends State<PlanScreen> {
     super.initState();
     _load();
     _loadTrained();
+    _loadMonth();
   }
 
   @override
@@ -63,6 +71,7 @@ class _PlanScreenState extends State<PlanScreen> {
     if (oldWidget.reload != widget.reload) {
       _load();
       _loadTrained();
+      _loadMonth();
     }
   }
 
@@ -101,6 +110,55 @@ class _PlanScreenState extends State<PlanScreen> {
     } on ApiException {
       // Sin los días entrenados la semana se ve igual, solo que sin los checks
     }
+  }
+
+  // Pide los días entrenados del mes que se ve (GET /users/me/sessions/days)
+  Future<void> _loadMonth() async {
+    final auth = context.read<AuthProvider>();
+    final month = _month;
+
+    try {
+      final days = await ProgressService.trainedDays(auth, monthKey(month));
+      // Si mientras tanto se cambió de mes, esta respuesta ya no sirve
+      if (!mounted || month != _month) return;
+      setState(() {
+        _monthTrained = days;
+        _monthError = null;
+      });
+    } on ApiException catch (e) {
+      if (!mounted || month != _month) return;
+      setState(() => _monthError = e.message);
+    }
+  }
+
+  // Pasa al mes anterior (-1) o al siguiente (1). El día elegido pasa a hoy si es de ese mes, o al día 1
+  void _changeMonth(int step) {
+    final month = DateTime(_month.year, _month.month + step);
+    setState(() {
+      _month = month;
+      _monthTrained = {};
+      _monthError = null;
+      _selected = month.year == _today.year && month.month == _today.month ? DateTime(_today.year, _today.month, _today.day) : month;
+    });
+    _loadMonth();
+  }
+
+  // Abre un selector con las rutinas que todavía no están en ese día y, al elegir una, se la asigna
+  Future<void> _assign(String day) async {
+    final available = (_workouts ?? []).where((w) => !w.days.contains(day)).toList();
+
+    final chosen = await showModalBottomSheet<Workout>(
+      context: context,
+      builder: (context) => available.isEmpty
+          ? const Center(child: Text('No quedan rutinas por asignar'))
+          : ListView(
+              children: [
+                for (final workout in available) ListTile(title: Text(workout.name), onTap: () => Navigator.of(context).pop(workout)),
+              ],
+            ),
+    );
+
+    if (chosen != null) await _toggleDay(chosen, day);
   }
 
   void _showError(String message) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
@@ -228,25 +286,65 @@ class _PlanScreenState extends State<PlanScreen> {
               onSelectionChanged: (s) => setState(() => _monthView = s.first),
             ),
           ),
-          // De momento el Mes es el calendario de siempre
-          Expanded(child: _monthView ? CalendarScreen(reminders: widget.reminders) : _week()),
+          Expanded(child: _monthView ? _monthBody() : _week()),
+        ],
+      ),
+    );
+  }
+
+  Widget _errorView() {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+          TextButton(onPressed: _load, child: const Text('Reintentar')),
+        ],
+      ),
+    );
+  }
+
+  // La vista Mes: el calendario y debajo el panel del día elegido
+  Widget _monthBody() {
+    if (_error != null) return _errorView();
+
+    final workouts = _workouts;
+    final dayKeyOfWeek = weekDays[_selected.weekday - 1].$1;
+
+    return Skeletonizer(
+      enabled: workouts == null,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+        children: [
+          TrainedMonth(
+            month: _month,
+            trainedDays: _monthTrained,
+            workouts: workouts ?? [],
+            today: _today,
+            selected: dayKey(_selected),
+            error: _monthError,
+            onSelect: (date) => setState(() => _selected = date),
+            onPrevious: () => _changeMonth(-1),
+            onNext: () => _changeMonth(1),
+          ),
+          const SizedBox(height: 12),
+          PlanDayPanel(
+            date: _selected,
+            today: _today,
+            workouts: [for (final w in workouts ?? <Workout>[]) if (w.days.contains(dayKeyOfWeek)) w],
+            trained: _monthTrained.contains(dayKey(_selected)),
+            onStart: _start,
+            onView: _edit,
+            onRemove: (w) => _toggleDay(w, dayKeyOfWeek),
+            onAssign: () => _assign(dayKeyOfWeek),
+          ),
         ],
       ),
     );
   }
 
   Widget _week() {
-    if (_error != null) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-            TextButton(onPressed: _load, child: const Text('Reintentar')),
-          ],
-        ),
-      );
-    }
+    if (_error != null) return _errorView();
 
     final workouts = _workouts;
     final scheme = Theme.of(context).colorScheme;
