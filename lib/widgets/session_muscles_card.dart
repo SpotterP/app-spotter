@@ -104,7 +104,7 @@ class _SessionMusclesCardState extends State<SessionMusclesCard> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Músculos que vas trabajando', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            const Text('Músculos de hoy', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
             const SizedBox(height: 12),
             Center(
               child: BodyFigure(

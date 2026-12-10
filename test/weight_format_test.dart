@@ -50,7 +50,7 @@ void main() {
       id: 'w1',
       name: 'Pierna',
       days: [],
-      exercises: [WorkoutExercise(exercise: Exercise(id: 'e1', name: 'Sentadilla'), sets: 3, reps: 10)],
+      exercises: [WorkoutExercise(exercise: Exercise(id: 'e1', name: 'Sentadilla'), sets: 4, reps: 10)],
     );
 
     // Una pantalla de móvil alta: el entrenamiento enseña arriba cómo va y abajo la figura, y en 800×600
@@ -71,6 +71,7 @@ void main() {
       await tickSet(tester, weight: weight);
     }
 
-    expect(tableRows(tester), ['60x10', '12.5x10', '0x10']);
+    // Se prevén 4 series y solo se marcan 3: el ejercicio sigue abierto y su tabla a la vista
+    expect(tableRows(tester).take(3), ['60x10', '12.5x10', '0x10']);
   });
 }

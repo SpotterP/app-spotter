@@ -1,6 +1,31 @@
 import 'package:flutter/material.dart';
 
+import '../models/training.dart';
 import '../models/workout.dart';
+
+// La foto o el GIF del ejercicio y lo que toca hacer. Es una hoja encima de la lista: al cerrarla se
+// vuelve a la lista tal cual, con las series apuntadas. En la lista no se carga ninguna imagen: solo al abrirla
+void showExerciseMediaSheet(BuildContext context, ActiveExercise exercise) {
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    builder: (sheetContext) => SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ExerciseMedia(exercise: exercise.exercise),
+            const SizedBox(height: 16),
+            Text(exercise.exercise.displayName(), style: Theme.of(sheetContext).textTheme.titleLarge),
+            if (exercise.plannedSets != null) Text('Te toca: ${exercise.plannedSets} series de ${exercise.plannedReps}'),
+          ],
+        ),
+      ),
+    ),
+  );
+}
 
 // La foto o el GIF de un ejercicio. Nunca se queda en blanco ni enseña una imagen rota:
 // - sin imagen, o si falla al cargar: un hueco con el nombre del ejercicio
