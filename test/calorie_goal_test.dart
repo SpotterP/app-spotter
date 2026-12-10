@@ -163,7 +163,7 @@ void main() {
       await open(tester, session(calorieGoal: 2500, total: 0));
 
       expect(find.text('Todavía no has apuntado nada este día'), findsOneWidget);
-      expect(find.text('Te quedan 2500 kcal'), findsOneWidget);
+      expect(find.text('Te quedan 2.500 kcal'), findsOneWidget);
     });
   });
 }

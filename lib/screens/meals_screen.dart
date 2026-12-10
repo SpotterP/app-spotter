@@ -8,8 +8,9 @@ import '../models/meal_estimate.dart';
 import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
 import '../services/meal_service.dart';
-import '../utils/calorie_goal.dart';
 import '../utils/meal_math.dart';
+import '../widgets/meal_slot_card.dart';
+import '../widgets/meals_ring.dart';
 
 // Comidas: el usuario busca un alimento, pone los gramos y la app le dice las calorías.
 // Abajo ve lo que ha comido ese día y el total. Se llega desde el Perfil.
@@ -40,6 +41,11 @@ class _MealsScreenState extends State<MealsScreen> {
   // La franja donde se apunta. Si no se toca, es snack (igual que en la API)
   String _mealTime = 'snack';
   bool _saving = false;
+  // El bloque de apuntar (IA y catálogo) solo sale al pulsar un + o Apuntar comida
+  bool _adding = false;
+  final _addKey = GlobalKey();
+  bool _repeating = false;
+  String? _info;
   bool _estimating = false;
   MealEstimate? _estimate;
   List<TextEditingController> _estimateGramControllers = [];
@@ -132,9 +138,45 @@ class _MealsScreenState extends State<MealsScreen> {
   void _select(Food food) {
     setState(() {
       _selected = food;
-      _mealTime = 'snack';
       _gramsController.clear();
     });
+  }
+
+  // Enseña el bloque de apuntar (con la franja del + si viene de una) y baja hasta él
+  void _openAdd([String? time]) {
+    setState(() {
+      _adding = true;
+      if (time != null) _mealTime = time;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final target = _addKey.currentContext;
+      if (target != null) Scrollable.ensureVisible(target, duration: const Duration(milliseconds: 250));
+    });
+  }
+
+  // Repetir de ayer: copia las comidas del día anterior al que se está viendo
+  Future<void> _repeatYesterday() async {
+    final auth = context.read<AuthProvider>();
+    setState(() {
+      _repeating = true;
+      _error = null;
+      _info = null;
+    });
+    try {
+      final copied = await MealService.repeatDay(auth, from: dayKey(_day.subtract(const Duration(days: 1))), to: _date);
+      if (!mounted) return;
+      setState(() {
+        _repeating = false;
+        if (copied == 0) _info = 'Ayer no apuntaste nada';
+      });
+      if (copied > 0) await _loadDay();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = _message(e, 'No se han podido repetir las comidas de ayer');
+        _repeating = false;
+      });
+    }
   }
 
   Future<void> _add() async {
@@ -154,6 +196,8 @@ class _MealsScreenState extends State<MealsScreen> {
       // Vuelve a pedir el día: así el total sale tal cual lo calcula la API
       setState(() {
         _selected = null;
+        _adding = false;
+        _mealTime = 'snack';
         _saving = false;
         _searchController.clear();
         _results = [];
@@ -203,7 +247,7 @@ class _MealsScreenState extends State<MealsScreen> {
         mealTime: _mealTime,
       );
       if (!mounted) return;
-      setState(() { _estimate = null; _descriptionController.clear(); _saving = false; });
+      setState(() { _estimate = null; _descriptionController.clear(); _saving = false; _adding = false; _mealTime = 'snack'; });
       await _loadDay();
     } catch (e) {
       if (!mounted) return;
@@ -242,8 +286,22 @@ class _MealsScreenState extends State<MealsScreen> {
               IconButton(onPressed: () => _changeDay(1), icon: const Icon(Icons.chevron_right), tooltip: 'Día siguiente'),
             ],
           ),
+          ..._summary(),
+          if (_adding) ..._addSection(),
+          const SizedBox(height: 16),
+          FilledButton(onPressed: _adding ? null : () => _openAdd(), child: const Text('Apuntar comida')),
+        ],
+      ),
+    );
+  }
+
+  // El bloque de apuntar: describir con IA o buscar en el catálogo
+  List<Widget> _addSection() {
+    return [
+          const SizedBox(height: 16),
+          Text('Apuntar una comida', key: _addKey, style: Theme.of(context).textTheme.titleMedium),
+          Text('Franja: ${slotLabel(_mealTime)}'),
           const SizedBox(height: 8),
-          Text('Apuntar una comida', style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 8),
           TextField(
             controller: _descriptionController,
@@ -273,7 +331,7 @@ class _MealsScreenState extends State<MealsScreen> {
               DropdownButtonFormField<String>(
                 initialValue: _mealTime,
                 decoration: const InputDecoration(labelText: 'Franja', border: OutlineInputBorder()),
-                items: [for (final time in mealTimes) DropdownMenuItem(value: time, child: Text(mealTimeLabel(time)))],
+                items: [for (final time in mealTimes) DropdownMenuItem(value: time, child: Text(slotLabel(time)))],
                 onChanged: (value) => setState(() => _mealTime = value ?? 'snack'),
               ),
               const SizedBox(height: 8),
@@ -299,19 +357,7 @@ class _MealsScreenState extends State<MealsScreen> {
               ),
             ),
           if (_selected != null) _addForm(_selected!),
-          if (_error != null) ...[
-            const SizedBox(height: 12),
-            Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-          ],
-          const SizedBox(height: 24),
-          Text('Lo que has comido', style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 8),
-          if (_loadingDay)
-            const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()))
-          else if (_data != null) ..._dayList(_data!),
-        ],
-      ),
-    );
+    ];
   }
 
   // El alimento elegido: los gramos y lo que van a ser en calorías
@@ -344,7 +390,7 @@ class _MealsScreenState extends State<MealsScreen> {
               key: ValueKey(food.id),
               initialValue: _mealTime,
               decoration: const InputDecoration(labelText: 'Franja', border: OutlineInputBorder()),
-              items: [for (final time in mealTimes) DropdownMenuItem(value: time, child: Text(mealTimeLabel(time)))],
+              items: [for (final time in mealTimes) DropdownMenuItem(value: time, child: Text(slotLabel(time)))],
               onChanged: (value) => setState(() => _mealTime = value ?? 'snack'),
             ),
             if (valid && grams != null) ...[
@@ -359,41 +405,40 @@ class _MealsScreenState extends State<MealsScreen> {
     );
   }
 
-  // Las comidas del día y el total. Sin comidas, un mensaje en vez de la lista vacía
-  List<Widget> _dayList(DayMeals data) {
-    // Cuánto falta para el objetivo, o cuánto se ha pasado. Sin objetivo, un aviso para ponerlo en el perfil
+  // El resumen del día: anillo de kcal, las cuatro franjas y Repetir de ayer
+  List<Widget> _summary() {
     final goal = context.read<AuthProvider>().user?.calorieGoal;
-    final goalLine = goal == null
-        ? const Text('Pon tu objetivo de calorías en tu perfil para ver cuánto te queda')
-        : Text(goalMessage(data.totalCalories, goal), style: const TextStyle(fontWeight: FontWeight.bold));
-
-    if (data.meals.isEmpty) return [const Text('Todavía no has apuntado nada este día'), const SizedBox(height: 8), goalLine];
+    final data = _data;
+    final isToday = _date == dayKey(DateTime.now());
 
     return [
-      // Las comidas del día, separadas por franja y con lo que suma cada una
-      for (final group in groupByMealTime(data.meals)) ...[
-        Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: Text('${mealTimeLabel(group.time)} · ${group.calories} kcal', style: Theme.of(context).textTheme.titleSmall),
-        ),
-        for (final meal in group.meals)
-          Card(
-            child: ListTile(
-              title: Text(meal.food.name),
-              subtitle: Text(meal.source == null ? '${meal.grams} g' : '${meal.grams} g · ${meal.source}'),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text('${meal.calories} kcal'),
-                  IconButton(onPressed: () => _delete(meal), icon: const Icon(Icons.delete_outline), tooltip: 'Borrar'),
-                ],
-              ),
-            ),
+      const SizedBox(height: 8),
+      if (_loadingDay)
+        const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()))
+      else if (data != null) ...[
+        Center(child: MealsRing(eaten: data.totalCalories, goal: goal)),
+        const SizedBox(height: 4),
+        if (data.meals.isNotEmpty) Center(child: Text('Total del día: ${data.totalCalories} kcal', style: Theme.of(context).textTheme.bodySmall)),
+        if (data.meals.isEmpty) const Padding(padding: EdgeInsets.only(top: 8), child: Center(child: Text('Todavía no has apuntado nada este día'))),
+        const SizedBox(height: 16),
+        for (final time in slotOrder)
+          MealSlotCard(
+            time: time,
+            meals: data.meals.where((meal) => meal.mealTime == time).toList(),
+            onAdd: () => _openAdd(time),
+            onDelete: _delete,
           ),
       ],
       const SizedBox(height: 8),
-      Text('Total del día: ${data.totalCalories} kcal', style: const TextStyle(fontWeight: FontWeight.bold)),
-      goalLine,
+      OutlinedButton.icon(
+        onPressed: _repeating || _loadingDay ? null : _repeatYesterday,
+        icon: const Icon(Icons.replay),
+        label: Text(isToday ? 'Repetir de ayer' : 'Repetir del día anterior'),
+      ),
+      if (_info != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_info!)),
+      if (_error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
+      const SizedBox(height: 8),
+      Text('Las kcal son aproximadas.', style: Theme.of(context).textTheme.bodySmall),
     ];
   }
 }

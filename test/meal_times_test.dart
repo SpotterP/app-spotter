@@ -101,6 +101,11 @@ void main() {
 
     // Busca, elige el alimento, pone los gramos y, si se pide, cambia la franja
     Future<void> apuntar(WidgetTester tester, String busca, String gramos, {String? franja}) async {
+      // El bloque de apuntar solo sale al pulsar Apuntar comida (y se cierra al guardar)
+      if (find.byIcon(Icons.search).evaluate().isEmpty) {
+        await tester.tap(find.widgetWithText(FilledButton, 'Apuntar comida'));
+        await tester.pumpAndSettle();
+      }
       await tester.enterText(find.widgetWithText(TextField, 'Buscar alimento').first, busca);
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pumpAndSettle();
@@ -125,19 +130,21 @@ void main() {
       await apuntar(tester, 'pollo', '150', franja: 'Comida');
 
       expect(posted.map((b) => b!['mealTime']).toList(), ['desayuno', 'comida']);
-      expect(find.text('Desayuno · 195 kcal'), findsOneWidget);
-      expect(find.text('Comida · 248 kcal'), findsOneWidget);
-      expect(find.text('Cena · 0 kcal'), findsNothing);
+      // La kcal de cada franja sale una vez en su cabecera y otra en su comida
+      expect(find.text('195 kcal'), findsNWidgets(2));
+      expect(find.text('248 kcal'), findsNWidgets(2));
+      expect(find.text('Sin apuntar todavía'), findsNWidgets(2)); // merienda y cena
       expect(find.text('Total del día: 443 kcal'), findsOneWidget);
     });
 
-    testWidgets('sin tocar la franja, la comida va a Snack', (tester) async {
+    testWidgets('sin tocar la franja, la comida va a Snack (que se ve como Merienda)', (tester) async {
       await open(tester);
 
       await apuntar(tester, 'avena', '30');
 
       expect(posted.single!['mealTime'], 'snack');
-      expect(find.text('Snack · 117 kcal'), findsOneWidget);
+      expect(find.text('117 kcal'), findsNWidgets(2));
+      expect(find.text('Sin apuntar todavía'), findsNWidgets(3)); // desayuno, comida y cena
     });
   });
 }

@@ -117,6 +117,11 @@ void main() {
 
     // Escribe en el buscador y espera a que pase la pausa antes de buscar
     Future<void> search(WidgetTester tester, String text) async {
+      // El bloque de apuntar solo sale al pulsar Apuntar comida
+      if (find.byIcon(Icons.search).evaluate().isEmpty) {
+        await tester.tap(find.widgetWithText(FilledButton, 'Apuntar comida'));
+        await tester.pumpAndSettle();
+      }
       await tester.enterText(find.widgetWithText(TextField, 'Buscar alimento').first, text);
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pumpAndSettle();
@@ -148,7 +153,8 @@ void main() {
       expect(called.any((c) => c == 'POST /users/me/meals'), isTrue);
       // La comida sale en el día, con su total
       expect(find.text('150 g'), findsOneWidget);
-      expect(find.text('248 kcal'), findsOneWidget);
+      // La kcal sale en la cabecera de la franja y en la comida
+      expect(find.text('248 kcal'), findsNWidgets(2));
       expect(find.text('Total del día: 248 kcal'), findsOneWidget);
     });
 
