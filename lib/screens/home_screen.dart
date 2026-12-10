@@ -8,7 +8,7 @@ import 'progress_screen.dart';
 import 'training_screen.dart';
 
 // Pantalla principal cuando hay sesión. Tiene una barra de abajo con las 4 secciones de la app:
-// Entrenar (con las rutinas), Plan (la semana con las rutinas, y el calendario), Progreso, Comidas y Perfil.
+// Entrenar (lo que toca hoy), Plan (la semana con las rutinas, y el calendario), Progreso, Comidas y Perfil.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -33,7 +33,14 @@ class _HomeScreenState extends State<HomeScreen> {
       body: IndexedStack(
         index: _index,
         children: [
-          TrainingScreen(reload: _trainingVisits),
+          TrainingScreen(
+            reload: _trainingVisits,
+            // "Ver plan" de Entrenar: lo mismo que tocar Plan en la barra de abajo
+            onOpenPlan: () => setState(() {
+              if (_index != 1) _planVisits++;
+              _index = 1;
+            }),
+          ),
           PlanScreen(reload: _planVisits),
           const ProgressScreen(),
           const MealsScreen(),

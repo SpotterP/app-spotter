@@ -5,6 +5,7 @@
 import 'dart:io';
 
 import 'package:app_spotter/main.dart';
+import 'package:app_spotter/models/workout.dart';
 import 'package:app_spotter/providers/auth_provider.dart';
 import 'package:app_spotter/services/http_client.dart';
 import 'package:app_spotter/screens/session_detail_screen.dart';
@@ -22,10 +23,11 @@ const _e2e = bool.fromEnvironment('E2E');
 
 void main() {
   // ---- La API en memoria: lo justo del backend con el seed (user@example.com y su rutina Pierna) ----
-  const pierna = {
+  // Pierna toca hoy, así que sale en la tarjeta "Hoy toca" de Entrenar
+  final pierna = {
     '_id': 'w-pierna',
     'name': 'Pierna',
-    'days': <String>[],
+    'days': [weekDays[DateTime.now().weekday - 1].$1],
     'exercises': [
       {
         'exercise': {
@@ -217,12 +219,13 @@ void main() {
     await waitFor(tester, find.text('Empezar entrenamiento vacío'));
 
     // Empieza la rutina Pierna
-    await waitFor(tester, find.text('Pierna'));
+    await waitFor(tester, find.text('PIERNA'));
     await tester.pump(const Duration(seconds: 1));
-    final empezar = find.descendant(of: find.widgetWithText(Card, 'Pierna'), matching: find.text('Empezar rutina'));
+    final empezar = find.text('Empezar Pierna');
     await tester.ensureVisible(empezar);
     await tester.tap(empezar);
-    await waitFor(tester, find.text('Sentadilla'));
+    // "Sentadilla" también sale en la tarjeta Hoy toca: se espera a que se abra el entrenamiento
+    await waitFor(tester, find.byTooltip('Minimizar'));
     await tester.pump(const Duration(
         seconds: 1)); // acaba la animación de entrada de la pantalla
 

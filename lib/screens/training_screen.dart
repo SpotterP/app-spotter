@@ -7,22 +7,33 @@ import '../models/pending_session.dart';
 import '../models/progress.dart';
 import '../models/workout.dart';
 import '../providers/auth_provider.dart';
+import '../services/http_client.dart';
 import '../services/pending_session_store.dart';
 import '../services/pending_session_sync.dart';
+import '../services/progress_service.dart';
 import '../services/training_draft_store.dart';
-import '../widgets/routines_section.dart';
+import '../services/workout_service.dart';
+import '../widgets/plan_week_strip.dart';
+import '../widgets/today_card.dart';
+import '../widgets/trained_month.dart';
+import '../widgets/training_header.dart';
+import '../widgets/upcoming_workouts_card.dart';
+import '../widgets/week_goal_card.dart';
+import 'profile_edit_screen.dart';
 import 'training_session_screen.dart';
 
-// Pestaña "Entrenar": empezar un entrenamiento vacío o una de las rutinas, que se gestionan aquí mismo
-// (RoutinesSection). Las asignadas al día de hoy en el calendario salen las primeras.
+// Pestaña "Entrenar": la tarjeta "Hoy toca" con la rutina asignada a hoy (o el entrenamiento vacío si no hay),
+// el objetivo de la semana y los próximos entrenos. Las rutinas se gestionan en Plan.
 // Si hay un entrenamiento a medias sale en la barra de abajo (TrainingBar), y antes de empezar otro se avisa.
 // También enseña los entrenamientos terminados sin red que aún no están en el servidor, y los va subiendo solos:
 // al abrir la pestaña, al volver a la app y cada medio minuto mientras haya alguno esperando.
 class TrainingScreen extends StatefulWidget {
   // Cuántas veces se ha vuelto a la pestaña: al cambiar se piden de nuevo las rutinas
   final int reload;
+  // Se llama al pulsar "Ver plan" (la barra de abajo pasa a Plan)
+  final VoidCallback? onOpenPlan;
 
-  const TrainingScreen({super.key, this.reload = 0});
+  const TrainingScreen({super.key, this.reload = 0, this.onOpenPlan});
 
   @override
   State<TrainingScreen> createState() => _TrainingScreenState();
@@ -35,10 +46,53 @@ class _TrainingScreenState extends State<TrainingScreen> with WidgetsBindingObse
   Timer? _retryTimer;
   // true mientras se está subiendo, para no lanzar dos subidas a la vez
   bool _syncing = false;
+  // Las rutinas del usuario: null mientras llegan por primera vez (o si la petición ha fallado, con _error)
+  List<Workout>? _workouts;
+  String? _error;
+  // Los días entrenados de esta semana (AAAA-MM-DD)
+  Set<String> _trainedDays = {};
+
+  late final DateTime _today = DateTime.now();
+  // El lunes de la semana de hoy
+  late final DateTime _monday = DateTime(_today.year, _today.month, _today.day - (_today.weekday - 1));
+
+  @override
+  void didUpdateWidget(TrainingScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.reload != widget.reload) _loadPlan();
+  }
+
+  // Pide las rutinas y los días entrenados de la semana. Si fallan las rutinas se avisa (no se puede saber qué toca hoy);
+  // si fallan los días, el objetivo sale a cero
+  Future<void> _loadPlan() async {
+    final auth = context.read<AuthProvider>();
+    if (_error != null) setState(() => _error = null);
+
+    try {
+      final workouts = await WorkoutService.myWorkouts(auth);
+      if (mounted) setState(() => _workouts = workouts);
+    } on ApiException catch (e) {
+      // Si ya había rutinas de antes se dejan; si no, sale el error con Reintentar
+      if (mounted && _workouts == null) setState(() => _error = e.message);
+    }
+
+    // Si la semana empieza en un mes y acaba en otro, son dos peticiones
+    final sunday = DateTime(_monday.year, _monday.month, _monday.day + 6);
+    try {
+      final days = <String>{};
+      for (final month in {monthKey(_monday), monthKey(sunday)}) {
+        days.addAll(await ProgressService.trainedDays(auth, month));
+      }
+      if (mounted) setState(() => _trainedDays = days);
+    } on ApiException {
+      // Sin los días, el objetivo sale a cero
+    }
+  }
 
   @override
   void initState() {
     super.initState();
+    _loadPlan();
     WidgetsBinding.instance.addObserver(this);
     // La subida enseña un aviso (ScaffoldMessenger), y eso no se puede pedir dentro de initState: se hace al acabar de pintar
     WidgetsBinding.instance.addPostFrameCallback((_) => _sync());
@@ -165,6 +219,8 @@ class _TrainingScreenState extends State<TrainingScreen> with WidgetsBindingObse
 
     return Card(
       margin: const EdgeInsets.only(bottom: 16),
+      // Banda amarilla tenue
+      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.14),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -189,22 +245,56 @@ class _TrainingScreenState extends State<TrainingScreen> with WidgetsBindingObse
     );
   }
 
+  // El hueco de Hoy toca y Próximos entrenos mientras no hay rutinas: cargando, o el error con Reintentar
+  Widget _planStatus() {
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Center(
+          child: _error == null
+              ? const CircularProgressIndicator()
+              : Column(
+                  children: [
+                    Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                    TextButton(onPressed: _loadPlan, child: const Text('Reintentar')),
+                  ],
+                ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final user = context.watch<AuthProvider>().user;
+    final todayKey = weekDays[_today.weekday - 1].$1;
+    final workouts = _workouts;
+    final todays = (workouts ?? const <Workout>[]).where((w) => w.days.contains(todayKey));
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Entrenar')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          for (final session in _pending) _buildPending(session),
-          FilledButton.icon(
-            onPressed: () => _start(null),
-            icon: const Icon(Icons.add),
-            label: const Text('Empezar entrenamiento vacío'),
-          ),
-          const SizedBox(height: 24),
-          RoutinesSection(reload: widget.reload, onStart: _start),
-        ],
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            TrainingHeader(name: user?.name ?? '', avatarUrl: user?.avatarUrl, today: _today),
+            const SizedBox(height: 16),
+            for (final session in _pending) _buildPending(session),
+            // Mientras no se sepa qué toca hoy no se dice que no toca nada: carga, o el error con Reintentar
+            if (workouts == null) _planStatus(),
+            if (workouts != null) TodayCard(workout: todays.isEmpty ? null : todays.first, onStart: _start),
+            const SizedBox(height: 16),
+            WeekGoalCard(
+              done: _trainedDays.where((d) => d.compareTo(dayKey(_monday)) >= 0 && d.compareTo(dayKey(DateTime(_monday.year, _monday.month, _monday.day + 6))) <= 0).length,
+              goal: user?.weeklyGoal ?? 3,
+              onChange: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProfileEditScreen())),
+            ),
+            if (workouts != null) ...[
+              const SizedBox(height: 16),
+              UpcomingWorkoutsCard(upcoming: upcomingWorkouts(workouts, _today), onOpenPlan: widget.onOpenPlan),
+            ],
+          ],
+        ),
       ),
     );
   }
