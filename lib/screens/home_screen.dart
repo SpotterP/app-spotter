@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 
 import '../widgets/training_bar.dart';
-import 'calendar_screen.dart';
 import 'meals_screen.dart';
+import 'plan_screen.dart';
 import 'profile_screen.dart';
 import 'progress_screen.dart';
 import 'training_screen.dart';
 
 // Pantalla principal cuando hay sesión. Tiene una barra de abajo con las 4 secciones de la app:
-// Entrenar (con las rutinas), Plan (de momento el calendario), Progreso, Comidas y Perfil.
+// Entrenar (con las rutinas), Plan (la semana con las rutinas, y el calendario), Progreso, Comidas y Perfil.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -23,6 +23,8 @@ class _HomeScreenState extends State<HomeScreen> {
   int _trainingVisits = 0;
   // Lo mismo con el Perfil: puede haber un entrenamiento nuevo que enseñar
   int _profileVisits = 0;
+  // Y con Plan: las rutinas pueden haber cambiado en Entrenar
+  int _planVisits = 0;
 
   @override
   Widget build(BuildContext context) {
@@ -32,7 +34,7 @@ class _HomeScreenState extends State<HomeScreen> {
         index: _index,
         children: [
           TrainingScreen(reload: _trainingVisits),
-          const CalendarScreen(),
+          PlanScreen(reload: _planVisits),
           const ProgressScreen(),
           const MealsScreen(),
           ProfileScreen(reload: _profileVisits),
@@ -47,6 +49,7 @@ class _HomeScreenState extends State<HomeScreen> {
             selectedIndex: _index,
             onDestinationSelected: (i) => setState(() {
               if (i == 0 && _index != 0) _trainingVisits++;
+              if (i == 1 && _index != 1) _planVisits++;
               if (i == 4 && _index != 4) _profileVisits++;
               _index = i;
             }),
