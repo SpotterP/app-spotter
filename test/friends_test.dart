@@ -109,14 +109,14 @@ void main() {
       await open(tester);
 
       expect(find.textContaining('Todavía no tienes amigos'), findsOneWidget);
-      expect(find.text('Mis amigas'), findsNothing);
+      expect(find.text('Tus amigos'), findsNothing);
     });
 
     testWidgets('Marta escribe el usuario de Ana, pulsa Añadir y ve la solicitud pendiente', (tester) async {
       await open(tester);
 
-      await tester.enterText(find.widgetWithText(TextField, 'Nombre de usuario'), '@Ana');
-      await tester.tap(find.text('Añadir'));
+      await tester.enterText(find.widgetWithText(TextField, 'Añadir por @usuario'), '@Ana');
+      await tester.tap(find.byTooltip('Añadir'));
       await tester.pumpAndSettle();
 
       expect(called, contains('POST /users/me/friends'));
@@ -124,14 +124,14 @@ void main() {
       expect(find.text('Ana'), findsOneWidget);
       expect(find.text('Pendiente'), findsOneWidget);
       // El campo se queda vacío
-      expect(tester.widget<TextField>(find.widgetWithText(TextField, 'Nombre de usuario')).controller!.text, isEmpty);
+      expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, isEmpty);
     });
 
     testWidgets('un usuario que no existe enseña el aviso', (tester) async {
       await open(tester);
 
-      await tester.enterText(find.widgetWithText(TextField, 'Nombre de usuario'), 'nadie');
-      await tester.tap(find.text('Añadir'));
+      await tester.enterText(find.widgetWithText(TextField, 'Añadir por @usuario'), 'nadie');
+      await tester.tap(find.byTooltip('Añadir'));
       await tester.pumpAndSettle();
 
       expect(find.text('No hay nadie con el nombre de usuario @nadie'), findsOneWidget);
@@ -150,7 +150,7 @@ void main() {
 
       expect(called, contains('POST /users/me/friends/r1/accept'));
       expect(find.text('Solicitudes recibidas'), findsNothing);
-      expect(find.text('Mis amigas'), findsOneWidget);
+      expect(find.text('Tus amigos'), findsOneWidget);
       expect(find.text('Ana'), findsOneWidget);
     });
 
@@ -158,7 +158,9 @@ void main() {
       friends.add({'_id': 'u2', 'name': 'Ana'});
       await open(tester);
 
-      await tester.tap(find.byTooltip('Quitar'));
+      await tester.tap(find.byTooltip('Más opciones'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Quitar'));
       await tester.pumpAndSettle();
       expect(find.text('¿Quieres quitar a Ana de tus amigos?'), findsOneWidget);
 
@@ -198,7 +200,7 @@ void main() {
 
       expect(called, contains('DELETE /users/me/friends/requests/r3'));
       expect(find.text('Carla'), findsNothing);
-      expect(find.text('Mis amigas'), findsNothing);
+      expect(find.text('Tus amigos'), findsNothing);
       expect(find.textContaining('Todavía no tienes amigos'), findsOneWidget);
     });
 
@@ -221,7 +223,9 @@ void main() {
       friends.add({'_id': 'u2', 'name': 'Ana'});
       await open(tester);
 
-      await tester.tap(find.byTooltip('Quitar'));
+      await tester.tap(find.byTooltip('Más opciones'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Quitar'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Cancelar'));
       await tester.pumpAndSettle();
