@@ -75,7 +75,8 @@ Future<dynamic> request(
   return _parseResponse(res);
 }
 
-// Sube un archivo a la API como un formulario con el campo "file" (multipart), con el método que se diga (PUT, POST).
+// Sube un archivo a la API como un formulario con el campo indicado (multipart), con el método que se diga (PUT, POST).
+// El campo se llama "file" salvo que se diga otro (el de estimar comidas por audio es "audio").
 // Devuelve lo mismo que request(): el JSON de la respuesta, o null si no trae cuerpo.
 Future<dynamic> uploadFile(
   String path, {
@@ -83,12 +84,13 @@ Future<dynamic> uploadFile(
   required List<int> bytes,
   required String filename,
   required String contentType,
+  String field = 'file',
   String? token,
 }) async {
   final url = Uri.parse('${Environment.apiUrl}$path');
   final req = http.MultipartRequest(method, url)
     ..headers['Accept'] = 'application/json'
-    ..files.add(http.MultipartFile.fromBytes('file', bytes, filename: filename, contentType: MediaType.parse(contentType)));
+    ..files.add(http.MultipartFile.fromBytes(field, bytes, filename: filename, contentType: MediaType.parse(contentType)));
   if (token != null) req.headers['Authorization'] = 'Bearer $token';
 
   http.Response res;
