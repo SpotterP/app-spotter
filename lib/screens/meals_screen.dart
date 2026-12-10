@@ -1,15 +1,22 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
+import 'package:record/record.dart';
 
 import '../models/meal.dart';
 import '../models/meal_estimate.dart';
+import '../models/meal_estimate_audio.dart';
 import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
 import '../services/meal_service.dart';
 import '../utils/calorie_goal.dart';
 import '../utils/meal_math.dart';
+
+// Los estados de la grabación por audio: parado, grabando, subiendo el archivo y con la estimación lista
+enum _AudioState { idle, recording, sending, ready }
 
 // Comidas: el usuario busca un alimento, pone los gramos y la app le dice las calorías.
 // Abajo ve lo que ha comido ese día y el total. Se llega desde el Perfil.
@@ -44,6 +51,18 @@ class _MealsScreenState extends State<MealsScreen> {
   MealEstimate? _estimate;
   List<TextEditingController> _estimateGramControllers = [];
 
+  // La estimación por audio: el recorder, en qué estado está y lo que ha devuelto la API.
+  // Los gramos y la comida de cada alimento se pueden editar antes de guardar, así que se
+  // guardan aparte: _audioItems lleva la franja de cada uno y los controladores, los gramos.
+  AudioRecorder? _recorder;
+  _AudioState _audioState = _AudioState.idle;
+  String? _audioPath;
+  MealEstimateAudio? _audioEstimate;
+  List<MealEstimateAudioItem> _audioItems = [];
+  List<TextEditingController> _audioGramControllers = [];
+  String? _audioError;
+  bool _savingAudio = false;
+
   // Cada búsqueda y cada carga de día suben su número, para ignorar las respuestas que llegan tarde
   int _searchId = 0;
   int _dayId = 0;
@@ -61,6 +80,9 @@ class _MealsScreenState extends State<MealsScreen> {
     _gramsController.dispose();
     _descriptionController.dispose();
     for (final controller in _estimateGramControllers) { controller.dispose(); }
+    for (final controller in _audioGramControllers) { controller.dispose(); }
+    // Si se sale de la pantalla con una grabación en curso, se para (y se suelta el micrófono)
+    _recorder?.dispose();
     super.dispose();
   }
 
@@ -211,6 +233,196 @@ class _MealsScreenState extends State<MealsScreen> {
     }
   }
 
+  // ---------------- Estimación por audio ----------------
+
+  // El micrófono funciona como botón de grabar/parar: si se está grabando, para y sube; si no, empieza
+  Future<void> _toggleAudio() {
+    return _audioState == _AudioState.recording ? _stopAudio() : _startAudio();
+  }
+
+  // Mientras se sube el audio o se guarda la estimación, no se puede empezar otra grabación
+  bool get _audioBusy => _audioState == _AudioState.sending || _savingAudio;
+
+  // Descarta la estimación por audio y sus controladores, para empezar de cero
+  void _clearAudio() {
+    for (final controller in _audioGramControllers) { controller.dispose(); }
+    _audioGramControllers = [];
+    _audioItems = [];
+    _audioEstimate = null;
+    _audioError = null;
+    _audioState = _AudioState.idle;
+  }
+
+  Future<void> _startAudio() async {
+    // Si había una estimación anterior, esta grabación la sustituye
+    _clearAudio();
+
+    final recorder = AudioRecorder();
+    String? path;
+
+    try {
+      // La primera vez abre el diálogo de permiso del micrófono
+      final granted = await recorder.hasPermission();
+      if (!granted) {
+        await recorder.dispose();
+        if (!mounted) return;
+        setState(() => _audioError = 'No has dado permiso para usar el micrófono. Puedes escribir lo que has comido y estimarlo con IA.');
+        return;
+      }
+
+      // El audio se guarda en la carpeta temporal del móvil, como .m4a (AAC)
+      final dir = await getTemporaryDirectory();
+      path = '${dir.path}/spotter-audio-${DateTime.now().millisecondsSinceEpoch}.m4a';
+      await recorder.start(const RecordConfig(encoder: AudioEncoder.aacLc, bitRate: 128000, sampleRate: 44100, numChannels: 1), path: path);
+    } catch (_) {
+      await recorder.dispose();
+      if (!mounted) return;
+      setState(() => _audioError = 'No se ha podido empezar a grabar');
+      return;
+    }
+
+    _recorder = recorder;
+    _audioPath = path;
+    if (!mounted) return;
+    setState(() {
+      _audioState = _AudioState.recording;
+      _audioError = null;
+    });
+  }
+
+  // Para la grabación y sube el audio a la API. Si falla, se queda el mensaje y se puede reintentar
+  Future<void> _stopAudio() async {
+    final recorder = _recorder;
+    if (recorder == null) return;
+    _recorder = null;
+    // La sesión se lee antes de los awaits: el context no se usa después de un hueco async
+    final auth = context.read<AuthProvider>();
+
+    setState(() => _audioState = _AudioState.sending);
+
+    String? path;
+    try {
+      path = await recorder.stop() ?? _audioPath;
+    } catch (_) {
+      // Si parar falla, el archivo a medias no vale: se borra
+      try { if (_audioPath != null) await File(_audioPath!).delete(); } catch (_) {}
+    }
+    await recorder.dispose();
+
+    if (path == null) {
+      if (!mounted) return;
+      setState(() {
+        _audioError = 'No se ha podido terminar de grabar';
+        _audioState = _AudioState.idle;
+      });
+      return;
+    }
+
+    final file = File(path);
+    try {
+      final estimate = await MealService.estimateMealAudio(auth, file);
+      if (!mounted) return;
+      for (final controller in _audioGramControllers) { controller.dispose(); }
+      _audioGramControllers = [for (final item in estimate.items) TextEditingController(text: '${item.grams}')];
+      _audioItems = estimate.items;
+      setState(() {
+        _audioEstimate = estimate;
+        _audioState = _AudioState.ready;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _audioError = _message(e, 'No se ha podido subir el audio');
+        _audioState = _AudioState.idle;
+      });
+    } finally {
+      // El archivo temporal ya no hace falta, se suba o no
+      try { await file.delete(); } catch (_) {}
+    }
+  }
+
+  // Cancela la grabación: el audio se descarta, no se sube ni se guarda
+  Future<void> _cancelAudio() async {
+    final recorder = _recorder;
+    if (recorder == null) return;
+    _recorder = null;
+
+    try {
+      // cancel() para la grabación y borra el archivo
+      await recorder.cancel();
+    } catch (_) {
+      // Si cancel falla, se borra el archivo a mano para no dejarlo tirado
+      try { if (_audioPath != null) await File(_audioPath!).delete(); } catch (_) {}
+    }
+    await recorder.dispose();
+
+    if (!mounted) return;
+    setState(() => _audioState = _AudioState.idle);
+  }
+
+  void _discardAudio() {
+    setState(_clearAudio);
+  }
+
+  // Los gramos que se enseñan de un alimento: los escritos por el usuario, o los sugeridos si no hay ningún número válido
+  int _audioItemGrams(int index) {
+    final item = _audioItems[index];
+    return parseGrams(_audioGramControllers[index].text) ?? item.grams;
+  }
+
+  // Las calorías de un alimento con los gramos que haya (actualizadas al escribir)
+  int _audioItemCalories(int index) {
+    final item = _audioItems[index];
+    return mealCalories(item.food.caloriesPer100g, _audioItemGrams(index));
+  }
+
+  // Lo que suman todos los alimentos de la estimación, con los gramos editados
+  int get _audioTotalCalories {
+    var total = 0;
+    for (var index = 0; index < _audioItems.length; index++) {
+      total += _audioItemCalories(index);
+    }
+    return total;
+  }
+
+  // Guarda la estimación por audio: una llamada por comida (y en tandas de 8 si una comida
+  // pasa de 8 alimentos), con los gramos y la franja revisados por el usuario
+  Future<void> _saveAudioEstimate() async {
+    final items = _audioItems;
+    if (items.isEmpty) return;
+    final grams = _audioGramControllers.map((controller) => parseGrams(controller.text)).toList();
+    if (grams.any((value) => value == null)) {
+      setState(() => _error = 'Revisa las cantidades: deben estar entre 1 y 5000 gramos.');
+      return;
+    }
+
+    setState(() { _savingAudio = true; _error = null; });
+    try {
+      final auth = context.read<AuthProvider>();
+      for (final group in groupEstimateByMealTime(items)) {
+        for (final batch in chunksOf(group.indexes, maxBatchItems)) {
+          await MealService.addBatch(
+            auth,
+            items: [for (final index in batch) items[index]],
+            grams: [for (final index in batch) grams[index]!],
+            date: _date,
+            mealTime: group.time,
+          );
+        }
+      }
+      if (!mounted) return;
+      setState(() { _clearAudio(); _savingAudio = false; });
+      // Vuelve a pedir el día: así el total sale tal cual lo calcula la API
+      await _loadDay();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = _message(e, 'No se ha podido guardar la estimación');
+        _savingAudio = false;
+      });
+    }
+  }
+
   Future<void> _delete(Meal meal) async {
     final auth = context.read<AuthProvider>();
 
@@ -253,10 +465,28 @@ class _MealsScreenState extends State<MealsScreen> {
             maxLength: 500,
             decoration: const InputDecoration(hintText: 'Describe lo que has comido', prefixIcon: Icon(Icons.auto_awesome), border: OutlineInputBorder()),
           ),
-          FilledButton.icon(
-            onPressed: _estimating || _descriptionController.text.trim().length < 3 ? null : _estimateByText,
-            icon: _estimating ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.calculate_outlined),
-            label: Text(_estimating ? 'Buscando referencias fiables…' : 'Estimar con IA'),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: _estimating || _descriptionController.text.trim().length < 3 ? null : _estimateByText,
+                  icon: _estimating ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.calculate_outlined),
+                  label: Text(_estimating ? 'Buscando referencias fiables…' : 'Estimar con IA'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              // Micrófono: grabar un audio y estimar las calorías con IA
+              IconButton(
+                onPressed: _audioBusy ? null : _toggleAudio,
+                icon: _audioState == _AudioState.sending
+                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                    : Icon(_audioState == _AudioState.recording ? Icons.stop_circle_outlined : Icons.mic),
+                tooltip: _audioState == _AudioState.recording ? 'Parar de grabar' : 'Grabar un audio',
+                style: _audioState == _AudioState.recording
+                    ? IconButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error)
+                    : null,
+              ),
+            ],
           ),
           if (_estimate != null) ...[
             const SizedBox(height: 8),
@@ -279,6 +509,44 @@ class _MealsScreenState extends State<MealsScreen> {
               const SizedBox(height: 8),
               FilledButton(onPressed: _saving ? null : _saveEstimate, child: const Text('Guardar estimación')),
             ]))),
+          ],
+          // La grabación por audio: estado, error y estimación
+          if (_audioState == _AudioState.recording) ...[
+            const SizedBox(height: 8),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  children: [
+                    Icon(Icons.mic, color: Theme.of(context).colorScheme.error),
+                    const SizedBox(width: 8),
+                    const Expanded(child: Text('Grabando… cuando termines, toca el botón de parar')),
+                    TextButton(onPressed: _cancelAudio, child: const Text('Cancelar')),
+                  ],
+                ),
+              ),
+            ),
+          ],
+          if (_audioState == _AudioState.sending) ...[
+            const SizedBox(height: 8),
+            const Card(
+              child: Padding(
+                padding: EdgeInsets.all(12),
+                child: Row(
+                  children: [
+                    SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+                    SizedBox(width: 12),
+                    Expanded(child: Text('Enviando el audio…')),
+                  ],
+                ),
+              ),
+            ),
+          ],
+          if (_audioEstimate != null) _audioEstimateCard(),
+          if (_audioError != null) ...[
+            const SizedBox(height: 8),
+            Text(_audioError!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            TextButton(onPressed: _audioBusy ? null : _startAudio, child: const Text('Reintentar')),
           ],
           const SizedBox(height: 16),
           const Text('O busca en el catálogo'),
@@ -311,6 +579,79 @@ class _MealsScreenState extends State<MealsScreen> {
           else if (_data != null) ..._dayList(_data!),
         ],
       ),
+    );
+  }
+
+  // La estimación por audio: lo que se ha entendido, los alimentos agrupados por comida (con
+  // los gramos y la comida editables) y el total del día. Todo aproximado: se revisa antes de guardar.
+  Widget _audioEstimateCard() {
+    final estimate = _audioEstimate!;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Estimación por audio (aproximada)', style: TextStyle(fontWeight: FontWeight.bold)),
+            if (estimate.transcription.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text('He entendido: «${estimate.transcription}»', style: const TextStyle(fontStyle: FontStyle.italic)),
+            ],
+            const SizedBox(height: 6),
+            Text('Revisa los gramos y la comida de cada alimento antes de guardar', style: Theme.of(context).textTheme.bodySmall),
+            for (final group in groupEstimateByMealTime(_audioItems)) ...[
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Text(
+                  '${mealTimeLabel(group.time)} · ${group.indexes.fold<int>(0, (sum, index) => sum + _audioItemCalories(index))} kcal',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+              ),
+              for (final index in group.indexes) _audioItemRow(index),
+            ],
+            const SizedBox(height: 12),
+            Text('Total aproximado del día: $_audioTotalCalories kcal', style: const TextStyle(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                FilledButton(onPressed: _savingAudio ? null : _saveAudioEstimate, child: Text(_savingAudio ? 'Guardando…' : 'Guardar estimación')),
+                const SizedBox(width: 8),
+                OutlinedButton(onPressed: _savingAudio ? null : _discardAudio, child: const Text('Descartar')),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // Un alimento de la estimación por audio: nombre, gramos editables y la comida a la que va
+  Widget _audioItemRow(int index) {
+    final item = _audioItems[index];
+    return Column(
+      key: ValueKey('audio-item-$index'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(item.food.name),
+          subtitle: Text('${_audioItemGrams(index)} g · ${_audioItemCalories(index)} kcal aprox.'),
+        ),
+        TextField(
+          controller: _audioGramControllers[index],
+          keyboardType: TextInputType.number,
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(labelText: 'Gramos de ${item.food.name}', border: const OutlineInputBorder()),
+        ),
+        const SizedBox(height: 8),
+        DropdownButtonFormField<String>(
+          initialValue: item.mealTime,
+          decoration: const InputDecoration(labelText: 'Comida', border: OutlineInputBorder()),
+          items: [for (final time in mealTimes) DropdownMenuItem(value: time, child: Text(mealTimeLabel(time)))],
+          onChanged: (value) => setState(() => _audioItems[index] = item.copyWith(mealTime: value ?? 'snack')),
+        ),
+        const SizedBox(height: 8),
+      ],
     );
   }
 
