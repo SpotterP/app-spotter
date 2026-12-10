@@ -15,6 +15,7 @@ import '../widgets/progress_summary_card.dart';
 import '../widgets/session_tile.dart';
 import '../widgets/soreness_card.dart';
 import 'achievements_screen.dart';
+import 'progress_photos_screen.dart';
 
 // Datos de mentira. Solo sirven para dibujar el esqueleto mientras llegan los de verdad
 final _fakeProgress = Progress(
@@ -192,6 +193,17 @@ class _ProgressScreenState extends State<ProgressScreen> {
                         subtitle: const Text('Tus medallas por pesos clave en cada ejercicio'),
                         trailing: const Icon(Icons.chevron_right),
                         onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AchievementsScreen())),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    // Entrada a las fotos de progreso
+                    Card(
+                      child: ListTile(
+                        leading: const Icon(Icons.photo_library_outlined),
+                        title: const Text('Fotos de progreso'),
+                        subtitle: const Text('Sube tus fotos y mira cómo cambias'),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProgressPhotosScreen())),
                       ),
                     ),
                     const SizedBox(height: 16),
