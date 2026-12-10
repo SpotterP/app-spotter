@@ -3,6 +3,8 @@ import 'package:form_builder_validators/form_builder_validators.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
+import '../widgets/google_sign_in_section.dart';
+import '../widgets/spotter_logo.dart';
 import 'reset_password_screen.dart';
 
 // Pantalla para pedir el correo de recuperar la contraseña (POST /auth/forgot-password).
@@ -64,12 +66,14 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             key: _formKey,
             child: Column(
               children: [
+                const SpotterLogo(height: 44),
+                const SizedBox(height: 24),
                 const Text('Escribe tu email y te enviaremos un correo con un enlace y un código para elegir una contraseña nueva.'),
                 const SizedBox(height: 24),
-                TextFormField(
+                AccessField(
+                  label: 'Email',
                   controller: _emailController,
                   keyboardType: TextInputType.emailAddress,
-                  decoration: const InputDecoration(labelText: 'Email', border: OutlineInputBorder()),
                   validator: FormBuilderValidators.transform(
                     (value) => (value ?? '').trim(),
                     FormBuilderValidators.email(errorText: 'Escribe un email válido'),

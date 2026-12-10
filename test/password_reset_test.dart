@@ -2,6 +2,7 @@ import 'package:app_spotter/providers/auth_provider.dart';
 import 'package:app_spotter/screens/login_screen.dart';
 import 'package:app_spotter/services/http_client.dart';
 import 'package:app_spotter/utils/reset_token.dart';
+import 'package:app_spotter/widgets/google_sign_in_section.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -97,6 +98,9 @@ void main() {
   });
 
   // Un login de verdad, con las pantallas encima: el login es la pantalla de inicio
+  // La etiqueta va encima del cuadro (AccessField): se busca el campo que va debajo de ella
+  Finder field(String label) => find.descendant(of: find.widgetWithText(AccessField, label), matching: find.byType(TextFormField));
+
   Future<void> openLogin(WidgetTester tester, AuthProvider auth) async {
     // Una pantalla alta: el formulario de la contraseña nueva es largo y en el móvil se desplaza
     tester.view.physicalSize = const Size(800, 1800);
@@ -114,7 +118,7 @@ void main() {
       final auth = provider((path, body) async => null);
       await openLogin(tester, auth);
 
-      await tester.tap(find.text('¿Has olvidado la contraseña?'));
+      await tester.tap(find.text('He olvidado mi contraseña'));
       await tester.pumpAndSettle();
 
       expect(find.text('Recuperar contraseña'), findsOneWidget);
@@ -123,10 +127,10 @@ void main() {
     testWidgets('con un email mal escrito no llama a la API', (tester) async {
       final auth = provider((path, body) async => null);
       await openLogin(tester, auth);
-      await tester.tap(find.text('¿Has olvidado la contraseña?'));
+      await tester.tap(find.text('He olvidado mi contraseña'));
       await tester.pumpAndSettle();
 
-      await tester.enterText(find.widgetWithText(TextFormField, 'Email'), 'esto-no-es-un-email');
+      await tester.enterText(field('Email'), 'esto-no-es-un-email');
       await tester.tap(find.text('Enviar correo'));
       await tester.pumpAndSettle();
 
@@ -137,10 +141,10 @@ void main() {
     testWidgets('al pedir el correo dice lo mismo exista la cuenta o no, y deja pasar a pegar el código', (tester) async {
       final auth = provider((path, body) async => null);
       await openLogin(tester, auth);
-      await tester.tap(find.text('¿Has olvidado la contraseña?'));
+      await tester.tap(find.text('He olvidado mi contraseña'));
       await tester.pumpAndSettle();
 
-      await tester.enterText(find.widgetWithText(TextFormField, 'Email'), 'nadie@example.com');
+      await tester.enterText(field('Email'), 'nadie@example.com');
       await tester.tap(find.text('Enviar correo'));
       await tester.pumpAndSettle();
 
@@ -155,16 +159,16 @@ void main() {
 
     Future<void> openReset(WidgetTester tester, AuthProvider auth) async {
       await openLogin(tester, auth);
-      await tester.tap(find.text('¿Has olvidado la contraseña?'));
+      await tester.tap(find.text('He olvidado mi contraseña'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Ya tengo el código'));
       await tester.pumpAndSettle();
     }
 
     Future<void> fill(WidgetTester tester, {String code = '', String next = 'seminari8-nueva', String? repeat}) async {
-      await tester.enterText(find.widgetWithText(TextFormField, 'Código del correo'), code.isEmpty ? token : code);
-      await tester.enterText(find.widgetWithText(TextFormField, 'Contraseña nueva'), next);
-      await tester.enterText(find.widgetWithText(TextFormField, 'Repite la contraseña nueva'), repeat ?? next);
+      await tester.enterText(field('Código del correo'), code.isEmpty ? token : code);
+      await tester.enterText(field('Contraseña nueva'), next);
+      await tester.enterText(field('Repite la contraseña nueva'), repeat ?? next);
       await tester.tap(find.widgetWithText(FilledButton, 'Cambiar contraseña'));
       await tester.pumpAndSettle();
     }
@@ -173,8 +177,8 @@ void main() {
       final auth = provider((path, body) async => null);
       await openReset(tester, auth);
 
-      await tester.enterText(find.widgetWithText(TextFormField, 'Contraseña nueva'), 'corta');
-      await tester.enterText(find.widgetWithText(TextFormField, 'Repite la contraseña nueva'), 'otra');
+      await tester.enterText(field('Contraseña nueva'), 'corta');
+      await tester.enterText(field('Repite la contraseña nueva'), 'otra');
       await tester.tap(find.widgetWithText(FilledButton, 'Cambiar contraseña'));
       await tester.pumpAndSettle();
 
@@ -212,7 +216,7 @@ void main() {
       expect(called, ['POST /auth/reset-password']);
       // Las pantallas de recuperar ya no están y se ve el login con su aviso
       expect(find.text('Código del correo'), findsNothing);
-      expect(find.text('Iniciar sesión'), findsWidgets);
+      expect(find.widgetWithText(FilledButton, 'Entrar'), findsOneWidget);
       expect(find.text('Contraseña cambiada. Inicia sesión con la nueva.'), findsOneWidget);
     });
   });

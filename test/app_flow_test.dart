@@ -9,6 +9,7 @@ import 'package:app_spotter/models/workout.dart';
 import 'package:app_spotter/providers/auth_provider.dart';
 import 'package:app_spotter/services/http_client.dart';
 import 'package:app_spotter/screens/session_detail_screen.dart';
+import 'package:app_spotter/widgets/google_sign_in_section.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -193,12 +194,12 @@ void main() {
       tester.pumpWidget(const SizedBox());
 
   Future<void> logIn(WidgetTester tester, String password) async {
-    await waitFor(tester, find.text('Iniciar sesión'));
-    await tester.enterText(
-        find.widgetWithText(TextField, 'Email'), 'user@example.com');
-    await tester.enterText(
-        find.widgetWithText(TextField, 'Contraseña'), password);
-    await tester.tap(find.text('Iniciar sesión'));
+    await waitFor(tester, find.widgetWithText(FilledButton, 'Entrar'));
+    // La etiqueta va encima del cuadro (AccessField): se busca el campo que va debajo de ella
+    Finder field(String label) => find.descendant(of: find.widgetWithText(AccessField, label), matching: find.byType(TextField));
+    await tester.enterText(field('Email'), 'user@example.com');
+    await tester.enterText(field('Contraseña'), password);
+    await tester.tap(find.widgetWithText(FilledButton, 'Entrar'));
     await tester.pump();
   }
 
@@ -302,7 +303,7 @@ void main() {
     await logIn(tester, 'contraseña-mala');
     await waitFor(tester, find.text('Email o contraseña incorrectos'));
 
-    expect(find.text('Iniciar sesión'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Entrar'), findsOneWidget);
     expect(find.text('Empezar entrenamiento vacío'), findsNothing);
 
     await closeApp(tester);
