@@ -261,6 +261,37 @@ void main() {
   });
 
   testWidgets(
+      'la barra de abajo: Entrenar, Plan, Progreso, Comidas y Perfil, sin Calendario, y Comidas se abre sin pasar por Perfil',
+      (tester) async {
+    await openApp(tester);
+    await logIn(tester, 'seminari7');
+    await waitFor(tester, find.text('Empezar entrenamiento vacío'));
+
+    final bar = find.byType(NavigationBar);
+    final labels = tester
+        .widgetList<NavigationDestination>(
+            find.descendant(of: bar, matching: find.byType(NavigationDestination)))
+        .map((d) => d.label)
+        .toList();
+    expect(labels, ['Entrenar', 'Plan', 'Progreso', 'Comidas', 'Perfil']);
+    expect(find.descendant(of: bar, matching: find.text('Calendario')),
+        findsNothing);
+
+    // Comidas desde la barra: la pantalla de Comidas, sin flecha de volver
+    await goToTab(tester, 'Comidas');
+    await waitFor(tester, find.text('Todavía no has apuntado nada este día'));
+    expect(find.byType(BackButton), findsNothing);
+    expect(find.byType(NavigationBar), findsOneWidget);
+
+    // Y Perfil ya no tiene el botón Comidas
+    await goToTab(tester, 'Perfil');
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.widgetWithText(OutlinedButton, 'Comidas'), findsNothing);
+
+    await closeApp(tester);
+  });
+
+  testWidgets(
       'con una contraseña mala se ve el mensaje de error y no pasa de la pantalla de entrada',
       (tester) async {
     await openApp(tester);
