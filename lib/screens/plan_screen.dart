@@ -14,6 +14,7 @@ import '../widgets/plan_day_panel.dart';
 import '../widgets/plan_routine_card.dart';
 import '../widgets/plan_week_strip.dart';
 import '../widgets/routine_dialogs.dart';
+import '../widgets/state_view.dart';
 import '../widgets/trained_month.dart';
 import 'routine_edit_screen.dart';
 import 'template_picker_screen.dart';
@@ -293,15 +294,7 @@ class _PlanScreenState extends State<PlanScreen> {
   }
 
   Widget _errorView() {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-          TextButton(onPressed: _load, child: const Text('Reintentar')),
-        ],
-      ),
-    );
+    return Center(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: StateView.error(message: _error, onRetry: _load)));
   }
 
   // La vista Mes: el calendario y debajo el panel del día elegido
@@ -382,7 +375,18 @@ class _PlanScreenState extends State<PlanScreen> {
           const SizedBox(height: 12),
           // Sin rutinas enseñamos un mensaje en vez de una lista vacía
           if (workouts != null && workouts.isEmpty)
-            const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Center(child: Text('Todavía no tienes rutinas. Crea una para empezar.'))),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: StateView.empty(
+                icon: Icons.fitness_center,
+                title: 'Aún no tienes rutinas',
+                message: 'Crea la primera o copia una plantilla.',
+                actionLabel: 'Nueva rutina',
+                onAction: _creating ? null : _create,
+                secondaryLabel: 'Desde plantilla',
+                onSecondary: _fromTemplate,
+              ),
+            ),
           for (final workout in workouts ?? _fakeWorkouts)
             PlanRoutineCard(
               workout: workout,
@@ -391,7 +395,9 @@ class _PlanScreenState extends State<PlanScreen> {
               onDelete: () => _delete(workout),
               onToggleDay: (day) => _toggleDay(workout, day),
             ),
-          OutlinedButton.icon(onPressed: _creating ? null : _create, icon: const Icon(Icons.add), label: Text(_creating ? 'Creando…' : 'Nueva rutina')),
+          // Sin rutinas el estado vacío ya trae su botón Nueva rutina
+          if (workouts == null || workouts.isNotEmpty)
+            OutlinedButton.icon(onPressed: _creating ? null : _create, icon: const Icon(Icons.add), label: Text(_creating ? 'Creando…' : 'Nueva rutina')),
         ],
       ),
     );

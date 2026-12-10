@@ -83,6 +83,7 @@ void main() {
     expect(find.text('Hoy no toca ninguna rutina'), findsNothing);
     expect(find.text('Aún no tienes entrenos asignados. Asígnalos en Plan.'), findsNothing);
     expect(find.byType(CircularProgressIndicator), findsWidgets);
+    expect(find.text('Cargando'), findsOneWidget);
 
     gate!.complete();
     await tester.pumpAndSettle();
@@ -96,6 +97,7 @@ void main() {
     await open(tester);
 
     expect(find.text('No se pudo conectar'), findsWidgets);
+    expect(find.text('No se ha podido cargar'), findsOneWidget);
     expect(find.text('Reintentar'), findsWidgets);
     expect(find.text('Hoy no toca ninguna rutina'), findsNothing);
     expect(find.text('Aún no tienes entrenos asignados. Asígnalos en Plan.'), findsNothing);
@@ -195,7 +197,21 @@ void main() {
     expect(planOpened, 1);
   });
 
+  testWidgets('sin ninguna rutina sale el estado vacío con Nueva rutina y Desde plantilla', (tester) async {
+    await open(tester);
+
+    expect(find.text('Aún no tienes rutinas'), findsOneWidget);
+    expect(find.text('Crea la primera o copia una plantilla.'), findsOneWidget);
+    expect(find.text('Desde plantilla'), findsOneWidget);
+    expect(find.text('Hoy toca'), findsNothing);
+
+    await tester.tap(find.text('Nueva rutina'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+  });
+
   testWidgets('sin días asignados los próximos entrenos mandan a Plan', (tester) async {
+    workouts = [workout('1', 'Pecho')];
     await open(tester);
 
     expect(find.text('Aún no tienes entrenos asignados. Asígnalos en Plan.'), findsOneWidget);

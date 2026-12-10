@@ -6,6 +6,7 @@ import 'package:app_spotter/models/user.dart';
 import 'package:app_spotter/models/workout.dart';
 import 'package:app_spotter/providers/auth_provider.dart';
 import 'package:app_spotter/screens/plan_screen.dart';
+import 'package:app_spotter/services/http_client.dart';
 import 'package:app_spotter/services/reminder_service.dart';
 import 'package:app_spotter/theme/app_colors.dart';
 import 'package:app_spotter/theme/app_theme.dart';
@@ -23,6 +24,7 @@ void main() {
   late Set<String> trained;
   late List<String> called;
   late List<Object?> puts;
+  late bool failing;
 
   Map<String, dynamic> workout(String id, String name, String category) => {
         '_id': id,
@@ -44,6 +46,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     called = [];
     puts = [];
+    failing = false;
     trained = {};
     workouts = [workout('1', 'Pierna', 'LEGS'), workout('2', 'Torso', 'CHEST')];
   });
@@ -63,13 +66,14 @@ void main() {
 
     final auth = AuthProvider(httpRequest: (path, {method = 'GET', body, token}) async {
       called.add('$method $path');
+      if (failing && path == '/users/me/workouts') throw ApiException('No se pudo conectar', 500);
       if (method == 'PUT') {
         puts.add(body!['days']);
         final id = path.split('/').last;
         final w = workouts.firstWhere((w) => w['_id'] == id);
         w['days'] = List<String>.from(body['days'] as List);
       }
-      return {'workouts': workouts, 'workout': workouts.first, 'days': trained.toList(), 'sessions': <dynamic>[]};
+      return {'workouts': workouts, 'workout': workouts.isEmpty ? null : workouts.first, 'days': trained.toList(), 'sessions': <dynamic>[]};
     });
     auth.user = User(id: 'u1', name: 'Marta', email: 'marta@example.com', role: 'USER');
     auth.token = 't';
@@ -111,6 +115,35 @@ void main() {
     final box = tester.widget<Container>(find.byKey(Key('strip-$today'))).decoration as BoxDecoration;
     expect(box.border!.top.color, AppColors.spot);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('sin rutinas sale el estado vacío con Nueva rutina y Desde plantilla, sin el botón de abajo repetido', (tester) async {
+    workouts = [];
+    await open(tester);
+
+    expect(find.text('Aún no tienes rutinas'), findsOneWidget);
+    expect(find.text('Crea la primera o copia una plantilla.'), findsOneWidget);
+    expect(find.text('Desde plantilla'), findsOneWidget);
+    expect(find.text('Nueva rutina'), findsOneWidget);
+
+    await tester.tap(find.text('Nueva rutina'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+  });
+
+  testWidgets('si fallan las rutinas sale el error con Reintentar, y reintentar las carga', (tester) async {
+    failing = true;
+    await open(tester);
+
+    expect(find.text('No se ha podido cargar'), findsOneWidget);
+    expect(find.text('No se pudo conectar'), findsOneWidget);
+
+    failing = false;
+    await tester.tap(find.text('Reintentar'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('No se ha podido cargar'), findsNothing);
+    expect(find.text('PIERNA'), findsWidgets);
   });
 
   testWidgets('cada rutina sale en su tarjeta con sus ejercicios, series y músculos', (tester) async {

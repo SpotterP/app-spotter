@@ -14,12 +14,15 @@ import '../services/progress_service.dart';
 import '../services/training_draft_store.dart';
 import '../services/workout_service.dart';
 import '../widgets/plan_week_strip.dart';
+import '../widgets/routine_dialogs.dart';
+import '../widgets/state_view.dart';
 import '../widgets/today_card.dart';
 import '../widgets/trained_month.dart';
 import '../widgets/training_header.dart';
 import '../widgets/upcoming_workouts_card.dart';
 import '../widgets/week_goal_card.dart';
 import 'profile_edit_screen.dart';
+import 'template_picker_screen.dart';
 import 'training_session_screen.dart';
 
 // Pestaña "Entrenar": la tarjeta "Hoy toca" con la rutina asignada a hoy (o el entrenamiento vacío si no hay),
@@ -246,23 +249,30 @@ class _TrainingScreenState extends State<TrainingScreen> with WidgetsBindingObse
   }
 
   // El hueco de Hoy toca y Próximos entrenos mientras no hay rutinas: cargando, o el error con Reintentar
-  Widget _planStatus() {
-    return Card(
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Center(
-          child: _error == null
-              ? const CircularProgressIndicator()
-              : Column(
-                  children: [
-                    Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-                    TextButton(onPressed: _loadPlan, child: const Text('Reintentar')),
-                  ],
-                ),
-        ),
-      ),
-    );
+  Widget _planStatus() => _error == null ? const StateView.loading() : StateView.error(message: _error, onRetry: _loadPlan);
+
+  // Pide el nombre y crea la rutina (POST /users/me/workouts); luego recarga
+  Future<void> _createRoutine() async {
+    final name = await askRoutineName(context);
+    if (name == null || !mounted) return;
+
+    final auth = context.read<AuthProvider>();
+    try {
+      await WorkoutService.createMyWorkout(auth, name);
+      await _loadPlan();
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
+  // Abre las plantillas; si se copia una, se avisa y se recarga
+  Future<void> _fromTemplate() async {
+    final workout = await Navigator.of(context).push<Workout>(MaterialPageRoute(builder: (_) => const TemplatePickerScreen()));
+    if (workout == null || !mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('«${workout.name}» copiada a tus rutinas')));
+    await _loadPlan();
   }
 
   @override
@@ -282,14 +292,26 @@ class _TrainingScreenState extends State<TrainingScreen> with WidgetsBindingObse
             for (final session in _pending) _buildPending(session),
             // Mientras no se sepa qué toca hoy no se dice que no toca nada: carga, o el error con Reintentar
             if (workouts == null) _planStatus(),
-            if (workouts != null) TodayCard(workout: todays.isEmpty ? null : todays.first, onStart: _start),
+            if (workouts != null && workouts.isEmpty)
+              StateView.empty(
+                icon: Icons.fitness_center,
+                title: 'Aún no tienes rutinas',
+                message: 'Crea la primera o copia una plantilla.',
+                actionLabel: 'Nueva rutina',
+                onAction: _createRoutine,
+                secondaryLabel: 'Desde plantilla',
+                onSecondary: _fromTemplate,
+              ),
+            // Sin rutinas el entrenamiento vacío sigue a mano, bajo el estado vacío
+            if (workouts != null && workouts.isEmpty) Center(child: TextButton(onPressed: () => _start(null), child: const Text('Empezar entrenamiento vacío'))),
+            if (workouts != null && workouts.isNotEmpty) TodayCard(workout: todays.isEmpty ? null : todays.first, onStart: _start),
             const SizedBox(height: 16),
             WeekGoalCard(
               done: _trainedDays.where((d) => d.compareTo(dayKey(_monday)) >= 0 && d.compareTo(dayKey(DateTime(_monday.year, _monday.month, _monday.day + 6))) <= 0).length,
               goal: user?.weeklyGoal ?? 3,
               onChange: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProfileEditScreen())),
             ),
-            if (workouts != null) ...[
+            if (workouts != null && workouts.isNotEmpty) ...[
               const SizedBox(height: 16),
               UpcomingWorkoutsCard(upcoming: upcomingWorkouts(workouts, _today), onOpenPlan: widget.onOpenPlan),
             ],

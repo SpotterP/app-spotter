@@ -7,6 +7,7 @@ import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
 import '../services/progress_service.dart';
 import '../services/socket_service.dart';
+import '../services/training_draft_store.dart';
 import '../widgets/body_measurements_card.dart';
 import '../widgets/body_weight_card.dart';
 import '../widgets/exercise_stats_panel.dart';
@@ -14,8 +15,10 @@ import '../widgets/muscles_card.dart';
 import '../widgets/progress_summary_card.dart';
 import '../widgets/session_tile.dart';
 import '../widgets/soreness_card.dart';
+import '../widgets/state_view.dart';
 import 'achievements_screen.dart';
 import 'progress_photos_screen.dart';
+import 'training_session_screen.dart';
 
 // Datos de mentira. Solo sirven para dibujar el esqueleto mientras llegan los de verdad
 final _fakeProgress = Progress(
@@ -148,6 +151,15 @@ class _ProgressScreenState extends State<ProgressScreen> {
     }
   }
 
+  // Empieza un entrenamiento vacío; si hay uno a medias, lo continúa en vez de pisarlo
+  Future<void> _startWorkout() async {
+    final userId = context.read<AuthProvider>().user?.id;
+    final draft = userId == null ? null : await TrainingDraftStore.load(userId);
+    if (!mounted) return;
+
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => TrainingSessionScreen(draft: draft)));
+  }
+
   // Clave de filtro de un entrenamiento: su rutina, o 'free' si no tiene
   String _filterKey(TrainingSession session) => session.workoutId ?? 'free';
 
@@ -168,16 +180,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
         actions: [IconButton(icon: const Icon(Icons.refresh), tooltip: 'Actualizar', onPressed: _load)],
       ),
       body: _error != null
-          ? Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-                  const SizedBox(height: 12),
-                  OutlinedButton(onPressed: _load, child: const Text('Reintentar')),
-                ],
-              ),
-            )
+          ? Center(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: StateView.error(message: _error, onRetry: _load)))
           // Mientras cargan se pintan datos de mentira, y Skeletonizer los deja como esqueleto
           : Skeletonizer(
               enabled: loading,
@@ -244,7 +247,14 @@ class _ProgressScreenState extends State<ProgressScreen> {
                   const SizedBox(height: 24),
                   const Text('Entrenamientos', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 8),
-                  if (sessions.isEmpty) const Text('Todavía no has hecho ningún entrenamiento'),
+                  if (sessions.isEmpty)
+                    StateView.empty(
+                      icon: Icons.calendar_today_outlined,
+                      title: 'Todavía no has entrenado',
+                      message: 'Cuando termines un entreno, aparecerá aquí.',
+                      actionLabel: 'Empezar entreno',
+                      onAction: _startWorkout,
+                    ),
                   if (!loading && filterKeys.length > 1)
                     DropdownButton<String?>(
                       isExpanded: true,
