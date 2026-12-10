@@ -32,7 +32,7 @@ void main() {
         calls.add('$method $path');
         return request == null ? null : request(path, method);
       },
-      httpUpload: (path, {method = 'PUT', required bytes, required filename, required contentType, token}) async {
+      httpUpload: (path, {method = 'PUT', required bytes, required filename, required contentType, field = 'file', token}) async {
         calls.add('$method $path $filename $contentType ${bytes.length}');
         tokens.add(token);
         return upload == null ? {'user': userJson()} : upload(token);

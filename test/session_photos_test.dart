@@ -57,7 +57,7 @@ void main() {
           'session': {'photos': [for (final p in stored) {...p}]}
         };
       },
-      httpUpload: (path, {method = 'PUT', required bytes, required filename, required contentType, token}) async {
+      httpUpload: (path, {method = 'PUT', required bytes, required filename, required contentType, field = 'file', token}) async {
         if (offline) throw ApiException('No hay conexión con el servidor', 0);
         calls.add('$method $path $contentType');
         stored.add(photo('nueva'));
