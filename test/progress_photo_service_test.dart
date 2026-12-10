@@ -34,7 +34,7 @@ void main() {
           ]
         };
       },
-      httpUpload: (path, {method = 'PUT', required bytes, required filename, required contentType, token}) async {
+      httpUpload: (path, {method = 'PUT', required bytes, required filename, required contentType, field = 'file', token}) async {
         calls.add('$method $path');
         uploadArgs = {'bytes': bytes, 'filename': filename, 'contentType': contentType, 'token': token};
         return {'photo': json('creada', '2026-04-01T10:00:00.000Z')};

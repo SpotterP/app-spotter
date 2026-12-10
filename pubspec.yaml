@@ -46,6 +46,10 @@ dependencies:
   file_picker: ^13.4.1
   # google_sign_in: la ventana de Google para "Entrar con Google" (da el ID token que comprueba la API)
   google_sign_in: ^7.2.0
+  # record: grabar el audio del micrófono para estimar las calorías de una comida
+  record: ^7.2.0
+  # path_provider: la carpeta temporal del móvil donde se guarda el audio grabado
+  path_provider: ^2.1.6
 
 dev_dependencies:
   flutter_test:

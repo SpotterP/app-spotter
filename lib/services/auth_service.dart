@@ -10,13 +10,15 @@ typedef ApiRequest = Future<dynamic> Function(
   String? token,
 });
 
-// Lo mismo que ApiRequest, para subir un archivo (multipart)
+// Lo mismo que ApiRequest, para subir un archivo (multipart). field: el nombre del campo del
+// formulario ("file" en la foto de perfil, "audio" en la estimación de comidas por audio)
 typedef ApiUpload = Future<dynamic> Function(
   String path, {
   String method,
   required List<int> bytes,
   required String filename,
   required String contentType,
+  String field,
   String? token,
 });
 

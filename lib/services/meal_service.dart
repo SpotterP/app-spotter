@@ -1,5 +1,8 @@
+import 'dart:io';
+
 import '../models/meal.dart';
 import '../models/meal_estimate.dart';
+import '../models/meal_estimate_audio.dart';
 import '../providers/auth_provider.dart';
 
 // Llamadas a la API de los alimentos y las comidas del usuario.
@@ -23,6 +26,24 @@ class MealService {
     final data = await auth.authorizedRequest('/foods?search=$query&limit=$limit');
 
     return (data['foods'] as List).map((f) => Food.fromJson(f as Map<String, dynamic>)).toList();
+  }
+
+  // POST /users/me/meals/estimate-audio. Sube el audio grabado (multipart, campo "audio") y devuelve
+  // lo que la API ha entendido: la transcripción y los alimentos sugeridos con su franja y su token.
+  // No guarda nada. 422 si el audio está vacío o no se entiende, 429 si se pasa del límite y
+  // 503 si el servicio de transcripción no está disponible.
+  static Future<MealEstimateAudio> estimateMealAudio(AuthProvider auth, File audio) async {
+    final bytes = await audio.readAsBytes();
+    final data = await auth.authorizedUpload(
+      '/users/me/meals/estimate-audio',
+      method: 'POST',
+      bytes: bytes,
+      filename: 'audio.m4a',
+      contentType: 'audio/m4a',
+      field: 'audio',
+    );
+
+    return MealEstimateAudio.fromJson(data as Map<String, dynamic>);
   }
 
   // GET /users/me/meals?date=. Las comidas de un día (AAAA-MM-DD) con el total de calorías

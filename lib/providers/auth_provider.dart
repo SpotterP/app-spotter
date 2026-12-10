@@ -406,9 +406,10 @@ class AuthProvider extends ChangeNotifier {
     return _authorized((withToken) => _httpRequest(path, method: method, body: body, token: withToken));
   }
 
-  // Lo mismo, para subir un archivo (PUT /users/me/avatar): con el token de la sesión y, si caduca, renovándolo
-  Future<dynamic> authorizedUpload(String path, {String method = 'PUT', required List<int> bytes, required String filename, required String contentType}) {
-    return _authorized((withToken) => _httpUpload(path, method: method, bytes: bytes, filename: filename, contentType: contentType, token: withToken));
+  // Lo mismo, para subir un archivo (la foto de perfil o el audio de una comida): con el token de
+  // la sesión y, si caduca, renovándolo. field: el nombre del campo del formulario
+  Future<dynamic> authorizedUpload(String path, {String method = 'PUT', required List<int> bytes, required String filename, required String contentType, String field = 'file'}) {
+    return _authorized((withToken) => _httpUpload(path, method: method, bytes: bytes, filename: filename, contentType: contentType, field: field, token: withToken));
   }
 
   // Lo mismo, para descargar un archivo (GET /users/me/export): con el token de la sesión y, si caduca, renovándolo
