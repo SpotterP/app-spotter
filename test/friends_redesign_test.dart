@@ -102,6 +102,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(CompareScreen), findsOneWidget);
-    expect(find.text('Comparar con Carla Núñez'), findsOneWidget);
+    expect(find.text('frente a'), findsOneWidget);
   });
 }

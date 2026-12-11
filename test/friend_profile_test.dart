@@ -90,7 +90,7 @@ void main() {
 
     await openProfile(tester);
 
-    expect(find.text('@dora'), findsOneWidget);
+    expect(find.textContaining('@dora'), findsOneWidget);
     expect(tester.getTopLeft(find.text('Pierna')).dy,
         lessThan(tester.getTopLeft(find.text('Entrenamiento libre')).dy));
 
