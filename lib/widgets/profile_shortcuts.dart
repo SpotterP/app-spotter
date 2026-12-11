@@ -11,24 +11,14 @@ String formatKcal(int kcal) {
   return buffer.toString();
 }
 
-// Los dos accesos del Perfil: Comidas (con las kcal de hoy) y Amigos (con amigos y solicitudes).
-// Un dato null (cargando o sin conexión) no se enseña, pero el acceso sigue funcionando
+// El acceso a Amigos dentro del Perfil (con número de amigos y solicitudes pendientes).
+// Comidas tiene su propia pestaña en la barra inferior, así que aquí no se duplica.
 class ProfileShortcuts extends StatelessWidget {
-  // Lo que se ha comido hoy y el objetivo de calorías al día
-  final int? kcalToday;
-  final int? kcalGoal;
   final int? friends;
   final int? requests;
-  final VoidCallback onMeals;
   final VoidCallback onFriends;
 
-  const ProfileShortcuts({super.key, this.kcalToday, this.kcalGoal, this.friends, this.requests, required this.onMeals, required this.onFriends});
-
-  String get _mealsText {
-    if (kcalToday == null) return 'Lo que comes hoy';
-    final eaten = formatKcal(kcalToday!);
-    return kcalGoal == null ? '$eaten kcal hoy' : '$eaten de ${formatKcal(kcalGoal!)} kcal hoy';
-  }
+  const ProfileShortcuts({super.key, this.friends, this.requests, required this.onFriends});
 
   String get _friendsText {
     if (friends == null) return 'Tus amigos';
@@ -42,19 +32,12 @@ class ProfileShortcuts extends StatelessWidget {
   Widget build(BuildContext context) {
     final pending = requests ?? 0;
 
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: _Shortcut(icon: Icons.restaurant_outlined, title: 'Comidas', subtitle: _mealsText, corner: const Icon(Icons.chevron_right), onTap: onMeals),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: _Shortcut(icon: Icons.group_outlined, title: 'Amigos', subtitle: _friendsText, corner: pending > 0 ? _Badge(pending) : null, onTap: onFriends),
-          ),
-        ],
-      ),
+    return _Shortcut(
+      icon: Icons.group_outlined,
+      title: 'Amigos',
+      subtitle: _friendsText,
+      corner: pending > 0 ? _Badge(pending) : const Icon(Icons.chevron_right),
+      onTap: onFriends,
     );
   }
 }

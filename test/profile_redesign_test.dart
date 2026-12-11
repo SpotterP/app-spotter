@@ -6,7 +6,6 @@ import 'package:app_spotter/models/user.dart';
 import 'package:app_spotter/providers/auth_provider.dart';
 import 'package:app_spotter/providers/theme_provider.dart';
 import 'package:app_spotter/screens/friends_screen.dart';
-import 'package:app_spotter/screens/meals_screen.dart';
 import 'package:app_spotter/screens/profile_screen.dart';
 import 'package:app_spotter/services/http_client.dart';
 import 'package:app_spotter/utils/meal_math.dart';
@@ -116,20 +115,14 @@ void main() {
 
     expect(find.text('—'), findsNWidgets(3));
     expect(find.text('Marta Ruiz'), findsOneWidget);
-    expect(find.text('Comidas'), findsOneWidget);
+    expect(find.text('Comidas'), findsNothing);
     expect(find.text('Amigos'), findsOneWidget);
   });
 
-  testWidgets('el acceso a Comidas enseña las kcal de hoy y abre Comidas', (tester) async {
+  testWidgets('no duplica la tarjeta de Comidas en Perfil (ya tiene pestaña propia)', (tester) async {
     await open(tester);
 
-    expect(called, contains('GET /users/me/meals?date=${dayKey(DateTime.now())}'));
-    expect(find.text('1.450 de 2.200 kcal hoy'), findsOneWidget);
-
-    await tester.tap(find.text('Comidas'));
-    await tester.pumpAndSettle();
-
-    expect(find.byType(MealsScreen), findsOneWidget);
+    expect(find.text('Comidas'), findsNothing);
   });
 
   testWidgets('el acceso a Amigos enseña amigos y solicitudes y abre Amigos', (tester) async {

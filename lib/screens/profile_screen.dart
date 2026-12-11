@@ -9,13 +9,11 @@ import '../services/http_client.dart';
 import '../services/import_service.dart';
 import '../services/local_reminder_notifier.dart';
 import '../services/friend_service.dart';
-import '../services/meal_service.dart';
 import '../services/progress_service.dart';
 import '../services/reminder_service.dart';
 import '../services/workout_service.dart';
 import '../utils/avatar_image.dart';
 import '../utils/initials.dart';
-import '../utils/meal_math.dart';
 import '../widgets/profile_shortcuts.dart';
 import '../widgets/profile_stats.dart';
 import '../widgets/recent_sessions_card.dart';
@@ -23,7 +21,6 @@ import '../widgets/reminder_card.dart';
 import 'change_password_screen.dart';
 import 'delete_account_screen.dart';
 import 'friends_screen.dart';
-import 'meals_screen.dart';
 import 'profile_edit_screen.dart';
 
 // Pantalla de perfil: enseña el nombre y el email del usuario, deja editarlos y cambiar la contraseña, y cerrar la sesión.
@@ -62,7 +59,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
   int? _streakWeeks;
   int? _weeklyGoal;
   int? _sessions;
-  int? _kcalToday;
   int? _friends;
   int? _requests;
 
@@ -100,7 +96,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
         _weeklyGoal = s.weeklyGoal;
       }),
       load(() => ProgressService.progress(auth), (p) => _sessions = p.totalSessions),
-      load(() => MealService.day(auth, dayKey(DateTime.now())), (d) => _kcalToday = d.totalCalories),
       load(() => FriendService.list(auth), (f) {
         _friends = f.friends.length;
         _requests = f.requests.length;
@@ -308,11 +303,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ProfileStats(streakWeeks: _streakWeeks, weeklyGoal: _weeklyGoal ?? user.weeklyGoal, sessions: _sessions),
           const SizedBox(height: 12),
           ProfileShortcuts(
-            kcalToday: _kcalToday,
-            kcalGoal: user.calorieGoal,
             friends: _friends,
             requests: _requests,
-            onMeals: () => _open(const MealsScreen()),
             onFriends: () => _open(const FriendsScreen()),
           ),
           const SizedBox(height: 24),
