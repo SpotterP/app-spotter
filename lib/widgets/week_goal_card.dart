@@ -1,17 +1,22 @@
 import 'package:flutter/material.dart';
 
-// "Esta semana: 2 de 4": los entrenos de la semana frente al objetivo, con una barra de segmentos
-// (un trozo por entreno del objetivo, amarillo los hechos) y el enlace "Cambiar" al objetivo semanal.
+import '../utils/streak_pet.dart';
+
+// "Esta semana: 2 de 4": los entrenos de la semana frente al objetivo, con la mascota y la racha,
+// una barra de segmentos (un trozo por entreno del objetivo, amarillo los hechos) y el enlace "Cambiar".
 class WeekGoalCard extends StatelessWidget {
   final int done;
   final int goal;
   final VoidCallback onChange;
+  // Semanas de racha, para la mascota y la frase de debajo (0 = sin racha)
+  final int weeklyStreak;
 
-  const WeekGoalCard({super.key, required this.done, required this.goal, required this.onChange});
+  const WeekGoalCard({super.key, required this.done, required this.goal, required this.onChange, this.weeklyStreak = 0});
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final stage = petStage(weeklyStreak);
 
     return Card(
       margin: EdgeInsets.zero,
@@ -23,6 +28,13 @@ class WeekGoalCard extends StatelessWidget {
           children: [
             Row(
               children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(color: scheme.surfaceContainerHighest, shape: BoxShape.circle),
+                  child: Center(child: Text(petIcons[stage]!, style: const TextStyle(fontSize: 24))),
+                ),
+                const SizedBox(width: 12),
                 Expanded(child: Text('Esta semana: $done de $goal', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold))),
                 TextButton(onPressed: onChange, child: const Text('Cambiar')),
               ],
@@ -41,6 +53,13 @@ class WeekGoalCard extends StatelessWidget {
                   ),
                 ],
               ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              weeklyStreak == 0
+                  ? 'Cumple tu objetivo esta semana para que nazca tu mascota'
+                  : 'Racha de $weeklyStreak semanas · tu mascota es una ${petNames[stage]}',
+              style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
             ),
           ],
         ),

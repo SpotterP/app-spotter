@@ -3,11 +3,15 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../models/meal.dart';
 import '../models/pending_session.dart';
+import '../models/period_muscles.dart';
 import '../models/progress.dart';
+import '../models/recovery.dart';
 import '../models/workout.dart';
 import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
+import '../services/meal_service.dart';
 import '../services/pending_session_store.dart';
 import '../services/pending_session_sync.dart';
 import '../services/progress_service.dart';
@@ -54,6 +58,9 @@ class _TrainingScreenState extends State<TrainingScreen> with WidgetsBindingObse
   String? _error;
   // Los días entrenados de esta semana (AAAA-MM-DD)
   Set<String> _trainedDays = {};
+  ProgressSummary? _summary;
+  DayMeals? _meals;
+  PeriodMuscles? _muscles;
 
   late final DateTime _today = DateTime.now();
   // El lunes de la semana de hoy
@@ -90,6 +97,25 @@ class _TrainingScreenState extends State<TrainingScreen> with WidgetsBindingObse
     } on ApiException {
       // Sin los días, el objetivo sale a cero
     }
+
+    _loadExtras();
+  }
+
+  // La racha y la mascota, lo comido hoy y la recuperación, para las tarjetitas de debajo del objetivo semanal
+  Future<void> _loadExtras() async {
+    final auth = context.read<AuthProvider>();
+    try {
+      final summary = await ProgressService.summary(auth);
+      if (mounted) setState(() => _summary = summary);
+    } catch (_) {}
+    try {
+      final meals = await MealService.day(auth, dayKey(_today));
+      if (mounted) setState(() => _meals = meals);
+    } catch (_) {}
+    try {
+      final muscles = await ProgressService.muscles(auth, recoveryRange(_today));
+      if (mounted) setState(() => _muscles = muscles);
+    } catch (_) {}
   }
 
   @override
@@ -309,12 +335,158 @@ class _TrainingScreenState extends State<TrainingScreen> with WidgetsBindingObse
             WeekGoalCard(
               done: _trainedDays.where((d) => d.compareTo(dayKey(_monday)) >= 0 && d.compareTo(dayKey(DateTime(_monday.year, _monday.month, _monday.day + 6))) <= 0).length,
               goal: user?.weeklyGoal ?? 3,
+              weeklyStreak: _summary?.weeklyStreak ?? 0,
               onChange: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProfileEditScreen())),
+            ),
+            const SizedBox(height: 16),
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: CaloriesTodayCard(eaten: _meals?.totalCalories, goal: user?.calorieGoal)),
+                  const SizedBox(width: 12),
+                  Expanded(child: RecoveryTodayCard(groups: groupsRecovery(_muscles, _today))),
+                ],
+              ),
             ),
             if (workouts != null && workouts.isNotEmpty) ...[
               const SizedBox(height: 16),
               UpcomingWorkoutsCard(upcoming: upcomingWorkouts(workouts, _today), onOpenPlan: widget.onOpenPlan),
             ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// Tarjetita de calorías de hoy: lo comido de lo que toca, con barra; sin objetivo invita a ponerlo
+class CaloriesTodayCard extends StatelessWidget {
+  final int? eaten;
+  final int? goal;
+
+  const CaloriesTodayCard({super.key, this.eaten, this.goal});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
+    return Card(
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: scheme.outlineVariant)),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('CALORÍAS HOY', style: TextStyle(fontSize: 11, letterSpacing: 0.5, color: scheme.onSurfaceVariant)),
+            const SizedBox(height: 4),
+            if (goal == null)
+              Text('Pon tu objetivo de kcal en el perfil', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant))
+            else ...[
+              Text('${eaten ?? 0} / $goal', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 6),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: LinearProgressIndicator(
+                  value: goal == 0 ? 0 : ((eaten ?? 0) / goal!).clamp(0.0, 1.0),
+                  minHeight: 6,
+                  backgroundColor: scheme.surfaceContainerHighest,
+                  valueColor: AlwaysStoppedAnimation(scheme.primary),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// Tarjetita de recuperación en Entrenar: resume qué grupos están listos y cuáles siguen cargados
+class RecoveryTodayCard extends StatelessWidget {
+  final List<GroupRecovery> groups;
+
+  const RecoveryTodayCard({super.key, required this.groups});
+
+  static const _feminine = {'LEGS', 'BACK'};
+
+  static String _label(GroupRecovery g) {
+    final name = categoryNames[g.category] ?? g.category;
+    final fem = _feminine.contains(g.category);
+    final status = switch (g.state) {
+      RecoveryState.recovered => fem ? 'lista' : 'listo',
+      RecoveryState.loaded => fem ? 'cargada' : 'cargado',
+      RecoveryState.almost => 'casi',
+      RecoveryState.noData => 'sin datos',
+    };
+    return '$name: $status';
+  }
+
+  static Color _dotColor(RecoveryState state, ColorScheme scheme) => switch (state) {
+        RecoveryState.recovered => Colors.green,
+        RecoveryState.loaded => scheme.error,
+        RecoveryState.almost => Colors.orange,
+        RecoveryState.noData => scheme.outlineVariant,
+      };
+
+  // Saca hasta dos grupos con datos: primero uno listo y uno cargado si existen, o los dos primeros activos
+  List<GroupRecovery> _highlights() {
+    final active = groups.where((g) => g.state != RecoveryState.noData).toList();
+    if (active.length <= 2) return active;
+
+    final recovered = active.where((g) => g.state == RecoveryState.recovered).firstOrNull;
+    final loaded = active.where((g) => g.state == RecoveryState.loaded).firstOrNull;
+    final picked = <GroupRecovery>[
+      if (recovered != null) recovered,
+      if (loaded != null) loaded,
+    ];
+    for (final g in active) {
+      if (picked.length >= 2) break;
+      if (!picked.contains(g)) picked.add(g);
+    }
+    return picked;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final items = _highlights();
+
+    return Card(
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: scheme.outlineVariant)),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('RECUPERACIÓN', style: TextStyle(fontSize: 11, letterSpacing: 0.5, color: scheme.onSurfaceVariant)),
+            const SizedBox(height: 6),
+            if (items.isEmpty)
+              Text('Sin entrenos esta semana', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant))
+            else
+              for (var i = 0; i < items.length; i++) ...[
+                if (i > 0) const SizedBox(height: 4),
+                Row(
+                  children: [
+                    Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(color: _dotColor(items[i].state, scheme), shape: BoxShape.circle),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        _label(items[i]),
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
           ],
         ),
       ),
