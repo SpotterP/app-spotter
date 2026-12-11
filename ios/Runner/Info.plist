@@ -53,6 +53,8 @@
 	<string>Spotter necesita ver tus fotos para que puedas elegir tu foto de perfil y las de tus entrenos.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Spotter usa la cámara para que puedas hacer fotos de tus entrenos.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Spotter usa el micrófono para grabar un audio y estimar las calorías de tu comida.</string>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>

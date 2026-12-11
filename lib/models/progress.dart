@@ -60,12 +60,15 @@ class ProgressRecord {
   String displayName([Locale? locale]) => localizedName(name, nameEn, nameCa, locale);
 }
 
-// Lo que se levantó en una semana (repeticiones × peso de todas sus series). weekStart es el lunes de esa semana
+// Lo que se hizo en una semana: lo levantado (repeticiones × peso de todas sus series), los minutos y las repeticiones.
+// weekStart es el lunes de esa semana. Una semana sin entrenar viene con ceros
 class WeekVolume {
   final DateTime weekStart;
   final num volume;
+  final num durationMinutes;
+  final num repetitions;
 
-  WeekVolume({required this.weekStart, required this.volume});
+  WeekVolume({required this.weekStart, required this.volume, this.durationMinutes = 0, this.repetitions = 0});
 }
 
 // Racha, récords y volumen por semana (lo que devuelve GET /users/me/progress/summary)
@@ -104,7 +107,12 @@ class ProgressSummary {
           .toList(),
       // weekStart llega como AAAA-MM-DD: se lee como día local, sin saltar de día por la zona horaria
       weeks: (json['weeks'] as List? ?? [])
-          .map((w) => WeekVolume(weekStart: DateTime.parse(w['weekStart']), volume: w['volume'] ?? 0))
+          .map((w) => WeekVolume(
+                weekStart: DateTime.parse(w['weekStart']),
+                volume: w['volume'] ?? 0,
+                durationMinutes: w['durationMinutes'] ?? 0,
+                repetitions: w['repetitions'] ?? 0,
+              ))
           .toList(),
     );
   }

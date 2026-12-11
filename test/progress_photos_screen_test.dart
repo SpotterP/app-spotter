@@ -45,7 +45,7 @@ void main() {
         }
         return {'photos': [for (final p in stored) {...p}]};
       },
-      httpUpload: (path, {method = 'PUT', required bytes, required filename, required contentType, token}) async {
+      httpUpload: (path, {method = 'PUT', required bytes, required filename, required contentType, field = 'file', token}) async {
         calls.add('$method $path');
         final now = DateTime.now();
         final today = '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';

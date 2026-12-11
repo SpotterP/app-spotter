@@ -11,6 +11,7 @@ import '../services/training_draft_store.dart';
 import '../widgets/body_measurements_card.dart';
 import '../widgets/body_weight_card.dart';
 import '../widgets/exercise_stats_panel.dart';
+import '../widgets/muscle_ranks_card.dart';
 import '../widgets/muscles_card.dart';
 import '../widgets/progress_summary_card.dart';
 import '../widgets/session_detail_stats.dart';
@@ -247,6 +248,10 @@ class _ProgressScreenState extends State<ProgressScreen> {
                     SorenessCard(sessions: sessions),
                   ],
                   if (_section == ProgressSection.fuerza) ...[
+                    if (progress != null) ...[
+                      MuscleRanksCard(refreshKey: progress),
+                      const SizedBox(height: 16),
+                    ],
                     if (progress != null && progress.exercises.any((e) => e.id.isNotEmpty)) ...[
                       ExerciseStatsPanel(exercises: progress.exercises.where((e) => e.id.isNotEmpty).toList(), refreshKey: progress),
                       const SizedBox(height: 16),

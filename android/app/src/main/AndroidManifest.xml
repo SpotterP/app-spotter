@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Permisos: internet (API) y cámara -->
+    <!-- Permisos: internet (API), cámara y micrófono -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Micrófono: grabar un audio para estimar las calorías de una comida -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <!-- Recordatorio de entreno: avisos del móvil. Al reiniciar el móvil se vuelven a programar -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>

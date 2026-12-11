@@ -1,4 +1,5 @@
 import '../models/achievements.dart';
+import '../models/muscle_rank.dart';
 import '../models/period_muscles.dart';
 import '../models/progress.dart';
 import '../providers/auth_provider.dart';
@@ -17,7 +18,7 @@ class ProgressService {
   static Future<ProgressSummary> summary(AuthProvider auth) async {
     final data = await auth.authorizedRequest('/users/me/progress/summary');
 
-    return ProgressSummary.fromJson(data['summary']);
+    return ProgressSummary.fromJson(data['summary'] ?? {});
   }
 
   // GET /users/me/progress/exercises/:id. Récords y evolución del usuario en un ejercicio del catálogo.
@@ -36,6 +37,13 @@ class ProgressService {
     final data = await auth.authorizedRequest('/users/me/progress/muscles?from=$from&to=$to');
 
     return PeriodMuscles.fromJson(data['muscles']);
+  }
+
+  // GET /users/me/progress/muscle-ranks. El rango de fuerza relativa de cada grupo muscular
+  static Future<MuscleRanks> muscleRanks(AuthProvider auth) async {
+    final data = await auth.authorizedRequest('/users/me/progress/muscle-ranks');
+
+    return MuscleRanks.fromJson(data['ranks']);
   }
 
   // GET /users/me/achievements. Por cada ejercicio hecho: los hitos de peso conseguidos y el siguiente

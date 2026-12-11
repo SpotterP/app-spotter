@@ -17,6 +17,7 @@ import '../utils/initials.dart';
 import '../widgets/profile_shortcuts.dart';
 import '../widgets/profile_stats.dart';
 import '../widgets/recent_sessions_card.dart';
+import '../widgets/weekly_bars_card.dart';
 import '../widgets/reminder_card.dart';
 import 'change_password_screen.dart';
 import 'delete_account_screen.dart';
@@ -307,6 +308,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
             requests: _requests,
             onFriends: () => _open(const FriendsScreen()),
           ),
+          const SizedBox(height: 24),
+          // Las horas y las barras por semana
+          WeeklyBarsCard(reload: widget.reload),
           const SizedBox(height: 24),
           // Los últimos entrenamientos, con acceso a todos
           RecentSessionsCard(reload: widget.reload),

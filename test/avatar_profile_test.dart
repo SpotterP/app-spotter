@@ -61,7 +61,7 @@ void main() {
           if (method == 'DELETE') serverAvatar = null;
           return {'user': userJson()};
         },
-        httpUpload: (path, {method = 'PUT', required bytes, required filename, required contentType, token}) async {
+        httpUpload: (path, {method = 'PUT', required bytes, required filename, required contentType, field = 'file', token}) async {
           called.add('$method $path $filename $contentType');
           if (rejectWith != null) throw ApiException(rejectWith!, 422);
           serverAvatar = 'http://localhost:9000/exercise-media/avatar-u1-2.png';
