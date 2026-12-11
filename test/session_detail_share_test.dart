@@ -173,7 +173,7 @@ void main() {
       ),
     ));
 
-    expect(find.text('Pierna'), findsOneWidget);
+    expect(find.text('PIERNA'), findsOneWidget);
     expect(find.byTooltip('Compartir'), findsNothing);
   });
 }

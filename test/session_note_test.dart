@@ -46,9 +46,8 @@ void main() {
     testWidgets('si tiene nota y valoración, se ven', (tester) async {
       await tester.pumpWidget(detail(session(note: 'Me dolió el hombro', rating: 4)));
 
-      expect(find.text('Me dolió el hombro'), findsOneWidget);
-      expect(find.byType(RatingBarIndicator), findsOneWidget);
-      expect(tester.widget<RatingBarIndicator>(find.byType(RatingBarIndicator)).rating, 4);
+      expect(find.textContaining('Me dolió el hombro'), findsOneWidget);
+      expect(find.text('4 de 5'), findsOneWidget);
     });
 
     testWidgets('un entrenamiento antiguo no enseña ni nota ni estrellas, sin errores', (tester) async {
