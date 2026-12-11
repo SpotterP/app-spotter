@@ -254,11 +254,11 @@ void main() {
     // Y abre su detalle: el ejercicio y la serie que apuntó
     await tester.ensureVisible(entreno);
     await tester.tap(entreno);
-    await waitFor(tester, find.text('60 kg ★ Mejor serie'));
     final detalle = find.byType(SessionDetailScreen);
+    await waitFor(tester, detalle);
     expect(find.descendant(of: detalle, matching: find.text('Sentadilla')),
         findsOneWidget);
-    expect(find.descendant(of: detalle, matching: find.text('10')),
+    expect(find.descendant(of: detalle, matching: find.text('60 kg × 10', findRichText: true)),
         findsOneWidget);
 
     await closeApp(tester);
