@@ -35,13 +35,15 @@ class Exercise {
   final String? nameCa;
   // Categoría en inglés: CHEST, BACK, LEGS, SHOULDERS, ARMS, CORE o CARDIO
   final String category;
+  // Músculo concreto si viene informado (si no, se usa la categoría)
+  final String? muscle;
 
   // Dirección de la foto o el GIF, tal como la manda la API. null si el ejercicio no tiene imagen
   final String? mediaUrl;
   // IMAGE o GIF. null si no hay imagen
   final String? mediaType;
 
-  Exercise({required this.id, required this.name, this.nameEn, this.nameCa, this.category = '', this.mediaUrl, this.mediaType});
+  Exercise({required this.id, required this.name, this.nameEn, this.nameCa, this.category = '', this.muscle, this.mediaUrl, this.mediaType});
 
   // El nombre para enseñar, en el idioma del móvil (o en el indicado)
   String displayName([Locale? locale]) => localizedName(name, nameEn, nameCa, locale);
@@ -56,6 +58,7 @@ class Exercise {
       nameEn: json['nameEn'] as String?,
       nameCa: json['nameCa'] as String?,
       category: json['category'] ?? '',
+      muscle: json['muscle'] as String?,
       mediaUrl: json['mediaUrl'] as String?,
       mediaType: json['mediaType'] as String?,
     );

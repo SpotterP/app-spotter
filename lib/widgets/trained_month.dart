@@ -19,7 +19,28 @@ String routineAbbreviation(String name) {
   return clean.length <= 3 ? clean : clean.substring(0, 3);
 }
 
-// Un mes del calendario de Plan: flechas, mes y año, cuántos entrenos van, y la rejilla L–D con fichas cuadradas.
+// Días del mes ya pasados sin entreno (en meses futuros devuelve 0)
+int restDaysInMonth(DateTime month, Set<String> trainedDays, DateTime? today) {
+  final daysInMonth = DateTime(month.year, month.month + 1, 0).day;
+  final int elapsed;
+  if (today == null) {
+    elapsed = daysInMonth;
+  } else if (month.year > today.year || (month.year == today.year && month.month > today.month)) {
+    elapsed = 0;
+  } else if (month.year == today.year && month.month == today.month) {
+    elapsed = today.day;
+  } else {
+    elapsed = daysInMonth;
+  }
+
+  var rest = 0;
+  for (var d = 1; d <= elapsed; d++) {
+    if (!trainedDays.contains(dayKey(DateTime(month.year, month.month, d)))) rest++;
+  }
+  return rest;
+}
+
+// Un mes del calendario de Plan: flechas, mes y año, las tres cifras (Entrenos, Racha, Descanso) y la rejilla L–D.
 // Cada día es uno de estos estados: entrenado (fondo amarillo tenue y texto amarillo), planificado (borde discontinuo,
 // porque su día de la semana tiene rutina), hoy (relleno amarillo) o sin nada. Los días de otros meses salen en gris.
 // Los días entrenados vienen como AAAA-MM-DD. Si hay un error, se enseña el mensaje en vez de un calendario sin marcas.
@@ -29,6 +50,8 @@ class TrainedMonth extends StatelessWidget {
   // Las rutinas, para saber qué días están planificados y poner su abreviatura
   final List<Workout> workouts;
   final DateTime? today;
+  // Racha semanal del resumen de progreso
+  final int weeklyStreak;
   // El día elegido (AAAA-MM-DD), que se marca con un borde amarillo
   final String? selected;
   final ValueChanged<DateTime>? onSelect;
@@ -44,6 +67,7 @@ class TrainedMonth extends StatelessWidget {
     required this.onNext,
     this.workouts = const [],
     this.today,
+    this.weeklyStreak = 0,
     this.selected,
     this.onSelect,
     this.error,
@@ -94,22 +118,35 @@ class TrainedMonth extends StatelessWidget {
               )
             else ...[
               const SizedBox(height: 12),
-              // Solo la cifra que da la API: entrenos hechos sobre los previstos. La racha y el descanso no se
-              // pueden sacar de lo que devuelve (solo trae los días del mes que se ve), así que se omiten
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: scheme.outlineVariant)),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('ENTRENOS', style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant)),
-                    Text.rich(TextSpan(children: [
-                      TextSpan(text: '$done', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
-                      TextSpan(text: ' / ${counted.length}', style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant)),
-                    ])),
-                  ],
-                ),
+              Row(
+                children: [
+                  Expanded(
+                    child: _statBox(
+                      context,
+                      label: 'ENTRENOS',
+                      value: '$done',
+                      suffix: ' / ${counted.length}',
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _statBox(
+                      context,
+                      label: 'RACHA',
+                      value: '$weeklyStreak',
+                      suffix: ' sem',
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _statBox(
+                      context,
+                      label: 'DESCANSO',
+                      value: '${restDaysInMonth(month, trainedDays, today)}',
+                      suffix: restDaysInMonth(month, trainedDays, today) == 1 ? ' día' : ' días',
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 12),
               Row(
@@ -130,6 +167,29 @@ class TrainedMonth extends StatelessWidget {
             ],
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _statBox(BuildContext context, {required String label, required String value, required String suffix}) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: scheme.outlineVariant)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10, color: scheme.onSurfaceVariant)),
+          const SizedBox(height: 2),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text.rich(TextSpan(children: [
+              TextSpan(text: value, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+              TextSpan(text: suffix, style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
+            ])),
+          ),
+        ],
       ),
     );
   }

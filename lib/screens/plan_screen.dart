@@ -52,6 +52,7 @@ class _PlanScreenState extends State<PlanScreen> {
   late DateTime _month = DateTime(_today.year, _today.month);
   Set<String> _monthTrained = {};
   String? _monthError;
+  int _weeklyStreak = 0;
   late DateTime _selected = DateTime(_today.year, _today.month, _today.day);
 
   // El lunes de la semana de hoy
@@ -111,6 +112,11 @@ class _PlanScreenState extends State<PlanScreen> {
     } on ApiException {
       // Sin los días entrenados la semana se ve igual, solo que sin los checks
     }
+
+    try {
+      final summary = await ProgressService.summary(auth);
+      if (mounted) setState(() => _weeklyStreak = summary.weeklyStreak);
+    } catch (_) {}
   }
 
   // Pide los días entrenados del mes que se ve (GET /users/me/sessions/days)
@@ -314,6 +320,7 @@ class _PlanScreenState extends State<PlanScreen> {
             trainedDays: _monthTrained,
             workouts: workouts ?? [],
             today: _today,
+            weeklyStreak: _weeklyStreak,
             selected: dayKey(_selected),
             error: _monthError,
             onSelect: (date) => setState(() => _selected = date),

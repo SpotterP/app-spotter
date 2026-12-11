@@ -152,7 +152,7 @@ void main() {
     expect(find.text('TUS RUTINAS'), findsOneWidget);
     expect(find.text('PIERNA'), findsOneWidget);
     expect(find.text('TORSO'), findsOneWidget);
-    expect(find.text('2 ejercicios · 7 series'), findsNWidgets(2));
+    expect(find.text('2 ejercicios · 7 series · ~20 min'), findsNWidgets(2));
     expect(find.text('Pecho'), findsOneWidget);
   });
 

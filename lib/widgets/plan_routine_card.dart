@@ -6,6 +6,29 @@ import '../models/workout.dart';
 import 'body_figure.dart';
 import 'plan_week_strip.dart';
 
+// Duración estimada de una rutina en minutos: regla fija de 3 min por serie (1 min de serie + 2 min de descanso),
+// redondeada al múltiplo de 5 más cercano (mínimo 5 min si tiene al menos una serie).
+int estimatedRoutineMinutes(Workout workout) {
+  final sets = workout.exercises.fold<int>(0, (sum, e) => sum + e.sets);
+  if (sets <= 0) return 0;
+  return ((sets * 3) / 5).round().clamp(1, 999) * 5;
+}
+
+// Músculos que trabaja la rutina, sin repetir y en orden: usa el músculo concreto del ejercicio si viene informado,
+// y si no, cae al nombre de su grupo muscular.
+List<String> routineMuscles(Workout workout) {
+  final seen = <String>{};
+  final result = <String>[];
+  for (final e in workout.exercises) {
+    final raw = e.exercise.muscle?.trim();
+    final label = (raw != null && raw.isNotEmpty)
+        ? raw
+        : (e.exercise.category.isNotEmpty ? (categoryNames[e.exercise.category] ?? e.exercise.category) : '');
+    if (label.isNotEmpty && seen.add(label)) result.add(label);
+  }
+  return result;
+}
+
 // Una rutina en Plan: su figura con los músculos que trabaja en amarillo, el nombre, lo que tiene, los botones de
 // empezar y editar, y abajo los siete días con los asignados marcados. Tocar un día lo asigna o lo quita.
 class PlanRoutineCard extends StatelessWidget {
@@ -29,10 +52,13 @@ class PlanRoutineCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final sets = workout.exercises.fold<int>(0, (sum, e) => sum + e.sets);
-    // Los grupos que trabaja, en el orden en que salen sus ejercicios, sin repetir
+    final mins = estimatedRoutineMinutes(workout);
+    // Los grupos que trabaja para pintar la figura
     final groups = {for (final e in workout.exercises) if (e.exercise.category.isNotEmpty) e.exercise.category};
-    // La duración (~60 min) no se enseña: no hay de dónde calcularla (la rutina no guarda descansos ni tiempos)
-    final summary = workout.exercises.isEmpty ? 'Sin ejercicios todavía' : '${workout.exercises.length} ejercicios · $sets series';
+    final muscles = routineMuscles(workout);
+    final summary = workout.exercises.isEmpty
+        ? 'Sin ejercicios todavía'
+        : '${workout.exercises.length} ejercicios · $sets series · ~$mins min';
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
@@ -59,7 +85,7 @@ class PlanRoutineCard extends StatelessWidget {
                       Wrap(
                         spacing: 6,
                         runSpacing: 6,
-                        children: [for (final g in groups) Chip(visualDensity: VisualDensity.compact, label: Text(categoryNames[g] ?? g, style: const TextStyle(fontSize: 12)))],
+                        children: [for (final m in muscles) Chip(visualDensity: VisualDensity.compact, label: Text(m, style: const TextStyle(fontSize: 12)))],
                       ),
                     ],
                   ),
