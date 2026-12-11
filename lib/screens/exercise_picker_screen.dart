@@ -191,6 +191,7 @@ class _ExercisePickerScreenState extends State<ExercisePickerScreen> {
     return ListTile(
       dense: true,
       visualDensity: VisualDensity.compact,
+      leading: ExerciseThumbnail(exercise: exercise),
       title: Text(exercise.displayName()),
       subtitle: Text(_categoryLabel(exercise.category)),
       // Los que ya están en la rutina salen con un check y no se pueden volver a elegir

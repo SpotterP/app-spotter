@@ -303,4 +303,10 @@ void main() {
 
     expect((chosen as dynamic).name, 'Sentadilla 2');
   });
+
+  testWidgets('cada ejercicio de la lista enseña su miniatura fija sin tener que abrirlo', (tester) async {
+    await openPicker(tester, loggedIn((path) async => apiResponse(path), []));
+
+    expect(find.byType(ExerciseThumbnail), findsWidgets);
+  });
 }
