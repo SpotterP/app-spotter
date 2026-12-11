@@ -1,6 +1,7 @@
 import 'package:app_spotter/models/user.dart';
 import 'package:app_spotter/providers/auth_provider.dart';
 import 'package:app_spotter/screens/routine_edit_screen.dart';
+import 'package:app_spotter/widgets/body_figure.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -96,5 +97,12 @@ void main() {
     expect(exercises.length, 1);
     expect(exercises.single['exercise'], 'e1');
     expect(exercises.single['sets'], 5);
+  });
+
+  testWidgets('enseña la figura grande de músculos que trabaja la rutina', (tester) async {
+    await open(tester, ['Sentadilla', 'Prensa']);
+
+    expect(find.text('Músculos que trabaja'), findsOneWidget);
+    expect(find.byType(BodyFigure), findsOneWidget);
   });
 }

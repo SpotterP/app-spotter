@@ -21,9 +21,10 @@ List<String> routineMuscles(Workout workout) {
   final result = <String>[];
   for (final e in workout.exercises) {
     final raw = e.exercise.muscle?.trim();
+    final cat = e.exercise.category.trim().toUpperCase();
     final label = (raw != null && raw.isNotEmpty)
         ? raw
-        : (e.exercise.category.isNotEmpty ? (categoryNames[e.exercise.category] ?? e.exercise.category) : '');
+        : (cat.isNotEmpty ? (categoryNames[cat] ?? e.exercise.category) : '');
     if (label.isNotEmpty && seen.add(label)) result.add(label);
   }
   return result;
@@ -53,8 +54,8 @@ class PlanRoutineCard extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final sets = workout.exercises.fold<int>(0, (sum, e) => sum + e.sets);
     final mins = estimatedRoutineMinutes(workout);
-    // Los grupos que trabaja para pintar la figura
-    final groups = {for (final e in workout.exercises) if (e.exercise.category.isNotEmpty) e.exercise.category};
+    // Los grupos que trabaja para pintar la figura (normalizados a mayúsculas)
+    final groups = {for (final e in workout.exercises) if (e.exercise.category.trim().isNotEmpty) e.exercise.category.trim().toUpperCase()};
     final muscles = routineMuscles(workout);
     final summary = workout.exercises.isEmpty
         ? 'Sin ejercicios todavía'
@@ -71,8 +72,8 @@ class PlanRoutineCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 SizedBox(
-                  width: 84,
-                  child: BodyFigure(levels: muscleLevels({for (final g in groups) g: 2}), maxWidth: 40, showLabels: false),
+                  width: 100,
+                  child: BodyFigure(levels: muscleLevels({for (final g in groups) g: 3}), maxWidth: 48, showLabels: false),
                 ),
                 const SizedBox(width: 12),
                 Expanded(

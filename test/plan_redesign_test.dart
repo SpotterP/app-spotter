@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:app_spotter/models/body_muscles.dart';
 import 'package:app_spotter/models/workout.dart';
 import 'package:app_spotter/widgets/plan_routine_card.dart';
 import 'package:app_spotter/widgets/trained_month.dart';
@@ -75,6 +76,17 @@ void main() {
       expect(find.text('Cuádriceps'), findsOneWidget);
       expect(find.text('Glúteos'), findsOneWidget);
       expect(find.text('Espalda'), findsOneWidget);
+    });
+
+    test('muscleLevels y routineMuscles normalizan categorías en minúsculas', () {
+      expect(muscleLevels({'legs': 3})['QUADS'], 3);
+      final w = Workout(
+        id: 'w2',
+        name: 'Cardio',
+        days: [],
+        exercises: [WorkoutExercise(exercise: Exercise(id: 'e1', name: 'Bici', category: 'cardio'), sets: 3, reps: 10)],
+      );
+      expect(routineMuscles(w), ['Cardio']);
     });
   });
 }
