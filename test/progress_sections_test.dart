@@ -136,15 +136,23 @@ void main() {
   testWidgets('pestaña Historial y Ver historial enseñan todos los entrenos', (tester) async {
     await open(tester);
 
-    await tester.tap(find.text('Ver historial'));
+    // Desde el chip Historial directamente
+    await tester.ensureVisible(find.text('Historial'));
+    await tester.tap(find.text('Historial'));
     await tester.pump(const Duration(milliseconds: 200));
 
     expect(find.text('Entrenamientos'), findsOneWidget);
     expect(find.text('Espalda y bíceps'), findsOneWidget);
 
+    // Volver a Resumen y entrar desde Ver historial
     await tester.ensureVisible(find.text('Resumen'));
     await tester.tap(find.text('Resumen'));
     await tester.pump(const Duration(milliseconds: 200));
     expect(find.text('Últimos entrenos'), findsOneWidget);
+
+    await tester.tap(find.text('Ver historial'));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('Entrenamientos'), findsOneWidget);
+    expect(find.text('Espalda y bíceps'), findsOneWidget);
   });
 }
