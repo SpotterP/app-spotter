@@ -53,7 +53,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text('No se ha podido cargar'), findsNothing);
-    expect(find.text('Entrenamientos'), findsOneWidget);
+    expect(find.text('Últimos entrenos'), findsOneWidget);
   });
 
   testWidgets('sin entrenamientos sale "Todavía no has entrenado" y Empezar entreno abre uno vacío', (tester) async {

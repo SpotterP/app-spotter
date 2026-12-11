@@ -13,12 +13,25 @@ import '../widgets/body_weight_card.dart';
 import '../widgets/exercise_stats_panel.dart';
 import '../widgets/muscles_card.dart';
 import '../widgets/progress_summary_card.dart';
+import '../widgets/session_detail_stats.dart';
 import '../widgets/session_tile.dart';
 import '../widgets/soreness_card.dart';
 import '../widgets/state_view.dart';
 import 'achievements_screen.dart';
 import 'progress_photos_screen.dart';
 import 'training_session_screen.dart';
+
+// Las cinco secciones de Progreso, en el orden del mockup
+enum ProgressSection {
+  resumen('Resumen'),
+  cuerpo('Cuerpo'),
+  fuerza('Fuerza'),
+  medidas('Medidas'),
+  historial('Historial');
+
+  final String label;
+  const ProgressSection(this.label);
+}
 
 // Datos de mentira. Solo sirven para dibujar el esqueleto mientras llegan los de verdad
 final _fakeProgress = Progress(
@@ -45,12 +58,14 @@ class ProgressScreen extends StatefulWidget {
 
 class _ProgressScreenState extends State<ProgressScreen> {
   Progress? _progress;
+  ProgressSummary? _summary;
   List<TrainingSession> _sessions = [];
   // Nombre de cada rutina por su id, para enseñar la rutina de cada entrenamiento
   Map<String, String> _workoutNames = {};
   String? _error;
   // La rutina elegida para filtrar la lista: null son todas, 'free' son los entrenamientos sin rutina
   String? _filter;
+  ProgressSection _section = ProgressSection.resumen;
 
   // Historial paginado: pide las páginas al backend y las junta sin repetir ni perder sesiones
   SessionsPager? _pager;
@@ -113,6 +128,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
         _loadMoreError = null;
         _error = null;
       });
+      _loadSummary();
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -120,6 +136,15 @@ class _ProgressScreenState extends State<ProgressScreen> {
         _error = e.message;
       });
     }
+  }
+
+  // Pide el resumen (racha, semana y volumen semanal) para la cabecera sin bloquear la carga principal
+  Future<void> _loadSummary() async {
+    final auth = context.read<AuthProvider>();
+    try {
+      final summary = await ProgressService.summary(auth);
+      if (mounted) setState(() => _summary = summary);
+    } catch (_) {}
   }
 
   // Trae la página siguiente del historial. Qué página toca lo decide el backend: el paginador
@@ -173,6 +198,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
     final filterKeys = {for (final session in sessions) _filterKey(session)}.toList();
     final filter = filterKeys.contains(_filter) ? _filter : null;
     final shown = filter == null ? sessions : sessions.where((s) => _filterKey(s) == filter).toList();
+    final userGoal = context.select<AuthProvider, int?>((auth) => auth.user?.weeklyGoal);
 
     return Scaffold(
       appBar: AppBar(
@@ -187,19 +213,28 @@ class _ProgressScreenState extends State<ProgressScreen> {
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
-                  // Entrada a los logros de peso por ejercicio
-                  if (progress != null) ...[
-                    Card(
-                      child: ListTile(
-                        leading: const Icon(Icons.military_tech),
-                        title: const Text('Logros'),
-                        subtitle: const Text('Tus medallas por pesos clave en cada ejercicio'),
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AchievementsScreen())),
-                      ),
-                    ),
+                  _buildHeader(context, userGoal),
+                  const SizedBox(height: 12),
+                  _buildSectionBar(context),
+                  const SizedBox(height: 16),
+                  if (_section == ProgressSection.resumen) ..._buildResumen(context, progress, sessions, userGoal),
+                  if (_section == ProgressSection.cuerpo && progress != null) ...[
+                    MusclesCard(refreshKey: progress),
                     const SizedBox(height: 16),
-                    // Entrada a las fotos de progreso
+                    SorenessCard(sessions: sessions),
+                  ],
+                  if (_section == ProgressSection.fuerza) ...[
+                    if (progress != null && progress.exercises.any((e) => e.id.isNotEmpty)) ...[
+                      ExerciseStatsPanel(exercises: progress.exercises.where((e) => e.id.isNotEmpty).toList(), refreshKey: progress),
+                      const SizedBox(height: 16),
+                    ],
+                    _buildSummary(progress ?? _fakeProgress, sessions),
+                  ],
+                  if (_section == ProgressSection.medidas && progress != null) ...[
+                    const BodyWeightCard(),
+                    const SizedBox(height: 16),
+                    const BodyMeasurementsCard(),
+                    const SizedBox(height: 16),
                     Card(
                       child: ListTile(
                         leading: const Icon(Icons.photo_library_outlined),
@@ -209,109 +244,190 @@ class _ProgressScreenState extends State<ProgressScreen> {
                         onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProgressPhotosScreen())),
                       ),
                     ),
-                    const SizedBox(height: 16),
                   ],
-                  // Arriba del todo: la racha, los récords y el volumen por semana
-                  if (progress != null) ...[
-                    ProgressSummaryCard(
-                      // Si cambia el objetivo semanal se vuelve a pedir el resumen
-                      key: ValueKey(context.select<AuthProvider, int?>((auth) => auth.user?.weeklyGoal)),
-                      refreshKey: progress,
-                      userId: context.read<AuthProvider>().user?.id,
-                    ),
-                    const SizedBox(height: 16),
-                  ],
-                  _buildSummary(progress ?? _fakeProgress, sessions),
-                  // Los músculos: los trabajados esta semana o este mes, o cómo se recupera cada grupo, con un selector
-                  // para ver una figura u otra en el mismo sitio. Se vuelve a pedir cuando se recarga el progreso
-                  if (progress != null) ...[
-                    const SizedBox(height: 16),
-                    MusclesCard(refreshKey: progress),
-                    // Las molestias anotadas en el último mes, con aviso si un grupo duele varios entrenamientos seguidos
-                    const SizedBox(height: 16),
-                    SorenessCard(sessions: sessions),
-                  ],
-                  // Récords y evolución del ejercicio que se elija. refreshKey cambia con cada recarga (por ejemplo
-                  // al guardarse un entrenamiento nuevo), y entonces las estadísticas se vuelven a pedir
-                  if (progress != null && progress.exercises.any((e) => e.id.isNotEmpty)) ...[
-                    const SizedBox(height: 16),
-                    ExerciseStatsPanel(exercises: progress.exercises.where((e) => e.id.isNotEmpty).toList(), refreshKey: progress),
-                  ],
-                  // El peso corporal: apuntar el de hoy y ver cómo cambia
-                  if (progress != null) ...[
-                    const SizedBox(height: 16),
-                    const BodyWeightCard(),
-                    const SizedBox(height: 16),
-                    const BodyMeasurementsCard(),
-                  ],
-                  const SizedBox(height: 24),
-                  const Text('Entrenamientos', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 8),
-                  if (sessions.isEmpty)
-                    StateView.empty(
-                      icon: Icons.calendar_today_outlined,
-                      title: 'Todavía no has entrenado',
-                      message: 'Cuando termines un entreno, aparecerá aquí.',
-                      actionLabel: 'Empezar entreno',
-                      onAction: _startWorkout,
-                    ),
-                  if (!loading && filterKeys.length > 1)
-                    DropdownButton<String?>(
-                      isExpanded: true,
-                      value: filter,
-                      hint: const Text('Rutina'),
-                      items: [
-                        const DropdownMenuItem(value: null, child: Text('Todas las rutinas')),
-                        for (final key in filterKeys)
-                          DropdownMenuItem(
-                            value: key,
-                            child: Text(key == 'free' ? 'Entrenamiento libre' : (_workoutNames[key] ?? 'Rutina borrada')),
-                          ),
-                      ],
-                      onChanged: (value) => setState(() => _filter = value),
-                    ),
-                  for (final session in shown)
-                    SessionTile(session: session, workoutNames: _workoutNames, allSessions: _sessions),
-                  // «Cargar más» solo aparece mientras el backend diga que hay más páginas
-                  if (_pager?.hasMore ?? false) ...[
-                    const SizedBox(height: 8),
-                    if (_loadingMore)
-                      // Mientras carga se dice qué está pasando, para que no parezca que se ha colgado
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 12),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
-                            SizedBox(width: 8),
-                            Text('Cargando más entrenamientos...'),
-                          ],
-                        ),
-                      )
-                    else ...[
-                      if (_loadMoreError != null)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: Text(
-                            _loadMoreError!,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(color: Theme.of(context).colorScheme.error),
-                          ),
-                        ),
-                      Center(
-                        child: OutlinedButton(
-                          onPressed: _loadMore,
-                          child: Text(_loadMoreError == null
-                              ? 'Cargar más entrenamientos'
-                              : 'Reintentar'),
-                        ),
-                      ),
-                    ],
-                  ],
+                  if (_section == ProgressSection.historial)
+                    ..._buildHistory(context, loading: loading, sessions: sessions, filterKeys: filterKeys, filter: filter, shown: shown),
                 ],
               ),
             ),
     );
+  }
+
+  // Las tres cifras de cabecera: Racha, Semana y Volumen semanal
+  Widget _buildHeader(BuildContext context, int? userGoal) {
+    final summary = _summary;
+    final streak = summary?.weeklyStreak ?? 0;
+    final weekDone = summary?.weekSessions ?? 0;
+    final weekGoal = summary?.weeklyGoal ?? userGoal ?? 3;
+    final weekVolume = (summary != null && summary.weeks.isNotEmpty) ? summary.weeks.last.volume : 0;
+
+    return Row(
+      children: [
+        Expanded(child: _headerStat(context, 'RACHA', '$streak sem')),
+        const SizedBox(width: 8),
+        Expanded(child: _headerStat(context, 'SEMANA', '$weekDone de $weekGoal')),
+        const SizedBox(width: 8),
+        Expanded(child: _headerStat(context, 'VOLUMEN', '${formatThousands(weekVolume)} kg')),
+      ],
+    );
+  }
+
+  Widget _headerStat(BuildContext context, String label, String value) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10, color: scheme.onSurfaceVariant)),
+          const SizedBox(height: 2),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(value, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSectionBar(BuildContext context) {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          for (final section in ProgressSection.values) ...[
+            if (section != ProgressSection.values.first) const SizedBox(width: 8),
+            ChoiceChip(
+              label: Text(section.label),
+              selected: _section == section,
+              onSelected: (_) => setState(() => _section = section),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _buildResumen(BuildContext context, Progress? progress, List<TrainingSession> sessions, int? userGoal) {
+    final recent = sessions.take(3).toList();
+    return [
+      if (progress != null) ...[
+        ProgressSummaryCard(
+          key: ValueKey(userGoal),
+          refreshKey: progress,
+          userId: context.read<AuthProvider>().user?.id,
+        ),
+        const SizedBox(height: 16),
+      ],
+      Row(
+        children: [
+          const Expanded(child: Text('Últimos entrenos', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
+          TextButton(
+            onPressed: () => setState(() => _section = ProgressSection.historial),
+            child: const Text('Ver historial'),
+          ),
+        ],
+      ),
+      const SizedBox(height: 8),
+      if (sessions.isEmpty)
+        StateView.empty(
+          icon: Icons.calendar_today_outlined,
+          title: 'Todavía no has entrenado',
+          message: 'Cuando termines un entreno, aparecerá aquí.',
+          actionLabel: 'Empezar entreno',
+          onAction: _startWorkout,
+        )
+      else
+        for (final session in recent) SessionTile(session: session, workoutNames: _workoutNames, allSessions: _sessions),
+      if (progress != null) ...[
+        const SizedBox(height: 16),
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.military_tech),
+            title: const Text('Logros'),
+            subtitle: const Text('Tus medallas por pesos clave en cada ejercicio'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AchievementsScreen())),
+          ),
+        ),
+      ],
+    ];
+  }
+
+  List<Widget> _buildHistory(
+    BuildContext context, {
+    required bool loading,
+    required List<TrainingSession> sessions,
+    required List<String> filterKeys,
+    required String? filter,
+    required List<TrainingSession> shown,
+  }) {
+    return [
+      const Text('Entrenamientos', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+      const SizedBox(height: 8),
+      if (sessions.isEmpty)
+        StateView.empty(
+          icon: Icons.calendar_today_outlined,
+          title: 'Todavía no has entrenado',
+          message: 'Cuando termines un entreno, aparecerá aquí.',
+          actionLabel: 'Empezar entreno',
+          onAction: _startWorkout,
+        ),
+      if (!loading && filterKeys.length > 1)
+        DropdownButton<String?>(
+          isExpanded: true,
+          value: filter,
+          hint: const Text('Rutina'),
+          items: [
+            const DropdownMenuItem(value: null, child: Text('Todas las rutinas')),
+            for (final key in filterKeys)
+              DropdownMenuItem(
+                value: key,
+                child: Text(key == 'free' ? 'Entrenamiento libre' : (_workoutNames[key] ?? 'Rutina borrada')),
+              ),
+          ],
+          onChanged: (value) => setState(() => _filter = value),
+        ),
+      for (final session in shown) SessionTile(session: session, workoutNames: _workoutNames, allSessions: _sessions),
+      if (_pager?.hasMore ?? false) ...[
+        const SizedBox(height: 8),
+        if (_loadingMore)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 12),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                SizedBox(width: 8),
+                Text('Cargando más entrenamientos...'),
+              ],
+            ),
+          )
+        else ...[
+          if (_loadMoreError != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(
+                _loadMoreError!,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ),
+          Center(
+            child: OutlinedButton(
+              onPressed: _loadMore,
+              child: Text(_loadMoreError == null ? 'Cargar más entrenamientos' : 'Reintentar'),
+            ),
+          ),
+        ],
+      ],
+    ];
   }
 
   // El resumen: número de entrenamientos, días entrenados y ejercicios hechos.
