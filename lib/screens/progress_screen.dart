@@ -10,6 +10,7 @@ import '../services/socket_service.dart';
 import '../widgets/body_measurements_card.dart';
 import '../widgets/body_weight_card.dart';
 import '../widgets/exercise_stats_panel.dart';
+import '../widgets/muscle_ranks_card.dart';
 import '../widgets/muscles_card.dart';
 import '../widgets/progress_summary_card.dart';
 import '../widgets/session_tile.dart';
@@ -227,6 +228,9 @@ class _ProgressScreenState extends State<ProgressScreen> {
                     // Las molestias anotadas en el último mes, con aviso si un grupo duele varios entrenamientos seguidos
                     const SizedBox(height: 16),
                     SorenessCard(sessions: sessions),
+                    // El rango de fuerza de cada grupo muscular
+                    const SizedBox(height: 16),
+                    MuscleRanksCard(refreshKey: progress),
                   ],
                   // Récords y evolución del ejercicio que se elija. refreshKey cambia con cada recarga (por ejemplo
                   // al guardarse un entrenamiento nuevo), y entonces las estadísticas se vuelven a pedir
