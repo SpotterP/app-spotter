@@ -17,6 +17,7 @@ import '../widgets/session_detail_stats.dart';
 import '../widgets/session_tile.dart';
 import '../widgets/soreness_card.dart';
 import '../widgets/state_view.dart';
+import '../widgets/trained_month.dart';
 import 'achievements_screen.dart';
 import 'progress_photos_screen.dart';
 import 'training_session_screen.dart';
@@ -66,6 +67,9 @@ class _ProgressScreenState extends State<ProgressScreen> {
   // La rutina elegida para filtrar la lista: null son todas, 'free' son los entrenamientos sin rutina
   String? _filter;
   ProgressSection _section = ProgressSection.resumen;
+  // Calendario compacto de días entrenados en Progreso > Historial
+  late DateTime _calendarMonth = DateTime(DateTime.now().year, DateTime.now().month);
+  Set<String> _calendarDays = {};
 
   // Historial paginado: pide las páginas al backend y las junta sin repetir ni perder sesiones
   SessionsPager? _pager;
@@ -129,6 +133,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
         _error = null;
       });
       _loadSummary();
+      _loadCalendar();
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -145,6 +150,24 @@ class _ProgressScreenState extends State<ProgressScreen> {
       final summary = await ProgressService.summary(auth);
       if (mounted) setState(() => _summary = summary);
     } catch (_) {}
+  }
+
+  // Pide los días entrenados del mes que enseña el calendario compacto de Historial
+  Future<void> _loadCalendar() async {
+    final auth = context.read<AuthProvider>();
+    final month = _calendarMonth;
+    try {
+      final days = await ProgressService.trainedDays(auth, monthKey(month));
+      if (mounted && month == _calendarMonth) setState(() => _calendarDays = days);
+    } catch (_) {}
+  }
+
+  void _changeCalendarMonth(int delta) {
+    setState(() {
+      _calendarMonth = DateTime(_calendarMonth.year, _calendarMonth.month + delta);
+      _calendarDays = {};
+    });
+    _loadCalendar();
   }
 
   // Trae la página siguiente del historial. Qué página toca lo decide el backend: el paginador
@@ -369,6 +392,15 @@ class _ProgressScreenState extends State<ProgressScreen> {
     required List<TrainingSession> shown,
   }) {
     return [
+      TrainedMonth(
+        month: _calendarMonth,
+        trainedDays: _calendarDays,
+        today: DateTime.now(),
+        compact: true,
+        onPrevious: () => _changeCalendarMonth(-1),
+        onNext: () => _changeCalendarMonth(1),
+      ),
+      const SizedBox(height: 16),
       const Text('Entrenamientos', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
       const SizedBox(height: 8),
       if (sessions.isEmpty)

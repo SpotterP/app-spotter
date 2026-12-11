@@ -52,6 +52,8 @@ class TrainedMonth extends StatelessWidget {
   final DateTime? today;
   // Racha semanal del resumen de progreso
   final int weeklyStreak;
+  // true: versión compacta (sin las 3 cifras de cabecera), pensada para Progreso
+  final bool compact;
   // El día elegido (AAAA-MM-DD), que se marca con un borde amarillo
   final String? selected;
   final ValueChanged<DateTime>? onSelect;
@@ -68,6 +70,7 @@ class TrainedMonth extends StatelessWidget {
     this.workouts = const [],
     this.today,
     this.weeklyStreak = 0,
+    this.compact = false,
     this.selected,
     this.onSelect,
     this.error,
@@ -94,78 +97,90 @@ class TrainedMonth extends StatelessWidget {
 
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            Row(
+        padding: EdgeInsets.all(compact ? 12 : 16),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: compact ? 360 : 440),
+            child: Column(
               children: [
-                IconButton.filledTonal(icon: const Icon(Icons.chevron_left), tooltip: 'Mes anterior', onPressed: onPrevious),
-                Expanded(
-                  child: Column(
-                    children: [
-                      Text(_monthNames[month.month - 1].toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800)),
-                      Text('${month.year}', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
-                    ],
-                  ),
-                ),
-                IconButton.filledTonal(icon: const Icon(Icons.chevron_right), tooltip: 'Mes siguiente', onPressed: onNext),
-              ],
-            ),
-            if (error != null)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Text(error!, style: TextStyle(color: scheme.error)),
-              )
-            else ...[
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: _statBox(
-                      context,
-                      label: 'ENTRENOS',
-                      value: '$done',
-                      suffix: ' / ${counted.length}',
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _statBox(
-                      context,
-                      label: 'RACHA',
-                      value: '$weeklyStreak',
-                      suffix: ' sem',
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _statBox(
-                      context,
-                      label: 'DESCANSO',
-                      value: '${restDaysInMonth(month, trainedDays, today)}',
-                      suffix: restDaysInMonth(month, trainedDays, today) == 1 ? ' día' : ' días',
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  for (final letter in dayLetters) Expanded(child: Center(child: Text(letter, style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant)))),
-                ],
-              ),
-              const SizedBox(height: 4),
-              // Los días en filas de siete; los huecos del principio y del final son días de los meses de al lado
-              for (var r = 0; r < rows; r++)
                 Row(
                   children: [
-                    for (var c = 0; c < 7; c++) Expanded(child: _cell(context, DateTime(month.year, month.month, r * 7 + c - blanks + 1))),
+                    IconButton.filledTonal(icon: const Icon(Icons.chevron_left), tooltip: 'Mes anterior', onPressed: onPrevious),
+                    Expanded(
+                      child: Column(
+                        children: [
+                          Text(
+                            _monthNames[month.month - 1].toUpperCase(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: compact ? 20 : 28, fontWeight: FontWeight.w800),
+                          ),
+                          Text('${month.year}', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
+                        ],
+                      ),
+                    ),
+                    IconButton.filledTonal(icon: const Icon(Icons.chevron_right), tooltip: 'Mes siguiente', onPressed: onNext),
                   ],
                 ),
-              const SizedBox(height: 8),
-              _legend(context),
-            ],
-          ],
+                if (error != null)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: Text(error!, style: TextStyle(color: scheme.error)),
+                  )
+                else ...[
+                  if (!compact) ...[
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _statBox(
+                            context,
+                            label: 'ENTRENOS',
+                            value: '$done',
+                            suffix: ' / ${counted.length}',
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: _statBox(
+                            context,
+                            label: 'RACHA',
+                            value: '$weeklyStreak',
+                            suffix: ' sem',
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: _statBox(
+                            context,
+                            label: 'DESCANSO',
+                            value: '${restDaysInMonth(month, trainedDays, today)}',
+                            suffix: restDaysInMonth(month, trainedDays, today) == 1 ? ' día' : ' días',
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      for (final letter in dayLetters) Expanded(child: Center(child: Text(letter, style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant)))),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  // Los días en filas de siete; los huecos del principio y del final son días de los meses de al lado
+                  for (var r = 0; r < rows; r++)
+                    Row(
+                      children: [
+                        for (var c = 0; c < 7; c++) Expanded(child: _cell(context, DateTime(month.year, month.month, r * 7 + c - blanks + 1))),
+                      ],
+                    ),
+                  const SizedBox(height: 8),
+                  _legend(context),
+                ],
+              ],
+            ),
+          ),
         ),
       ),
     );

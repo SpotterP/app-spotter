@@ -6,6 +6,7 @@ import 'package:app_spotter/widgets/body_weight_card.dart';
 import 'package:app_spotter/widgets/exercise_stats_panel.dart';
 import 'package:app_spotter/widgets/muscles_card.dart';
 import 'package:app_spotter/widgets/soreness_card.dart';
+import 'package:app_spotter/widgets/trained_month.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -141,6 +142,7 @@ void main() {
     await tester.tap(find.text('Historial'));
     await tester.pump(const Duration(milliseconds: 200));
 
+    expect(find.byType(TrainedMonth), findsOneWidget);
     expect(find.text('Entrenamientos'), findsOneWidget);
     expect(find.text('Espalda y bíceps'), findsOneWidget);
 
