@@ -5,6 +5,7 @@ import '../models/training.dart';
 import '../services/rest_timer.dart';
 import '../theme/app_colors.dart';
 import 'exercise_media.dart';
+import 'numeric_keypad.dart';
 import 'rest_timer_panel.dart';
 import 'set_table.dart';
 import 'superset_mark.dart';
@@ -15,10 +16,17 @@ class ExerciseTableData {
   final VoidCallback onSetDone;
   final VoidCallback onChanged;
   final RestTimer restTimer;
+  final ValueChanged<NumericKeypadTarget?>? onKeypadTarget;
 
-  const ExerciseTableData({required this.lastSets, required this.onSetDone, required this.onChanged, required this.restTimer});
+  const ExerciseTableData({required this.lastSets, required this.onSetDone, required this.onChanged, required this.restTimer, this.onKeypadTarget});
 
-  Widget table(ActiveExercise exercise) => SetTable(exercise: exercise, lastSets: lastSets, onSetDone: onSetDone, onChanged: onChanged);
+  Widget table(ActiveExercise exercise) => SetTable(
+        exercise: exercise,
+        lastSets: lastSets,
+        onSetDone: onSetDone,
+        onChanged: onChanged,
+        onKeypadTarget: onKeypadTarget,
+      );
 }
 
 // El ejercicio que toca ahora, destacado: "Toca ahora", lo previsto, Ver cómo se hace, el descanso y su tabla

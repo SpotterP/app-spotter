@@ -16,6 +16,7 @@ import '../services/workout_service.dart';
 import '../theme/app_colors.dart';
 import '../widgets/elapsed_time.dart';
 import '../widgets/current_exercise_card.dart';
+import '../widgets/numeric_keypad.dart';
 import '../widgets/record_banner.dart';
 import '../widgets/rest_timer_panel.dart';
 import '../widgets/session_muscles_card.dart';
@@ -58,6 +59,8 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
   late final RestTimer _restTimer;
   // true al salir con el entreno a medias: el temporizador no se para
   bool _minimized = false;
+  // Casilla activa del teclado numérico propio (null cuando está oculto)
+  NumericKeypadTarget? _keypad;
 
   // Lo que hizo la última vez en cada ejercicio de la rutina (la clave es el id del ejercicio)
   final Map<String, List<SessionSet>> _lastTime = {};
@@ -284,6 +287,7 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
         onSetDone: () => _onSetAdded(exercise),
         onChanged: _onSetRemoved,
         restTimer: _restTimer,
+        onKeypadTarget: (target) => setState(() => _keypad = target),
       );
 
   // Las tarjetas de los ejercicios en orden. Los de una misma superserie seguidos van juntos en una sola tarjeta
@@ -375,7 +379,15 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
                 ],
               ),
             ),
-            SafeArea(child: RestTimerPanel(timer: _restTimer)),
+            SafeArea(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  RestTimerPanel(timer: _restTimer),
+                  if (_keypad != null) NumericKeypad(target: _keypad!, onHide: () => setState(() => _keypad = null)),
+                ],
+              ),
+            ),
           ],
         ),
       ),
