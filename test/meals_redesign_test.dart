@@ -134,7 +134,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byIcon(Icons.search), findsOneWidget);
-      expect(find.text('Franja: Cena'), findsOneWidget);
+      expect(find.text('Apuntar comida'), findsOneWidget);
     });
 
     testWidgets('Repetir de ayer copia las comidas de ayer a hoy con sus gramos y franja', (tester) async {

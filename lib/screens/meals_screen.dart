@@ -12,6 +12,7 @@ import '../utils/meal_math.dart';
 import '../widgets/meal_slot_card.dart';
 import '../widgets/meals_ring.dart';
 import '../widgets/state_view.dart';
+import 'add_meal_screen.dart';
 
 // Comidas: el usuario busca un alimento, pone los gramos y la app le dice las calorías.
 // Abajo ve lo que ha comido ese día y el total. Se llega desde el Perfil.
@@ -143,16 +144,17 @@ class _MealsScreenState extends State<MealsScreen> {
     });
   }
 
-  // Enseña el bloque de apuntar (con la franja del + si viene de una) y baja hasta él
-  void _openAdd([String? time]) {
-    setState(() {
-      _adding = true;
-      if (time != null) _mealTime = time;
-    });
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final target = _addKey.currentContext;
-      if (target != null) Scrollable.ensureVisible(target, duration: const Duration(milliseconds: 250));
-    });
+  // Abre la pantalla de Apuntar comida (con la franja del + si viene de una) y recarga el día si guardó algo
+  Future<void> _openAdd([String? time]) async {
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => AddMealScreen(
+          date: _date,
+          initialMealTime: time ?? _mealTime,
+        ),
+      ),
+    );
+    if (saved == true && mounted) await _loadDay();
   }
 
   // Repetir de ayer: copia las comidas del día anterior al que se está viendo

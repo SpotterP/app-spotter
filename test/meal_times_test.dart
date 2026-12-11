@@ -114,12 +114,13 @@ void main() {
       await tester.enterText(find.widgetWithText(TextField, 'Gramos'), gramos);
       await tester.pump();
       if (franja != null) {
-        await tester.tap(find.byType(DropdownButtonFormField<String>));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text(franja).last);
+        await tester.ensureVisible(find.widgetWithText(ChoiceChip, franja));
+        await tester.tap(find.widgetWithText(ChoiceChip, franja));
         await tester.pumpAndSettle();
       }
-      await tester.tap(find.text('Añadir al día'));
+      final saveBtn = find.widgetWithText(FilledButton, 'Guardar en ${(franja ?? 'Merienda').toLowerCase()}');
+      await tester.ensureVisible(saveBtn);
+      await tester.tap(saveBtn);
       await tester.pumpAndSettle();
     }
 
