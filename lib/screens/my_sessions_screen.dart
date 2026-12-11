@@ -5,6 +5,7 @@ import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
 import '../services/progress_service.dart';
 import '../widgets/session_tile.dart';
+import '../widgets/state_view.dart';
 
 // Todos mis entrenamientos, el más reciente primero. Se piden de 20 en 20: al llegar al final salen más
 class MySessionsScreen extends StatefulWidget {
@@ -84,14 +85,15 @@ class _MySessionsScreenState extends State<MySessionsScreen> {
               padding: EdgeInsets.all(16),
               child: Center(child: CircularProgressIndicator()),
             ),
-          if (_error != null) ...[
-            Text(_error!,
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Theme.of(context).colorScheme.error)),
-            TextButton(onPressed: _loadMore, child: const Text('Reintentar')),
-          ],
+          if (_error != null)
+            Center(child: StateView.error(message: _error, onRetry: _loadMore)),
           if (!_loading && _error == null && sessions.isEmpty)
-            const Text('Todavía no has hecho ningún entrenamiento. ¡Anímate a empezar uno!'),
+            Center(
+              child: StateView.empty(
+                title: 'Todavía no has hecho ningún entrenamiento',
+                message: '¡Anímate a empezar uno!',
+              ),
+            ),
         ],
       ),
     );

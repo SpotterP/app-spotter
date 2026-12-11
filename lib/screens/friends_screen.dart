@@ -7,6 +7,7 @@ import '../services/friend_service.dart';
 import '../services/http_client.dart';
 import '../widgets/friend_request_tile.dart';
 import '../widgets/friend_tile.dart';
+import '../widgets/state_view.dart';
 import 'compare_screen.dart';
 import 'friend_profile_screen.dart';
 
@@ -186,7 +187,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
           ],
           const SizedBox(height: 24),
           if (_loading)
-            const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()))
+            const Center(child: StateView.loading())
           else if (data != null) ..._lists(data),
         ],
       ),
@@ -195,7 +196,15 @@ class _FriendsScreenState extends State<FriendsScreen> {
 
   // Las solicitudes y las amigas. Sin nada de eso, un mensaje en vez de las listas vacías
   List<Widget> _lists(FriendsData data) {
-    if (data.isEmpty) return [const Text('Todavía no tienes amigos. Añade a alguien con su nombre de usuario')];
+    if (data.isEmpty)
+      return [
+        Center(
+          child: StateView.empty(
+            title: 'Todavía no tienes amigos',
+            message: 'Añade a alguien con su nombre de usuario',
+          ),
+        ),
+      ];
 
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;

@@ -9,6 +9,7 @@ import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
 import '../services/progress_photo_picker.dart';
 import '../services/progress_photo_service.dart';
+import '../widgets/state_view.dart';
 import 'progress_photo_compare_screen.dart';
 
 // "Fotos de progreso": mis fotos con su fecha (la más reciente primero), subir una de la galería y borrarla
@@ -194,22 +195,21 @@ class _ProgressPhotosScreenState extends State<ProgressPhotosScreen> {
 
     if (_error != null) {
       return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-            const SizedBox(height: 12),
-            OutlinedButton(onPressed: _load, child: const Text('Reintentar')),
-          ],
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: StateView.error(message: _error, onRetry: _load),
         ),
       );
     }
-    if (photos == null) return const Center(child: CircularProgressIndicator());
+    if (photos == null) return const Center(child: StateView.loading());
     if (photos.isEmpty) {
-      return const Center(
+      return Center(
         child: Padding(
-          padding: EdgeInsets.all(24),
-          child: Text('Todavía no tienes fotos. ¡Sube la primera para ver cómo cambias!', textAlign: TextAlign.center),
+          padding: const EdgeInsets.all(24),
+          child: StateView.empty(
+            title: 'Todavía no tienes fotos',
+            message: '¡Sube la primera para ver cómo cambias!',
+          ),
         ),
       );
     }

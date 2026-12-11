@@ -11,6 +11,7 @@ import '../services/meal_service.dart';
 import '../utils/meal_math.dart';
 import '../widgets/meal_slot_card.dart';
 import '../widgets/meals_ring.dart';
+import '../widgets/state_view.dart';
 
 // Comidas: el usuario busca un alimento, pone los gramos y la app le dice las calorías.
 // Abajo ve lo que ha comido ese día y el total. Se llega desde el Perfil.
@@ -414,12 +415,13 @@ class _MealsScreenState extends State<MealsScreen> {
     return [
       const SizedBox(height: 8),
       if (_loadingDay)
-        const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()))
+        const Center(child: StateView.loading())
       else if (data != null) ...[
         Center(child: MealsRing(eaten: data.totalCalories, goal: goal)),
         const SizedBox(height: 4),
         if (data.meals.isNotEmpty) Center(child: Text('Total del día: ${data.totalCalories} kcal', style: Theme.of(context).textTheme.bodySmall)),
-        if (data.meals.isEmpty) const Padding(padding: EdgeInsets.only(top: 8), child: Center(child: Text('Todavía no has apuntado nada este día'))),
+        if (data.meals.isEmpty)
+          Center(child: StateView.empty(title: 'Todavía no has apuntado nada este día')),
         const SizedBox(height: 16),
         for (final time in slotOrder)
           MealSlotCard(
