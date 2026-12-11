@@ -88,12 +88,12 @@ class _TemplatePickerScreenState extends State<TemplatePickerScreen> {
     final scheme = Theme.of(context).colorScheme;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Plantillas de rutina')),
+      appBar: AppBar(title: const Text('Plantillas')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           Text(
-            'Elige una rutina ya hecha y cópiala a tus rutinas. Después la puedes cambiar como quieras.',
+            'Copia una plantilla y se añade a tus rutinas. Después puedes cambiarla como quieras.',
             style: TextStyle(color: scheme.onSurfaceVariant),
           ),
           const SizedBox(height: 16),
@@ -117,16 +117,41 @@ class _TemplatePickerScreenState extends State<TemplatePickerScreen> {
                       child: Padding(
                         padding: const EdgeInsets.all(16),
                         child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Text(template.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                            Row(
+                              children: [
+                                Expanded(child: Text(template.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
+                                Text(
+                                  template.exercises.length == 1 ? '1 ejercicio' : '${template.exercises.length} ejercicios',
+                                  style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+                                ),
+                              ],
+                            ),
                             if (template.description.isNotEmpty) ...[
                               const SizedBox(height: 4),
                               Text(template.description, style: TextStyle(color: scheme.onSurfaceVariant)),
                             ],
-                            const SizedBox(height: 8),
-                            for (final item in template.exercises)
-                              Text('${item.exercise.displayName()} · ${item.sets} × ${item.reps}'),
+                            const SizedBox(height: 10),
+                            for (final item in template.exercises.take(5))
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 4),
+                                child: Row(
+                                  children: [
+                                    Expanded(child: Text(item.exercise.displayName(), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                                    const SizedBox(width: 8),
+                                    Text('${item.sets} × ${item.reps}', style: TextStyle(color: scheme.onSurfaceVariant)),
+                                  ],
+                                ),
+                              ),
+                            if (template.exercises.length > 5)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 2),
+                                child: Text(
+                                  'y ${template.exercises.length - 5} ejercicios más',
+                                  style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+                                ),
+                              ),
                             const SizedBox(height: 12),
                             FilledButton(
                               onPressed: _copying == null && templates != null ? () => _copy(template) : null,
