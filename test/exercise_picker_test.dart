@@ -87,7 +87,7 @@ void main() {
     expect(called, ['/exercises?limit=20&page=1&sort=name&order=asc']);
     expect(find.text('Sentadilla 1'), findsOneWidget);
     // Cada ejercicio enseña su categoría en español
-    expect(find.text('Piernas'), findsWidgets);
+    expect(find.text('Pierna'), findsWidgets);
   });
 
   testWidgets('al llegar al final de la lista carga la página siguiente y no pide de más', (tester) async {
@@ -109,7 +109,7 @@ void main() {
     final called = <String>[];
     await openPicker(tester, loggedIn((path) async => apiResponse(path), called));
 
-    await tester.tap(find.text('Piernas').first);
+    await tester.tap(find.text('Pierna').first);
     await tester.pumpAndSettle();
 
     expect(called.last, '/exercises?limit=20&page=1&sort=name&order=asc&category=LEGS');
@@ -302,5 +302,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect((chosen as dynamic).name, 'Sentadilla 2');
+  });
+
+  testWidgets('cada ejercicio de la lista enseña su miniatura fija sin tener que abrirlo', (tester) async {
+    await openPicker(tester, loggedIn((path) async => apiResponse(path), []));
+
+    expect(find.byType(ExerciseThumbnail), findsWidgets);
   });
 }

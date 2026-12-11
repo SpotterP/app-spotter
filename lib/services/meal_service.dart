@@ -80,6 +80,21 @@ class MealService {
     );
   }
 
+  // Repetir de ayer: lee las comidas de `from` y las apunta en `to`, con los mismos gramos y franja.
+  // El lote de la API pide el token de una estimación, que una comida ya guardada no tiene,
+  // así que se apuntan una a una con POST /users/me/meals. Las que no traen alimento del catálogo se saltan.
+  // Devuelve cuántas se han copiado.
+  static Future<int> repeatDay(AuthProvider auth, {required String from, required String to}) async {
+    final source = await day(auth, from);
+    var copied = 0;
+    for (final meal in source.meals) {
+      if (meal.food.id.isEmpty) continue;
+      await add(auth, foodId: meal.food.id, grams: meal.grams, date: to, mealTime: meal.mealTime);
+      copied++;
+    }
+    return copied;
+  }
+
   // DELETE /users/me/meals/:id. Borra una comida del usuario
   static Future<void> delete(AuthProvider auth, String mealId) async {
     await auth.authorizedRequest('/users/me/meals/$mealId', method: 'DELETE');

@@ -5,6 +5,9 @@ import '../models/friend.dart';
 import '../providers/auth_provider.dart';
 import '../services/friend_service.dart';
 import '../services/http_client.dart';
+import '../widgets/friend_request_tile.dart';
+import '../widgets/friend_tile.dart';
+import '../widgets/state_view.dart';
 import 'compare_screen.dart';
 import 'friend_profile_screen.dart';
 
@@ -159,23 +162,32 @@ class _FriendsScreenState extends State<FriendsScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Text('Añadir una amiga', style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _usernameController,
-            autocorrect: false,
-            onSubmitted: (_) => _send(),
-            decoration: const InputDecoration(labelText: 'Nombre de usuario', prefixText: '@', border: OutlineInputBorder()),
+          // Buscador: el usuario se escribe con o sin @ y el botón de la derecha envía la solicitud
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _usernameController,
+                  autocorrect: false,
+                  onSubmitted: (_) => _send(),
+                  decoration: const InputDecoration(hintText: 'Añadir por @usuario'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              IconButton.filledTonal(
+                onPressed: _sending ? null : _send,
+                icon: const Icon(Icons.send_outlined),
+                tooltip: 'Añadir',
+              ),
+            ],
           ),
-          const SizedBox(height: 8),
-          FilledButton(onPressed: _sending ? null : _send, child: const Text('Añadir')),
           if (_error != null) ...[
             const SizedBox(height: 12),
             Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
           ],
           const SizedBox(height: 24),
           if (_loading)
-            const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()))
+            const Center(child: StateView.loading())
           else if (data != null) ..._lists(data),
         ],
       ),
@@ -184,72 +196,114 @@ class _FriendsScreenState extends State<FriendsScreen> {
 
   // Las solicitudes y las amigas. Sin nada de eso, un mensaje en vez de las listas vacías
   List<Widget> _lists(FriendsData data) {
-    if (data.isEmpty) return [const Text('Todavía no tienes amigos. Añade a alguien con su nombre de usuario')];
+    if (data.isEmpty)
+      return [
+        Center(
+          child: StateView.empty(
+            title: 'Todavía no tienes amigos',
+            message: 'Añade a alguien con su nombre de usuario',
+          ),
+        ),
+      ];
+
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
 
     return [
+      // Solicitudes recibidas: cuadro destacado en amarillo, con el contador
       if (data.requests.isNotEmpty) ...[
-        Text('Solicitudes recibidas', style: Theme.of(context).textTheme.titleMedium),
-        for (final request in data.requests)
-          Card(
-            child: ListTile(
-              title: Text(request.user.name),
-              subtitle: request.user.username == null ? null : Text('@${request.user.username}'),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextButton(
-                    onPressed: () => _deleteRequest(request, 'No se ha podido rechazar la solicitud'),
-                    child: const Text('Rechazar'),
-                  ),
-                  TextButton(onPressed: () => _accept(request), child: const Text('Aceptar')),
-                ],
-              ),
-            ),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: scheme.secondaryContainer,
+            border: Border.all(color: scheme.primary),
+            borderRadius: BorderRadius.circular(16),
           ),
-        const SizedBox(height: 16),
-      ],
-      if (data.sent.isNotEmpty) ...[
-        Text('Solicitudes enviadas', style: Theme.of(context).textTheme.titleMedium),
-        for (final request in data.sent)
-          Card(
-            child: ListTile(
-              title: Text(request.user.name),
-              subtitle: request.user.username == null ? null : Text('@${request.user.username}'),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
                 children: [
-                  const Text('Pendiente'),
-                  TextButton(
-                    onPressed: () => _deleteRequest(request, 'No se ha podido cancelar la solicitud'),
-                    child: const Text('Cancelar'),
+                  Expanded(child: Text('Solicitudes recibidas', style: theme.textTheme.titleSmall)),
+                  CircleAvatar(
+                    radius: 10,
+                    backgroundColor: scheme.primary,
+                    child: Text('${data.requests.length}',
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: scheme.onPrimary)),
                   ),
                 ],
               ),
-            ),
+              for (final request in data.requests) ...[
+                const SizedBox(height: 12),
+                FriendRequestTile(
+                  request: request,
+                  onReject: () => _deleteRequest(request, 'No se ha podido rechazar la solicitud'),
+                  onAccept: () => _accept(request),
+                ),
+              ],
+            ],
           ),
-        const SizedBox(height: 16),
+        ),
+        const SizedBox(height: 24),
       ],
       if (data.friends.isNotEmpty) ...[
-        Text('Mis amigas', style: Theme.of(context).textTheme.titleMedium),
-        for (final friend in data.friends)
-          Card(
-            child: ListTile(
-              title: Text(friend.name),
-              subtitle: friend.username == null ? null : Text('@${friend.username}'),
-              // Al tocarla se abre su perfil. A la derecha, comparar los músculos o quitarla
-              onTap: () => _openProfile(friend),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextButton(
-                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CompareScreen(friend: friend))),
-                    child: const Text('Comparar'),
-                  ),
-                  IconButton(onPressed: () => _remove(friend), icon: const Icon(Icons.person_remove_outlined), tooltip: 'Quitar'),
-                ],
-              ),
-            ),
+        Text('Tus amigos', style: theme.textTheme.titleLarge),
+        const SizedBox(height: 8),
+        Card(
+          margin: EdgeInsets.zero,
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: [
+              for (var i = 0; i < data.friends.length; i++) ...[
+                if (i > 0) const Divider(height: 1),
+                FriendTile(
+                  friend: data.friends[i],
+                  onOpen: () => _openProfile(data.friends[i]),
+                  onCompare: () =>
+                      Navigator.of(context).push(MaterialPageRoute(builder: (_) => CompareScreen(friend: data.friends[i]))),
+                  onRemove: () => _remove(data.friends[i]),
+                ),
+              ],
+            ],
           ),
+        ),
+        const SizedBox(height: 24),
+      ],
+      if (data.sent.isNotEmpty) ...[
+        Text('Solicitudes enviadas', style: theme.textTheme.labelMedium?.copyWith(color: scheme.onSurfaceVariant)),
+        const SizedBox(height: 8),
+        Card(
+          margin: EdgeInsets.zero,
+          child: Column(
+            children: [
+              for (final request in data.sent)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  child: Row(
+                    children: [
+                      FriendAvatar(name: request.user.name),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(request.user.username == null ? request.user.name : '@${request.user.username}',
+                                style: theme.textTheme.titleSmall),
+                            Text('Pendiente', style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+                          ],
+                        ),
+                      ),
+                      OutlinedButton(
+                        onPressed: () => _deleteRequest(request, 'No se ha podido cancelar la solicitud'),
+                        style: OutlinedButton.styleFrom(shape: const StadiumBorder(), foregroundColor: scheme.onSurface),
+                        child: const Text('Cancelar'),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
       ],
     ];
   }

@@ -13,11 +13,11 @@ import '../widgets/exercise_media.dart';
 // Ejercicio de mentira. Solo sirve para dibujar el esqueleto mientras llega la primera página
 final _fakeExercise = Exercise(id: '', name: 'Nombre del ejercicio', category: 'CORE');
 
-// Las categorías del catálogo: la clave que usa la API y su nombre en español
+// Las categorías del catálogo en el orden del mockup: clave de la API y nombre en español
 const _categories = [
-  ('CHEST', 'Pecho'),
+  ('LEGS', 'Pierna'),
   ('BACK', 'Espalda'),
-  ('LEGS', 'Piernas'),
+  ('CHEST', 'Pecho'),
   ('SHOULDERS', 'Hombros'),
   ('ARMS', 'Brazos'),
   ('CORE', 'Core'),
@@ -114,7 +114,7 @@ class _ExercisePickerScreenState extends State<ExercisePickerScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Elegir ejercicio')),
+      appBar: AppBar(title: const Text('Añadir ejercicio')),
       body: Column(
         children: [
           Padding(
@@ -137,7 +137,7 @@ class _ExercisePickerScreenState extends State<ExercisePickerScreen> {
               children: [
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(label: const Text('Todas'), selected: _category == null, onSelected: (_) => _selectCategory(null)),
+                  child: ChoiceChip(label: const Text('Todos'), selected: _category == null, onSelected: (_) => _selectCategory(null)),
                 ),
                 for (final (key, label) in _categories)
                   Padding(
@@ -184,11 +184,14 @@ class _ExercisePickerScreenState extends State<ExercisePickerScreen> {
     );
   }
 
-  // Un ejercicio de la lista
+  // Un ejercicio de la lista (compacta, como en el mockup)
   Widget _buildTile(Exercise exercise) {
     final added = widget.selectedIds.contains(exercise.id);
 
     return ListTile(
+      dense: true,
+      visualDensity: VisualDensity.compact,
+      leading: ExerciseThumbnail(exercise: exercise),
       title: Text(exercise.displayName()),
       subtitle: Text(_categoryLabel(exercise.category)),
       // Los que ya están en la rutina salen con un check y no se pueden volver a elegir

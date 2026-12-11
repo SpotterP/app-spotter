@@ -5,6 +5,8 @@ import 'package:regex_ui/regex_ui.dart';
 
 import '../providers/auth_provider.dart';
 import '../utils/reset_token.dart';
+import '../widgets/google_sign_in_section.dart';
+import '../widgets/spotter_logo.dart';
 
 // Pantalla para elegir la contraseña nueva con el código del correo (POST /auth/reset-password).
 // En el correo hay un enlace y el código suelto: se puede pegar cualquiera de los dos.
@@ -82,21 +84,24 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
             key: _formKey,
             child: Column(
               children: [
+                const SpotterLogo(height: 44),
+                const SizedBox(height: 24),
                 const Text('Pega el código (o el enlace) del correo y elige tu contraseña nueva.'),
                 const SizedBox(height: 24),
-                TextFormField(
+                AccessField(
+                  label: 'Código del correo',
                   controller: _codeController,
-                  decoration: InputDecoration(labelText: 'Código del correo', border: const OutlineInputBorder(), errorText: _codeError),
+                  errorText: _codeError,
                   onChanged: (_) {
                     if (_codeError != null) setState(() => _codeError = null);
                   },
                   validator: FormBuilderValidators.required(errorText: 'Pega el código del correo'),
                 ),
                 const SizedBox(height: 16),
-                TextFormField(
+                AccessField(
+                  label: 'Contraseña nueva',
                   controller: _passwordController,
                   obscureText: true,
-                  decoration: const InputDecoration(labelText: 'Contraseña nueva', border: OutlineInputBorder()),
                   // La API pide mínimo 8 caracteres: es lo único que impide enviar el formulario
                   validator: FormBuilderValidators.minLength(8, errorText: 'Mínimo 8 caracteres'),
                 ),
@@ -109,10 +114,10 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                   strengthLabels: const ['Débil', 'Débil', 'Media', 'Media', 'Fuerte'],
                 ),
                 const SizedBox(height: 16),
-                TextFormField(
+                AccessField(
+                  label: 'Repite la contraseña nueva',
                   controller: _confirmController,
                   obscureText: true,
-                  decoration: const InputDecoration(labelText: 'Repite la contraseña nueva', border: OutlineInputBorder()),
                   validator: RegexModel.validator([RegexModel.sameAs(_passwordController, title: 'Las contraseñas no coinciden')]),
                 ),
                 if (_error != null) ...[

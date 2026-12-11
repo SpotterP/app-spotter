@@ -144,7 +144,7 @@ class BodyFigureColors {
 // Las dos figuras se reparten el ancho que haya (en el móvil, la mitad cada una) y se pintan en vectores
 // a la resolución de la pantalla, así que no pierden calidad al cambiar de tamaño. maxWidth es el ancho máximo de cada una.
 class BodyFigure extends StatelessWidget {
-  const BodyFigure({super.key, required this.levels, this.selectedId, this.onMuscleTap, this.maxWidth = 220, this.mode = BodyFigureMode.trained});
+  const BodyFigure({super.key, required this.levels, this.selectedId, this.onMuscleTap, this.maxWidth = 220, this.mode = BodyFigureMode.trained, this.showLabels = true});
 
   // Tono (0 a 4) de cada músculo, por id. Los que no salen se ven en gris
   final Map<String, int> levels;
@@ -152,6 +152,8 @@ class BodyFigure extends StatelessWidget {
   final ValueChanged<String>? onMuscleTap;
   final double maxWidth;
   final BodyFigureMode mode;
+  // Si se escribe "Frente" y "Espalda" bajo cada figura (en las tarjetas pequeñas de Plan no)
+  final bool showLabels;
 
   @override
   Widget build(BuildContext context) {
@@ -164,8 +166,10 @@ class BodyFigure extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 _BodySide(view: view, levels: levels, selectedId: selectedId, onMuscleTap: onMuscleTap, mode: mode),
-                const SizedBox(height: 6),
-                Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: muted)),
+                if (showLabels) ...[
+                  const SizedBox(height: 6),
+                  Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: muted)),
+                ],
               ],
             ),
           ),

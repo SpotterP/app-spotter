@@ -4,7 +4,7 @@
 
 import 'package:app_spotter/models/workout.dart';
 import 'package:app_spotter/providers/auth_provider.dart';
-import 'package:app_spotter/screens/calendar_screen.dart';
+import 'package:app_spotter/screens/plan_screen.dart';
 import 'package:app_spotter/services/reminder_service.dart';
 import 'package:app_spotter/widgets/reminder_card.dart';
 import 'package:flutter/material.dart';
@@ -117,7 +117,7 @@ void main() {
   });
 
   testWidgets(
-      'al abrir el Calendario con el recordatorio encendido, los avisos siguen los días de ahora',
+      'al abrir Plan con el recordatorio encendido, los avisos siguen los días de ahora',
       (tester) async {
     await service.enable([pierna], hour: 18, minute: 0);
     final jueves = {
@@ -136,7 +136,7 @@ void main() {
     await tester.pumpWidget(ChangeNotifierProvider<AuthProvider>.value(
         value: auth,
         child: MaterialApp(
-            home: Scaffold(body: CalendarScreen(reminders: service)))));
+            home: Scaffold(body: PlanScreen(reminders: service)))));
     await tester.pumpAndSettle();
 
     expect(phone.scheduled, ['4 18:00 Pierna']);

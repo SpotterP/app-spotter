@@ -50,7 +50,7 @@ void main() {
 
   Finder card(String name) => find.ancestor(of: find.text(name), matching: find.byType(Card)).first;
 
-  Finder infoButton(String name) => find.descendant(of: card(name), matching: find.byTooltip('Ver cómo se hace'));
+  Finder infoButton(String name) => find.descendant(of: card(name), matching: find.text('Ver cómo se hace'));
 
   testWidgets('la lista del entrenamiento no carga ninguna imagen', (tester) async {
     await open(tester);
@@ -67,12 +67,15 @@ void main() {
 
     expect(find.byType(ExerciseMedia), findsOneWidget);
     expect(find.byType(Image), findsOneWidget);
-    expect(find.text('Te toca: 4 series de 10'), findsOneWidget);
+    expect(find.descendant(of: find.byType(BottomSheet), matching: find.text('Te toca: 4 series de 10')), findsOneWidget);
   });
 
   testWidgets('un ejercicio sin imagen enseña el hueco con su nombre y ningún error', (tester) async {
     await open(tester);
 
+    // Es un pendiente: plegado hasta que se toca
+    await tester.tap(find.text('Remo con barra'));
+    await tester.pumpAndSettle();
     await tester.tap(infoButton('Remo con barra'));
     await tester.pumpAndSettle();
 
@@ -101,7 +104,7 @@ void main() {
     expect(
       find.descendant(
         of: card('Sentadilla búlgara'),
-        matching: find.byWidgetPredicate((w) => w is RichText && w.text.toPlainText() == 'Previsto: 4 series de 10 · llevas 1 de 4'),
+        matching: find.text('Te toca: 4 series de 10'),
       ),
       findsOneWidget,
     );

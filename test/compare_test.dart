@@ -9,7 +9,6 @@ import 'package:app_spotter/providers/auth_provider.dart';
 import 'package:app_spotter/screens/compare_screen.dart';
 import 'package:app_spotter/screens/friends_screen.dart';
 import 'package:app_spotter/services/http_client.dart';
-import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -88,35 +87,36 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('Marta ve la gráfica con los músculos y las barras de las dos', (tester) async {
+    testWidgets('Marta ve la comparación con los músculos y las barras de las dos', (tester) async {
       await open(tester);
 
       expect(called, contains('GET /users/me/friends/u2/compare?days=30'));
-      expect(find.byType(BarChart), findsOneWidget);
+      expect(find.text('frente a'), findsOneWidget);
+      expect(find.text('Volumen en kg'), findsOneWidget);
       // Cada músculo con el volumen de Marta y el de Ana
-      expect(find.text('Tú 500 · Ana 960'), findsOneWidget);
+      expect(find.text('500 · 960'), findsOneWidget);
       expect(find.text('Pecho'), findsWidgets);
     });
 
-    testWidgets('al elegir la última semana, la gráfica se actualiza', (tester) async {
+    testWidgets('al elegir Semana, la comparación se actualiza', (tester) async {
       answer = (days) => days == 7 ? reply(volumes: {'CHEST': [100, 200]}) : reply(volumes: {'CHEST': [500, 960]});
       await open(tester);
-      expect(find.text('Tú 500 · Ana 960'), findsOneWidget);
+      expect(find.text('500 · 960'), findsOneWidget);
 
-      await tester.tap(find.text('Última semana'));
+      await tester.tap(find.text('Semana'));
       await tester.pumpAndSettle();
 
       expect(called, contains('GET /users/me/friends/u2/compare?days=7'));
-      expect(find.text('Tú 100 · Ana 200'), findsOneWidget);
-      expect(find.text('Tú 500 · Ana 960'), findsNothing);
+      expect(find.text('100 · 200'), findsOneWidget);
+      expect(find.text('500 · 960'), findsNothing);
     });
 
-    testWidgets('sin entrenamientos, un mensaje en vez de la gráfica vacía', (tester) async {
+    testWidgets('sin entrenamientos, un mensaje en vez de las barras vacías', (tester) async {
       answer = (days) => reply();
       await open(tester);
 
       expect(find.text('Ninguna de las dos ha entrenado en este periodo'), findsOneWidget);
-      expect(find.byType(BarChart), findsNothing);
+      expect(find.text('Volumen en kg'), findsNothing);
     });
 
     testWidgets('si la API da error, se enseña su mensaje', (tester) async {
@@ -124,7 +124,7 @@ void main() {
       await open(tester);
 
       expect(find.text('not found'), findsOneWidget);
-      expect(find.byType(BarChart), findsNothing);
+      expect(find.text('Volumen en kg'), findsNothing);
     });
   });
 
@@ -156,8 +156,8 @@ void main() {
     await tester.tap(find.text('Comparar'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Comparar con Ana'), findsOneWidget);
+    expect(find.text('frente a'), findsOneWidget);
     expect(called, contains('GET /users/me/friends/u2/compare?days=30'));
-    expect(find.byType(BarChart), findsOneWidget);
+    expect(find.text('Volumen en kg'), findsOneWidget);
   });
 }

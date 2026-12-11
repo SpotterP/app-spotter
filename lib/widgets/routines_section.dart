@@ -8,6 +8,7 @@ import '../services/http_client.dart';
 import '../screens/routine_edit_screen.dart';
 import '../screens/template_picker_screen.dart';
 import '../services/workout_service.dart';
+import 'routine_dialogs.dart';
 
 // Rutinas de mentira. Solo sirven para dibujar el esqueleto mientras llegan las de verdad
 final _fakeWorkouts = List.filled(3, Workout(id: '', name: 'Nombre de la rutina', days: [], exercises: []));
@@ -63,30 +64,14 @@ class _RoutinesSectionState extends State<RoutinesSection> {
 
   // Pide el nombre, crea la rutina (POST /users/me/workouts) y recarga la lista
   Future<void> _create() async {
-    var typed = '';
-    final name = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Nueva rutina'),
-        content: TextField(
-          autofocus: true,
-          decoration: const InputDecoration(labelText: 'Nombre', hintText: 'Por ejemplo, Pierna'),
-          onChanged: (value) => typed = value,
-          onSubmitted: (value) => Navigator.of(context).pop(value),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => Navigator.of(context).pop(typed), child: const Text('Crear')),
-        ],
-      ),
-    );
-    if (name == null || name.trim().isEmpty || !mounted) return;
+    final name = await askRoutineName(context);
+    if (name == null || !mounted) return;
 
     final auth = context.read<AuthProvider>();
     setState(() => _creating = true);
 
     try {
-      await WorkoutService.createMyWorkout(auth, name.trim());
+      await WorkoutService.createMyWorkout(auth, name);
       await _load();
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -109,23 +94,9 @@ class _RoutinesSectionState extends State<RoutinesSection> {
 
   // Pide confirmación y, si el usuario acepta, borra la rutina (DELETE /users/me/workouts/:id)
   Future<void> _delete(Workout workout) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('Borrar rutina'),
-        content: Text('¿Seguro que quieres borrar «${workout.name}»?'),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancelar')),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text('Borrar', style: TextStyle(color: Theme.of(context).colorScheme.error)),
-          ),
-        ],
-      ),
-    );
+    final confirmed = await confirmDeleteRoutine(context, workout);
 
-    if (confirmed != true) return;
-    if (!mounted) return;
+    if (!confirmed || !mounted) return;
 
     final auth = context.read<AuthProvider>();
 

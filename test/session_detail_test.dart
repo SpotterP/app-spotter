@@ -82,7 +82,7 @@ void main() {
   });
 
   group('pantalla del detalle', () {
-    testWidgets('enseña la hora, la duración, el total, la tabla y la mejor serie', (tester) async {
+    testWidgets('enseña la fecha con la duración, las cifras y las series', (tester) async {
       final anterior = session('1', DateTime(2026, 12, 1, 10), workout: 'pierna', sets: [SessionSet(reps: 10, weight: 50)]);
       final actual = session(
         '2',
@@ -94,15 +94,19 @@ void main() {
 
       await tester.pumpWidget(MaterialApp(home: SessionDetailScreen(session: actual, routineName: 'Pierna', allSessions: [anterior, actual])));
 
-      expect(find.textContaining('10:00 · 65 min'), findsOneWidget);
-      expect(find.text('Total levantado: 1080 kg'), findsOneWidget);
-      expect(find.text('580 kg más que la última vez'), findsOneWidget);
-      expect(find.text('Serie'), findsOneWidget);
-      expect(find.text('60 kg'), findsOneWidget);
-      expect(find.text('80 kg ★ Mejor serie'), findsOneWidget);
+      expect(find.textContaining('3 de diciembre · 65 min'), findsOneWidget);
+      expect(find.text('SERIES'), findsOneWidget);
+      expect(find.text('VOLUMEN'), findsOneWidget);
+      expect(find.text('VALORACIÓN'), findsOneWidget);
+      // Sin valoración (entreno antiguo) muestra un guion
+      expect(find.text('—'), findsOneWidget);
+      // El volumen no cuenta el calentamiento: 60×10 + 80×6 = 1.080
+      expect(find.textContaining('1.080'), findsOneWidget);
+      expect(find.text('60 kg × 10'), findsOneWidget);
+      expect(find.text('80 kg × 6'), findsOneWidget);
     });
 
-    testWidgets('cada serie muestra su etiqueta y la normal no lleva', (tester) async {
+    testWidgets('cada serie lleva su letra (C, F) y la normal solo su número', (tester) async {
       final entreno = session('3', DateTime(2026, 12, 3, 10), sets: [
         SessionSet(reps: 10, weight: 40, type: 'WARMUP'),
         SessionSet(reps: 5, weight: 80),
@@ -111,11 +115,14 @@ void main() {
 
       await tester.pumpWidget(MaterialApp(home: SessionDetailScreen(session: entreno, routineName: 'Pecho', allSessions: [entreno])));
 
-      expect(find.text('Calentamiento'), findsOneWidget);
-      expect(find.text('Al fallo'), findsOneWidget);
+      expect(find.text('C'), findsOneWidget);
+      expect(find.text('F'), findsOneWidget);
+      expect(find.text('40 kg × 10'), findsOneWidget);
+      expect(find.text('80 kg × 5'), findsOneWidget);
+      expect(find.text('85 kg × 8 al fallo'), findsOneWidget);
       expect(find.text('Normal'), findsNothing);
-      // El calentamiento no entra en el total: 5 × 80 + 8 × 85
-      expect(find.text('Total levantado: 1080 kg'), findsOneWidget);
+      // El calentamiento no entra en el total: 5 × 80 + 8 × 85 = 1.080
+      expect(find.textContaining('1.080'), findsOneWidget);
     });
 
     testWidgets('un entreno sin rutina se ve sin comparación', (tester) async {
@@ -123,7 +130,7 @@ void main() {
 
       await tester.pumpWidget(MaterialApp(home: SessionDetailScreen(session: libre, routineName: 'Entrenamiento libre', allSessions: [libre])));
 
-      expect(find.text('Entrenamiento libre'), findsOneWidget);
+      expect(find.text('ENTRENAMIENTO LIBRE'), findsOneWidget);
       expect(find.textContaining('última vez'), findsNothing);
       expect(find.textContaining('primera vez'), findsNothing);
     });

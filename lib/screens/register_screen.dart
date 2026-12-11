@@ -6,6 +6,7 @@ import 'package:regex_ui/regex_ui.dart';
 
 import '../providers/auth_provider.dart';
 import '../widgets/google_sign_in_section.dart';
+import '../widgets/spotter_logo.dart';
 
 // Pantalla para crear una cuenta nueva. La API no devuelve token al registrar,
 // así que después volvemos al login para que el usuario inicie sesión.
@@ -53,7 +54,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final auth = context.watch<AuthProvider>();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Crear cuenta')),
+      // Solo la flecha para volver: el título va dentro, con el logo, como en el login
+      appBar: AppBar(),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -62,16 +64,20 @@ class _RegisterScreenState extends State<RegisterScreen> {
               key: _formKey,
               child: Column(
                 children: [
-                  TextFormField(
+                  const SpotterLogo(height: 44),
+                  const SizedBox(height: 24),
+                  Text('Crea tu cuenta'.toUpperCase(), style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 24),
+                  AccessField(
+                    label: 'Nombre',
                     controller: _nameController,
-                    decoration: const InputDecoration(labelText: 'Nombre', border: OutlineInputBorder()),
                     validator: FormBuilderValidators.required(errorText: 'Escribe tu nombre'),
                   ),
                   const SizedBox(height: 16),
-                  TextFormField(
+                  AccessField(
+                    label: 'Email',
                     controller: _emailController,
                     keyboardType: TextInputType.emailAddress,
-                    decoration: const InputDecoration(labelText: 'Email', border: OutlineInputBorder()),
                     // Regla ya hecha de email: un email como "a@b" no vale. Antes de mirarlo se quitan los espacios
                     // de los lados, porque el teclado del móvil los suele añadir al autocompletar
                     validator: FormBuilderValidators.transform(
@@ -80,11 +86,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  TextFormField(
+                  AccessField(
+                    label: 'Contraseña',
                     controller: _passwordController,
                     obscureText: true,
                     // errorText enseña el motivo si la API rechaza la contraseña, junto a su campo
-                    decoration: InputDecoration(labelText: 'Contraseña', border: const OutlineInputBorder(), errorText: auth.passwordError),
+                    errorText: auth.passwordError,
                     // Al escribir de nuevo, el motivo del rechazo anterior ya no vale
                     onChanged: (_) {
                       if (auth.passwordError != null) auth.clearError();
@@ -103,10 +110,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     strengthLabels: const ['Débil', 'Débil', 'Media', 'Media', 'Fuerte'],
                   ),
                   const SizedBox(height: 16),
-                  TextFormField(
+                  AccessField(
+                    label: 'Repite la contraseña',
                     controller: _confirmController,
                     obscureText: true,
-                    decoration: const InputDecoration(labelText: 'Repite la contraseña', border: OutlineInputBorder()),
                     // Solo se comprueba aquí: a la API le llega una sola contraseña
                     validator: RegexModel.validator([RegexModel.sameAs(_passwordController, title: 'Las contraseñas no coinciden')]),
                   ),
@@ -128,6 +135,21 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   // "o" y el botón de Google. Esta pantalla se abre encima del login: al entrar, el
                   // AuthGate de debajo ya enseña la app, así que se cierra para dejarla ver
                   GoogleSignInSection(onSignedIn: () => Navigator.of(context).pop()),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text('¿Ya tienes cuenta?', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                      TextButton(
+                        onPressed: () {
+                          auth.clearError();
+                          Get.back();
+                        },
+                        child: const Text('Entrar'),
+                      ),
+                    ],
+                  ),
                 ],
               ),
             ),

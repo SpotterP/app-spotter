@@ -37,8 +37,9 @@ const bodyMuscles = {
   'SOLEUS': BodyMuscle('SOLEUS', 'Sóleo y tibial', 'LEGS'),
 };
 
-// Tono (0 a 4) de cada músculo de la figura a partir del tono de cada categoría.
+// Tono (0 a 4) de cada músculo de la figura a partir del tono de cada categoría (normalizada a mayúsculas).
 // El cardio no tiene músculo en la figura, así que no sale en el resultado.
 Map<String, int> muscleLevels(Map<String, int> levelByCategory) {
-  return {for (final m in bodyMuscles.values) m.id: levelByCategory[m.category] ?? 0};
+  final normalized = {for (final entry in levelByCategory.entries) entry.key.toUpperCase(): entry.value};
+  return {for (final m in bodyMuscles.values) m.id: normalized[m.category] ?? 0};
 }

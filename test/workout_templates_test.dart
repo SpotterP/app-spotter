@@ -114,12 +114,15 @@ void main() {
       await openPicker(tester, session((path, method) async => templates));
 
       expect(called, ['GET /workout-templates']);
-      expect(find.text('Plantillas de rutina'), findsOneWidget);
+      expect(find.text('Plantillas'), findsOneWidget);
       expect(find.text('Empuje'), findsOneWidget);
       expect(find.text('Pecho y hombro'), findsOneWidget);
       expect(find.text('Full body'), findsOneWidget);
-      expect(find.text('Sentadilla · 3 × 10'), findsNWidgets(2));
-      expect(find.text('Press banca · 4 × 8'), findsNWidgets(2));
+      expect(find.text('2 ejercicios'), findsNWidgets(2));
+      expect(find.text('Sentadilla'), findsNWidgets(2));
+      expect(find.text('3 × 10'), findsNWidgets(2));
+      expect(find.text('Press banca'), findsNWidgets(2));
+      expect(find.text('4 × 8'), findsNWidgets(2));
       expect(find.text('Copiar a mis rutinas'), findsNWidgets(2));
     });
 
@@ -138,7 +141,7 @@ void main() {
       expect(result!.name, 'Empuje (2)');
       expect(result!.id, 'w-nueva');
       // La pantalla se ha cerrado
-      expect(find.text('Plantillas de rutina'), findsNothing);
+      expect(find.text('Plantillas'), findsNothing);
     });
 
     testWidgets('mientras se copia una, no se puede copiar otra', (tester) async {
@@ -170,14 +173,14 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Internal server error'), findsOneWidget);
-      expect(find.text('Plantillas de rutina'), findsOneWidget);
+      expect(find.text('Plantillas'), findsOneWidget);
       expect(tester.widgetList<FilledButton>(find.byType(FilledButton)).every((button) => button.onPressed != null), isTrue);
 
       fail = false;
       await tester.tap(find.text('Copiar a mis rutinas').first);
       await tester.pumpAndSettle();
 
-      expect(find.text('Plantillas de rutina'), findsNothing);
+      expect(find.text('Plantillas'), findsNothing);
     });
 
     testWidgets('todas las tarjetas ocupan el mismo ancho, aunque su texto sea más corto', (tester) async {
@@ -239,13 +242,13 @@ void main() {
 
       await tester.tap(find.text('Desde una plantilla'));
       await tester.pumpAndSettle();
-      expect(find.text('Plantillas de rutina'), findsOneWidget);
+      expect(find.text('Plantillas'), findsOneWidget);
 
       await tester.tap(find.text('Copiar a mis rutinas'));
       await tester.pumpAndSettle();
 
       // Vuelve a Mis rutinas, avisa y la lista ya tiene la rutina
-      expect(find.text('Plantillas de rutina'), findsNothing);
+      expect(find.text('Plantillas'), findsNothing);
       expect(find.text('«Empuje» copiada a tus rutinas'), findsOneWidget);
       expect(find.text('Todavía no tienes rutinas. Crea una para empezar.'), findsNothing);
       expect(find.text('Empuje'), findsOneWidget);

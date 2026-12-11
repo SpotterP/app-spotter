@@ -117,6 +117,11 @@ void main() {
 
     // Escribe en el buscador y espera a que pase la pausa antes de buscar
     Future<void> search(WidgetTester tester, String text) async {
+      // El bloque de apuntar solo sale al pulsar Apuntar comida
+      if (find.byIcon(Icons.search).evaluate().isEmpty) {
+        await tester.tap(find.widgetWithText(FilledButton, 'Apuntar comida'));
+        await tester.pumpAndSettle();
+      }
       await tester.enterText(find.widgetWithText(TextField, 'Buscar alimento').first, text);
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pumpAndSettle();
@@ -140,15 +145,17 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(find.widgetWithText(TextField, 'Gramos'), '150');
       await tester.pump();
-      expect(find.text('248 kcal (aproximadas)'), findsOneWidget);
+      expect(find.text('248 kcal'), findsOneWidget);
 
-      await tester.tap(find.text('Añadir al día'));
+      await tester.ensureVisible(find.text('Guardar en merienda'));
+      await tester.tap(find.text('Guardar en merienda'));
       await tester.pumpAndSettle();
 
       expect(called.any((c) => c == 'POST /users/me/meals'), isTrue);
       // La comida sale en el día, con su total
       expect(find.text('150 g'), findsOneWidget);
-      expect(find.text('248 kcal'), findsOneWidget);
+      // La kcal sale en la cabecera de la franja y en la comida
+      expect(find.text('248 kcal'), findsNWidgets(2));
       expect(find.text('Total del día: 248 kcal'), findsOneWidget);
     });
 
@@ -170,7 +177,7 @@ void main() {
       await tester.pump();
 
       expect(find.text('Escribe los gramos, entre 1 y 5000'), findsOneWidget);
-      expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Añadir al día')).onPressed, isNull);
+      expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Guardar en merienda')).onPressed, isNull);
     });
 
     testWidgets('borrar una comida la quita y baja el total', (tester) async {

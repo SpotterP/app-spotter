@@ -5,9 +5,11 @@
 import 'dart:io';
 
 import 'package:app_spotter/main.dart';
+import 'package:app_spotter/models/workout.dart';
 import 'package:app_spotter/providers/auth_provider.dart';
 import 'package:app_spotter/services/http_client.dart';
 import 'package:app_spotter/screens/session_detail_screen.dart';
+import 'package:app_spotter/widgets/google_sign_in_section.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -22,10 +24,11 @@ const _e2e = bool.fromEnvironment('E2E');
 
 void main() {
   // ---- La API en memoria: lo justo del backend con el seed (user@example.com y su rutina Pierna) ----
-  const pierna = {
+  // Pierna toca hoy, así que sale en la tarjeta "Hoy toca" de Entrenar
+  final pierna = {
     '_id': 'w-pierna',
     'name': 'Pierna',
-    'days': <String>[],
+    'days': [weekDays[DateTime.now().weekday - 1].$1],
     'exercises': [
       {
         'exercise': {
@@ -191,12 +194,12 @@ void main() {
       tester.pumpWidget(const SizedBox());
 
   Future<void> logIn(WidgetTester tester, String password) async {
-    await waitFor(tester, find.text('Iniciar sesión'));
-    await tester.enterText(
-        find.widgetWithText(TextField, 'Email'), 'user@example.com');
-    await tester.enterText(
-        find.widgetWithText(TextField, 'Contraseña'), password);
-    await tester.tap(find.text('Iniciar sesión'));
+    await waitFor(tester, find.widgetWithText(FilledButton, 'Entrar'));
+    // La etiqueta va encima del cuadro (AccessField): se busca el campo que va debajo de ella
+    Finder field(String label) => find.descendant(of: find.widgetWithText(AccessField, label), matching: find.byType(TextField));
+    await tester.enterText(field('Email'), 'user@example.com');
+    await tester.enterText(field('Contraseña'), password);
+    await tester.tap(find.widgetWithText(FilledButton, 'Entrar'));
     await tester.pump();
   }
 
@@ -217,12 +220,13 @@ void main() {
     await waitFor(tester, find.text('Empezar entrenamiento vacío'));
 
     // Empieza la rutina Pierna
-    await waitFor(tester, find.text('Pierna'));
+    await waitFor(tester, find.text('PIERNA'));
     await tester.pump(const Duration(seconds: 1));
-    final empezar = find.descendant(of: find.widgetWithText(Card, 'Pierna'), matching: find.text('Empezar rutina'));
+    final empezar = find.text('Empezar Pierna');
     await tester.ensureVisible(empezar);
     await tester.tap(empezar);
-    await waitFor(tester, find.text('Sentadilla'));
+    // "Sentadilla" también sale en la tarjeta Hoy toca: se espera a que se abra el entrenamiento
+    await waitFor(tester, find.byTooltip('Minimizar'));
     await tester.pump(const Duration(
         seconds: 1)); // acaba la animación de entrada de la pantalla
 
@@ -231,10 +235,10 @@ void main() {
     await tester.tap(find.byTooltip('Serie hecha').first);
     await waitFor(tester, find.byTooltip('Desmarcar serie'));
 
-    // Termina: el resumen y Guardar
+    // Termina: el resumen y Guardar entreno
     await tester.tap(find.text('Finalizar'));
-    await waitFor(tester, find.text('Guardar'));
-    await tester.tap(find.text('Guardar'));
+    await waitFor(tester, find.text('Guardar entreno'));
+    await tester.tap(find.text('Guardar entreno'));
     await waitFor(tester, find.text('Empezar entrenamiento vacío'));
 
     // Cierra la app y la vuelve a abrir: la sesión sigue y el entreno está guardado
@@ -250,12 +254,43 @@ void main() {
     // Y abre su detalle: el ejercicio y la serie que apuntó
     await tester.ensureVisible(entreno);
     await tester.tap(entreno);
-    await waitFor(tester, find.text('60 kg ★ Mejor serie'));
     final detalle = find.byType(SessionDetailScreen);
+    await waitFor(tester, detalle);
     expect(find.descendant(of: detalle, matching: find.text('Sentadilla')),
         findsOneWidget);
-    expect(find.descendant(of: detalle, matching: find.text('10')),
+    expect(find.descendant(of: detalle, matching: find.text('60 kg × 10', findRichText: true)),
         findsOneWidget);
+
+    await closeApp(tester);
+  });
+
+  testWidgets(
+      'la barra de abajo: Entrenar, Plan, Progreso, Comidas y Perfil, sin Calendario, y Comidas se abre sin pasar por Perfil',
+      (tester) async {
+    await openApp(tester);
+    await logIn(tester, 'seminari7');
+    await waitFor(tester, find.text('Empezar entrenamiento vacío'));
+
+    final bar = find.byType(NavigationBar);
+    final labels = tester
+        .widgetList<NavigationDestination>(
+            find.descendant(of: bar, matching: find.byType(NavigationDestination)))
+        .map((d) => d.label)
+        .toList();
+    expect(labels, ['Entrenar', 'Plan', 'Progreso', 'Comidas', 'Perfil']);
+    expect(find.descendant(of: bar, matching: find.text('Calendario')),
+        findsNothing);
+
+    // Comidas desde la barra: la pantalla de Comidas, sin flecha de volver
+    await goToTab(tester, 'Comidas');
+    await waitFor(tester, find.text('Todavía no has apuntado nada este día'));
+    expect(find.byType(BackButton), findsNothing);
+    expect(find.byType(NavigationBar), findsOneWidget);
+
+    // Y Perfil ya no tiene el botón Comidas
+    await goToTab(tester, 'Perfil');
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.widgetWithText(OutlinedButton, 'Comidas'), findsNothing);
 
     await closeApp(tester);
   });
@@ -268,7 +303,7 @@ void main() {
     await logIn(tester, 'contraseña-mala');
     await waitFor(tester, find.text('Email o contraseña incorrectos'));
 
-    expect(find.text('Iniciar sesión'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Entrar'), findsOneWidget);
     expect(find.text('Empezar entrenamiento vacío'), findsNothing);
 
     await closeApp(tester);

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/progress.dart';
 import '../models/training.dart';
 import '../theme/app_colors.dart';
+import 'numeric_keypad.dart';
 
 // Las letras que salen en la casilla de la serie según su tipo. Una serie normal enseña su número
 const _typeLetters = {'WARMUP': 'C', 'FAILURE': 'F', 'DROPSET': 'D'};
@@ -50,8 +51,17 @@ class SetTable extends StatefulWidget {
   final VoidCallback onSetDone;
   // Se llama cuando cambia lo apuntado sin marcar ninguna nueva (desmarcar, corregir, quitar)
   final VoidCallback onChanged;
+  // Si la pantalla padre aloja el teclado numérico, recibe aquí la casilla activa (null para ocultarlo)
+  final ValueChanged<NumericKeypadTarget?>? onKeypadTarget;
 
-  const SetTable({super.key, required this.exercise, required this.lastSets, required this.onSetDone, required this.onChanged});
+  const SetTable({
+    super.key,
+    required this.exercise,
+    required this.lastSets,
+    required this.onSetDone,
+    required this.onChanged,
+    this.onKeypadTarget,
+  });
 
   @override
   State<SetTable> createState() => _SetTableState();
@@ -60,6 +70,7 @@ class SetTable extends StatefulWidget {
 class _SetTableState extends State<SetTable> with AutomaticKeepAliveClientMixin {
   late final List<_SetRow> _rows;
   String? _error;
+  NumericKeypadTarget? _inlineKeypad;
 
   // Así lo escrito en filas sin marcar no se pierde al desplazar la lista
   @override
@@ -236,6 +247,40 @@ class _SetTableState extends State<SetTable> with AutomaticKeepAliveClientMixin 
     widget.onChanged();
   }
 
+  void _selectField(int rowIndex, {required bool isKg}) {
+    if (rowIndex < 0 || rowIndex >= _rows.length) {
+      _setKeypad(null);
+      return;
+    }
+    final row = _rows[rowIndex];
+    final target = NumericKeypadTarget(
+      controller: isKg ? row.weight : row.reps,
+      decimal: isKg,
+      label: isKg
+          ? 'Kg de la serie ${rowIndex + 1} · «Siguiente» pasa a reps'
+          : 'Reps de la serie ${rowIndex + 1} · «Siguiente» pasa a la siguiente',
+      onChanged: () => _onTyped(rowIndex),
+      onNext: () {
+        if (isKg) {
+          _selectField(rowIndex, isKg: false);
+        } else if (rowIndex + 1 < _rows.length) {
+          _selectField(rowIndex + 1, isKg: true);
+        } else {
+          _setKeypad(null);
+        }
+      },
+    );
+    _setKeypad(target);
+  }
+
+  void _setKeypad(NumericKeypadTarget? target) {
+    if (widget.onKeypadTarget != null) {
+      widget.onKeypadTarget!(target);
+    } else {
+      setState(() => _inlineKeypad = target);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     super.build(context);
@@ -274,6 +319,10 @@ class _SetTableState extends State<SetTable> with AutomaticKeepAliveClientMixin 
           icon: const Icon(Icons.add),
           label: const Text('Agregar serie'),
         ),
+        if (_inlineKeypad != null) ...[
+          const SizedBox(height: 8),
+          NumericKeypad(target: _inlineKeypad!, onHide: () => setState(() => _inlineKeypad = null)),
+        ],
       ],
     );
   }
@@ -312,8 +361,8 @@ class _SetTableState extends State<SetTable> with AutomaticKeepAliveClientMixin 
               ),
             ),
           ),
-          _buildField(const ValueKey('kg'), row.weight, _kgWidth, weightHint == null ? '-' : formatWeight(weightHint), true, () => _onTyped(i)),
-          _buildField(const ValueKey('reps'), row.reps, _repsWidth, _repsHint(i)?.toString() ?? '-', false, () => _onTyped(i)),
+          _buildField(const ValueKey('kg'), row.weight, _kgWidth, weightHint == null ? '-' : formatWeight(weightHint), true, () => _onTyped(i), () => _selectField(i, isKg: true)),
+          _buildField(const ValueKey('reps'), row.reps, _repsWidth, _repsHint(i)?.toString() ?? '-', false, () => _onTyped(i), () => _selectField(i, isKg: false)),
           SizedBox(
             width: _tickWidth,
             child: IconButton.filled(
@@ -332,7 +381,7 @@ class _SetTableState extends State<SetTable> with AutomaticKeepAliveClientMixin 
     );
   }
 
-  Widget _buildField(Key key, TextEditingController controller, double width, String hint, bool decimal, VoidCallback onChanged) {
+  Widget _buildField(Key key, TextEditingController controller, double width, String hint, bool decimal, VoidCallback onChanged, VoidCallback onTap) {
     return SizedBox(
       width: width,
       child: Padding(
@@ -341,7 +390,8 @@ class _SetTableState extends State<SetTable> with AutomaticKeepAliveClientMixin 
           key: key,
           controller: controller,
           textAlign: TextAlign.center,
-          keyboardType: TextInputType.numberWithOptions(decimal: decimal),
+          keyboardType: TextInputType.none,
+          onTap: onTap,
           onChanged: (_) => onChanged(),
           decoration: InputDecoration(
             hintText: hint,

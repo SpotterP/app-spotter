@@ -60,7 +60,7 @@ void main() {
   // Lo que dice la etiqueta de estado de un ejercicio
   bool marked(String name, String status) => find.descendant(of: card(name), matching: find.text(status)).evaluate().isNotEmpty;
 
-  // El texto con formato del resumen ("Toca ahora: Sentadilla")
+  // El texto con formato de la cabecera ("Ahora: Sentadilla · quedan 2 ejercicios")
   Finder rich(String text) => find.byWidgetPredicate((w) => w is RichText && w.text.toPlainText() == text);
 
   Map<String, int> figureLevels(WidgetTester tester) => tester.widget<BodyFigure>(find.byType(BodyFigure)).levels;
@@ -74,10 +74,9 @@ void main() {
     expect(squat, lessThan(deadlift));
     expect(deadlift, lessThan(lunges));
 
-    expect(rich('Toca ahora: Sentadilla'), findsOneWidget);
+    expect(rich('Ahora: Sentadilla · quedan 2 ejercicios'), findsOneWidget);
     expect(marked('Sentadilla', 'Toca ahora'), isTrue);
     expect(marked('Peso muerto', 'Toca ahora'), isFalse);
-    expect(find.text('Te quedan 3 ejercicios'), findsOneWidget);
   });
 
   testWidgets('con dos series apuntadas: 2 de 4 en la sentadilla y 2 de 10 en total', (tester) async {
@@ -85,7 +84,7 @@ void main() {
 
     await addSets(tester, 'Sentadilla', 2);
 
-    expect(find.descendant(of: card('Sentadilla'), matching: rich('Previsto: 4 series de 10 · llevas 2 de 4')), findsOneWidget);
+    expect(find.descendant(of: card('Sentadilla'), matching: find.text('Te toca: 4 series de 10')), findsOneWidget);
     expect(rich('2 de 10 series'), findsOneWidget);
     expect(marked('Sentadilla', 'Toca ahora'), isTrue);
   });
@@ -95,11 +94,12 @@ void main() {
 
     await addSets(tester, 'Sentadilla', 4);
 
-    expect(marked('Sentadilla', 'Hecho'), isTrue);
+    // La hecha se pliega con su resumen
+    expect(marked('Sentadilla', '4 de 4 series · mejor 60 kg × 10'), isTrue);
     expect(marked('Sentadilla', 'Toca ahora'), isFalse);
     expect(marked('Peso muerto', 'Toca ahora'), isTrue);
-    expect(rich('Toca ahora: Peso muerto'), findsOneWidget);
-    expect(find.text('1 de 3 ejercicios'), findsOneWidget);
+    expect(rich('Ahora: Peso muerto · quedan 1 ejercicio'), findsNothing);
+    expect(rich('Ahora: Peso muerto · queda 1 ejercicio'), findsOneWidget);
   });
 
   testWidgets('con una serie de sentadilla la pierna sale en color y el resto en gris', (tester) async {
@@ -153,11 +153,9 @@ void main() {
     await addSets(tester, 'Sentadilla', 4);
     await addSets(tester, 'Peso muerto', 3);
 
-    expect(marked('Sentadilla', 'Pendiente'), isFalse);
-    expect(marked('Peso muerto', 'Pendiente'), isFalse);
-    expect(marked('Zancadas', 'Pendiente'), isTrue);
-    expect(find.text('Pendiente'), findsOneWidget);
-    expect(find.text('Te queda 1 ejercicio'), findsOneWidget);
+    expect(marked('Zancadas', 'Toca ahora'), isTrue);
+    expect(find.textContaining('pendiente'), findsNothing);
+    expect(rich('Ahora: Zancadas · es el último'), findsOneWidget);
   });
 
   testWidgets('con todo hecho se avisa de que se puede finalizar', (tester) async {
@@ -168,7 +166,7 @@ void main() {
     await addSets(tester, 'Zancadas', 3);
 
     expect(find.text('¡Todo hecho! Pulsa Finalizar para guardarlo.'), findsOneWidget);
-    expect(find.text('Pendiente'), findsNothing);
+    expect(find.textContaining('pendiente'), findsNothing);
     // Pierna: 7 series (tercer tono); espalda: 3 (segundo tono)
     expect(figureLevels(tester)['QUADS'], 3);
     expect(figureLevels(tester)['LATS'], 2);

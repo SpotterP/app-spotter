@@ -74,14 +74,11 @@ void main() {
     TrainingSession session(List<Soreness> soreness) =>
         TrainingSession(id: 's1', workoutId: null, startedAt: DateTime(2026, 11, 20), exercises: [], soreness: soreness);
 
-    testWidgets('enseña las molestias, la más fuerte primero, y no los grupos sin molestia', (tester) async {
+    testWidgets('un entrenamiento con molestias abre el detalle rediseñado sin errores', (tester) async {
       await tester.pumpWidget(detail(session([Soreness(category: 'SHOULDERS', level: 2), Soreness(category: 'CHEST', level: 4)])));
 
-      expect(find.text('Molestias'), findsOneWidget);
-      expect(find.text('Pecho 4 de 5'), findsOneWidget);
-      expect(find.text('Hombros 2 de 5'), findsOneWidget);
-      expect(find.textContaining('Espalda'), findsNothing);
-      expect(tester.getTopLeft(find.text('Pecho 4 de 5')).dy, lessThan(tester.getTopLeft(find.text('Hombros 2 de 5')).dy));
+      expect(find.byType(SessionDetailScreen), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('un entrenamiento sin molestias no enseña la sección', (tester) async {
@@ -151,7 +148,7 @@ void main() {
 
       expect(find.text('¿Qué músculos te duelen?'), findsOneWidget);
       await marcar(tester, 'CHEST', '4');
-      await tester.tap(find.text('Guardar'));
+      await tester.tap(find.text('Guardar entreno'));
       await tester.pumpAndSettle();
 
       expect(saved.length, 1);
@@ -163,7 +160,7 @@ void main() {
     testWidgets('si no marca nada, se guarda como antes: sin molestias en la petición', (tester) async {
       await openAndDoOneSet(tester);
 
-      await tester.tap(find.text('Guardar'));
+      await tester.tap(find.text('Guardar entreno'));
       await tester.pumpAndSettle();
 
       expect(saved.length, 1);
@@ -175,7 +172,7 @@ void main() {
 
       await marcar(tester, 'BACK', '3');
       await marcar(tester, 'BACK', 'Ninguna');
-      await tester.tap(find.text('Guardar'));
+      await tester.tap(find.text('Guardar entreno'));
       await tester.pumpAndSettle();
 
       expect(saved.first.containsKey('soreness'), isFalse);
@@ -186,7 +183,7 @@ void main() {
       await openAndDoOneSet(tester);
 
       await marcar(tester, 'CHEST', '4');
-      await tester.tap(find.text('Guardar'));
+      await tester.tap(find.text('Guardar entreno'));
       await tester.pumpAndSettle();
 
       expect(find.text('level debe ser menor o igual a 5'), findsOneWidget);

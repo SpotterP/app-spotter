@@ -84,7 +84,7 @@ void main() {
       expect(auth.isLoggedIn, isFalse);
       expect(auth.error, isNull);
       expect(find.text(label), findsOneWidget);
-      expect(find.text('Iniciar sesión'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Entrar'), findsOneWidget);
     });
 
     testWidgets('falla el servidor: sale el mensaje y Marta puede volver a intentarlo', (tester) async {

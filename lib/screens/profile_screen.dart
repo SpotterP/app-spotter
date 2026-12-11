@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../models/progress.dart';
 import '../providers/auth_provider.dart';
 import '../providers/theme_provider.dart';
 import '../services/avatar_picker.dart';
@@ -9,17 +8,20 @@ import '../services/export_service.dart';
 import '../services/http_client.dart';
 import '../services/import_service.dart';
 import '../services/local_reminder_notifier.dart';
+import '../services/friend_service.dart';
+import '../services/progress_service.dart';
 import '../services/reminder_service.dart';
 import '../services/workout_service.dart';
 import '../utils/avatar_image.dart';
 import '../utils/initials.dart';
+import '../widgets/profile_shortcuts.dart';
+import '../widgets/profile_stats.dart';
 import '../widgets/recent_sessions_card.dart';
 import '../widgets/weekly_bars_card.dart';
 import '../widgets/reminder_card.dart';
 import 'change_password_screen.dart';
 import 'delete_account_screen.dart';
 import 'friends_screen.dart';
-import 'meals_screen.dart';
 import 'profile_edit_screen.dart';
 
 // Pantalla de perfil: enseña el nombre y el email del usuario, deja editarlos y cambiar la contraseña, y cerrar la sesión.
@@ -53,12 +55,59 @@ class _ProfileScreenState extends State<ProfileScreen> {
   bool _importing = false;
   late final ReminderService _reminders = widget.reminders ?? ReminderService(LocalReminderNotifier());
 
+  // Las cifras y los accesos. Son null mientras cargan o si la API falla: cada uno se pide aparte
+  // para que un fallo no tape los demás
+  int? _streakWeeks;
+  int? _weeklyGoal;
+  int? _sessions;
+  int? _friends;
+  int? _requests;
+
   @override
   void initState() {
     super.initState();
     final auth = context.read<AuthProvider>();
     // Esperamos a que termine de construirse la pantalla antes de llamar a la API
     Future.microtask(() => auth.loadProfile());
+    _loadNumbers();
+  }
+
+  @override
+  void didUpdateWidget(ProfileScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.reload != widget.reload) _loadNumbers();
+  }
+
+  // Pide las cifras de arriba y los datos de los accesos: racha y objetivo (GET /users/me/progress/summary),
+  // entrenos (GET /users/me/progress), kcal de hoy (GET /users/me/meals) y amigos (GET /users/me/friends)
+  Future<void> _loadNumbers() async {
+    final auth = context.read<AuthProvider>();
+
+    // Si falla una petición (sin conexión, respuesta rara...) esa cifra se queda en un guion
+    Future<void> load<T>(Future<T> Function() request, void Function(T) apply) async {
+      try {
+        final result = await request();
+        if (mounted) setState(() => apply(result));
+      } catch (_) {}
+    }
+
+    await Future.wait([
+      load(() => ProgressService.summary(auth), (s) {
+        _streakWeeks = s.weeklyStreak;
+        _weeklyGoal = s.weeklyGoal;
+      }),
+      load(() => ProgressService.progress(auth), (p) => _sessions = p.totalSessions),
+      load(() => FriendService.list(auth), (f) {
+        _friends = f.friends.length;
+        _requests = f.requests.length;
+      }),
+    ]);
+  }
+
+  // Abre una pantalla y, al volver, repite las cifras: puede haber comido algo o aceptado una solicitud
+  Future<void> _open(Widget screen) async {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
+    if (mounted) _loadNumbers();
   }
 
   // Pregunta en qué formato quiere los datos, los descarga (GET /users/me/export) y abre el menú de compartir.
@@ -192,10 +241,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
     // Si no hay usuario (por ejemplo justo al cerrar sesión) no pintamos nada
     if (user == null) return const SizedBox();
 
+    final scheme = Theme.of(context).colorScheme;
+    final muted = TextStyle(fontSize: 13, color: scheme.onSurfaceVariant);
+
     return Scaffold(
       appBar: AppBar(title: const Text('Perfil')),
       body: ListView(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(16),
         children: [
           // Barra de carga mientras se piden los datos a la API
           if (auth.profileLoading || _savingPhoto) const LinearProgressIndicator(),
@@ -205,36 +257,57 @@ class _ProfileScreenState extends State<ProfileScreen> {
               padding: const EdgeInsets.only(bottom: 16),
               child: Text(auth.profileError!, style: TextStyle(color: Theme.of(context).colorScheme.error), textAlign: TextAlign.center),
             ),
-          Center(
-            child: Stack(
-              children: [
-                CircleAvatar(
-                  radius: 44,
+          Row(
+            children: [
+              Stack(
+                children: [
+                  CircleAvatar(
+                    radius: 40,
                   // Estos colores salen del tema, así se ven bien tanto en claro como en oscuro
                   backgroundColor: Theme.of(context).colorScheme.primaryContainer,
                   // Con foto se ve la foto; sin ella (o si no carga) las iniciales
-                  child: user.avatarUrl == null
-                      ? _initials(user.name)
-                      : ClipOval(
-                          child: Image.network(user.avatarUrl!, width: 88, height: 88, fit: BoxFit.cover, errorBuilder: (_, __, ___) => _initials(user.name)),
-                        ),
-                ),
-                Positioned(
-                  right: 0,
-                  bottom: 0,
-                  child: IconButton.filled(
-                    tooltip: 'Cambiar foto',
-                    iconSize: 18,
-                    onPressed: _savingPhoto ? null : _photoOptions,
-                    icon: const Icon(Icons.photo_camera_outlined),
+                    child: user.avatarUrl == null
+                        ? _initials(user.name)
+                        : ClipOval(
+                            child: Image.network(user.avatarUrl!, width: 80, height: 80, fit: BoxFit.cover, errorBuilder: (_, __, ___) => _initials(user.name)),
+                          ),
                   ),
+                  Positioned(
+                    right: 0,
+                    bottom: 0,
+                    child: IconButton.filled(
+                      tooltip: 'Cambiar foto',
+                      iconSize: 16,
+                      visualDensity: VisualDensity.compact,
+                      onPressed: _savingPhoto ? null : _photoOptions,
+                      icon: const Icon(Icons.photo_camera_outlined),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Sin color propio: el texto toma el color del tema (oscuro en claro y claro en oscuro)
+                    Text(user.name, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+                    // El que hay que dar para que te añadan de amigo
+                    if (user.username != null) Text('@${user.username}', style: muted),
+                    Text(user.email, style: muted),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
           const SizedBox(height: 16),
-          // Sin color propio: el texto toma el color del tema (oscuro en claro y claro en oscuro)
-          Center(child: Text(user.name, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold))),
+          ProfileStats(streakWeeks: _streakWeeks, weeklyGoal: _weeklyGoal ?? user.weeklyGoal, sessions: _sessions),
+          const SizedBox(height: 12),
+          ProfileShortcuts(
+            friends: _friends,
+            requests: _requests,
+            onFriends: () => _open(const FriendsScreen()),
+          ),
           const SizedBox(height: 24),
           // Las horas y las barras por semana
           WeeklyBarsCard(reload: widget.reload),
@@ -242,77 +315,32 @@ class _ProfileScreenState extends State<ProfileScreen> {
           // Los últimos entrenamientos, con acceso a todos
           RecentSessionsCard(reload: widget.reload),
           const SizedBox(height: 24),
+          _sectionTitle('CUENTA'),
           Card(
             child: Column(
               children: [
-                ListTile(leading: const Icon(Icons.person_outline), title: const Text('Nombre'), subtitle: Text(user.name)),
-                const Divider(height: 1),
-                // El que hay que dar para que te añadan de amigo
-                if (user.username != null) ...[
-                  ListTile(leading: const Icon(Icons.alternate_email), title: const Text('Nombre de usuario'), subtitle: Text('@${user.username}')),
-                  const Divider(height: 1),
-                ],
-                ListTile(leading: const Icon(Icons.email_outlined), title: const Text('Email'), subtitle: Text(user.email)),
-                const Divider(height: 1),
                 ListTile(
-                  leading: const Icon(Icons.monitor_weight_outlined),
-                  title: const Text('Peso'),
-                  subtitle: Text(user.weightKg == null ? 'Sin poner' : '${formatWeight(user.weightKg!)} kg'),
+                  leading: const Icon(Icons.edit_outlined),
+                  title: const Text('Editar perfil'),
+                  subtitle: const Text('Nombre, @usuario, email, peso, kcal y entrenos por semana'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProfileEditScreen())),
                 ),
                 const Divider(height: 1),
                 ListTile(
-                  leading: const Icon(Icons.local_fire_department_outlined),
-                  title: const Text('Objetivo de calorías'),
-                  subtitle: Text(user.calorieGoal == null ? 'Sin poner' : '${user.calorieGoal} kcal al día'),
+                  leading: const Icon(Icons.lock_outline),
+                  title: const Text('Cambiar contraseña'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ChangePasswordScreen())),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 12),
-          // Editar el nombre y el email, y cambiar la contraseña
-          OutlinedButton.icon(
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProfileEditScreen())),
-            icon: const Icon(Icons.edit_outlined),
-            label: const Text('Editar perfil'),
-          ),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ChangePasswordScreen())),
-            icon: const Icon(Icons.lock_outline),
-            label: const Text('Cambiar contraseña'),
-          ),
-          const SizedBox(height: 8),
-          // Apuntar lo que se come y ver las calorías del día
-          OutlinedButton.icon(
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MealsScreen())),
-            icon: const Icon(Icons.restaurant_outlined),
-            label: const Text('Comidas'),
-          ),
-          const SizedBox(height: 8),
-          // Añadir amigos por email y ver quién es amiga
-          OutlinedButton.icon(
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FriendsScreen())),
-            icon: const Icon(Icons.group_outlined),
-            label: const Text('Amigos'),
-          ),
-          const SizedBox(height: 8),
-          // Llevarse los datos: todo en JSON o los entrenamientos en CSV
-          OutlinedButton.icon(
-            onPressed: _downloading ? null : _downloadData,
-            icon: const Icon(Icons.download_outlined),
-            label: Text(_downloading ? 'Descargando…' : 'Descargar mis datos'),
-          ),
-          const SizedBox(height: 8),
-          // Traer de vuelta los datos: el JSON que se descargó antes
-          OutlinedButton.icon(
-            onPressed: _importing ? null : _importData,
-            icon: const Icon(Icons.upload_outlined),
-            label: Text(_importing ? 'Importando…' : 'Importar mis datos'),
-          ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 20),
+          _sectionTitle('PREFERENCIAS'),
           // Avisar los días que hay rutina
           ReminderCard(service: _reminders, loadWorkouts: () => WorkoutService.myWorkouts(context.read<AuthProvider>())),
-          const SizedBox(height: 16),
+          const SizedBox(height: 8),
           // Elegir el tema de la app: claro, oscuro o el mismo que tenga el móvil
           Card(
             child: Padding(
@@ -338,20 +366,57 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             ),
           ),
-          const SizedBox(height: 24),
-          OutlinedButton.icon(
-            onPressed: () => context.read<AuthProvider>().logout(),
-            icon: Icon(Icons.logout, color: Theme.of(context).colorScheme.error),
-            label: Text('Cerrar sesión', style: TextStyle(color: Theme.of(context).colorScheme.error)),
+          const SizedBox(height: 20),
+          _sectionTitle('TUS DATOS'),
+          Card(
+            child: Column(
+              children: [
+                // Llevarse los datos: todo en JSON o los entrenamientos en CSV
+                ListTile(
+                  leading: const Icon(Icons.download_outlined),
+                  title: Text(_downloading ? 'Descargando…' : 'Descargar mis datos'),
+                  subtitle: const Text('JSON o CSV'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: _downloading ? null : _downloadData,
+                ),
+                const Divider(height: 1),
+                // Traer de vuelta los datos: el JSON que se descargó antes
+                ListTile(
+                  leading: const Icon(Icons.upload_outlined),
+                  title: Text(_importing ? 'Importando…' : 'Importar mis datos'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: _importing ? null : _importData,
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: Icon(Icons.logout, color: scheme.error),
+                  title: Text('Cerrar sesión', style: TextStyle(color: scheme.error)),
+                  onTap: () => context.read<AuthProvider>().logout(),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 20),
+          _sectionTitle('ZONA PELIGROSA'),
           // Borrar la cuenta: pide la contraseña y una confirmación más
-          TextButton(
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DeleteAccountScreen())),
-            child: Text('Borrar mi cuenta', style: TextStyle(color: Theme.of(context).colorScheme.error)),
+          Card(
+            child: ListTile(
+              leading: Icon(Icons.delete_outline, color: scheme.error),
+              title: Text('Borrar mi cuenta', style: TextStyle(color: scheme.error)),
+              subtitle: const Text('Te pediremos la contraseña y una segunda confirmación.'),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DeleteAccountScreen())),
+            ),
           ),
         ],
       ),
+    );
+  }
+
+  // El título pequeño de una sección: CUENTA, PREFERENCIAS...
+  Widget _sectionTitle(String text) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+      child: Text(text, style: TextStyle(fontSize: 12, letterSpacing: 0.5, color: Theme.of(context).colorScheme.onSurfaceVariant)),
     );
   }
 }

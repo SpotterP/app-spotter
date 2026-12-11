@@ -1,4 +1,5 @@
-import 'package:fl_chart/fl_chart.dart';
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -9,9 +10,11 @@ import '../providers/auth_provider.dart';
 import '../services/friend_service.dart';
 import '../services/http_client.dart';
 import '../theme/app_colors.dart';
+import '../widgets/friend_tile.dart';
+import 'friend_profile_screen.dart';
 
-// Comparar con una amiga: una gráfica de barras con el volumen de cada músculo, el mío y el suyo,
-// en la última semana o en el último mes. Se llega desde Amigos.
+// Comparar con una amiga: Tú frente al amigo, selector Semana/Mes, y el volumen por grupo en barras enfrentadas.
+// Se llega desde Amigos o desde el perfil de la amiga.
 class CompareScreen extends StatefulWidget {
   final Friend friend;
 
@@ -22,7 +25,7 @@ class CompareScreen extends StatefulWidget {
 }
 
 class _CompareScreenState extends State<CompareScreen> {
-  // Los días del periodo: 7 (semana) o 30 (mes, el de siempre)
+  // Los días del periodo: 7 (Semana) o 30 (Mes)
   int _days = 30;
   MuscleComparison? _data;
   bool _loading = true;
@@ -70,106 +73,144 @@ class _CompareScreenState extends State<CompareScreen> {
   @override
   Widget build(BuildContext context) {
     final data = _data;
+    final meName = context.watch<AuthProvider>().user?.name ?? 'Tú';
+    final scheme = Theme.of(context).colorScheme;
 
     return Scaffold(
-      appBar: AppBar(title: Text('Comparar con ${widget.friend.name}')),
+      appBar: AppBar(title: const Text('Comparar')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          // El periodo: la última semana o el último mes
+          // Cabecera Tú frente a <amigo>
+          Card(
+            margin: EdgeInsets.zero,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      children: [
+                        FriendAvatar(name: meName),
+                        const SizedBox(height: 6),
+                        const Text('Tú', style: TextStyle(fontWeight: FontWeight.bold)),
+                      ],
+                    ),
+                  ),
+                  Text('frente a', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        FriendAvatar(name: widget.friend.name),
+                        const SizedBox(height: 6),
+                        Text(widget.friend.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          // El periodo: Semana o Mes
           SegmentedButton<int>(
             showSelectedIcon: false,
             segments: const [
-              ButtonSegment(value: 7, label: Text('Última semana')),
-              ButtonSegment(value: 30, label: Text('Último mes')),
+              ButtonSegment(value: 7, label: Text('Semana')),
+              ButtonSegment(value: 30, label: Text('Mes')),
             ],
             selected: {_days},
             onSelectionChanged: (selection) => _changePeriod(selection.first),
           ),
           const SizedBox(height: 16),
-          if (_error != null) Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+          if (_error != null) Text(_error!, style: TextStyle(color: scheme.error)),
           if (_loading && data == null)
             const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()))
           else if (data != null && data.isEmpty)
-            // Sin entrenamientos de ninguna de las dos, un mensaje en vez de la gráfica vacía
             const Text('Ninguna de las dos ha entrenado en este periodo')
           else if (data != null)
-            ..._chart(data),
+            ..._bars(context, data),
+          const SizedBox(height: 16),
+          OutlinedButton(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => FriendProfileScreen(friend: widget.friend)),
+            ),
+            child: Text('Ver el perfil de ${widget.friend.name}'),
+          ),
         ],
       ),
     );
   }
 
-  // La leyenda, la gráfica y los números de cada músculo
-  List<Widget> _chart(MuscleComparison data) {
+  // Leyenda y barras enfrentadas por grupo muscular
+  List<Widget> _bars(BuildContext context, MuscleComparison data) {
+    final scheme = Theme.of(context).colorScheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
     final meColor = dark ? AppColors.spot : AppColors.lightSpotText;
     final friendColor = dark ? AppColors.darkSuccess : AppColors.lightSuccess;
-    final textColor = Theme.of(context).colorScheme.onSurface;
-    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+    final maxVal = data.muscles.fold<double>(1, (m, item) => math.max(m, math.max(item.me, item.friend)));
 
     return [
       Row(
         children: [
           _legend(meColor, 'Tú'),
-          const SizedBox(width: 16),
+          const SizedBox(width: 14),
           _legend(friendColor, data.friendName),
+          const Spacer(),
+          Text('Volumen en kg', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
         ],
       ),
-      const SizedBox(height: 16),
-      SizedBox(
-        height: 260,
-        child: BarChart(
-          BarChartData(
-            barGroups: [
-              for (var i = 0; i < data.muscles.length; i++)
-                BarChartGroupData(
-                  x: i,
-                  barsSpace: 2,
-                  barRods: [
-                    BarChartRodData(toY: data.muscles[i].me, color: meColor, width: 9),
-                    BarChartRodData(toY: data.muscles[i].friend, color: friendColor, width: 9),
-                  ],
-                ),
+      const SizedBox(height: 12),
+      for (final muscle in data.muscles) ...[
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(categoryNames[muscle.category] ?? muscle.category, style: const TextStyle(fontWeight: FontWeight.w600)),
+                  Text(
+                    '${muscle.me.round()} · ${muscle.friend.round()}',
+                    style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: FractionallySizedBox(
+                        widthFactor: (muscle.me / maxVal).clamp(0.0, 1.0),
+                        child: Container(
+                          height: 10,
+                          decoration: BoxDecoration(color: meColor, borderRadius: const BorderRadius.horizontal(left: Radius.circular(6))),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: FractionallySizedBox(
+                        widthFactor: (muscle.friend / maxVal).clamp(0.0, 1.0),
+                        child: Container(
+                          height: 10,
+                          decoration: BoxDecoration(color: friendColor, borderRadius: const BorderRadius.horizontal(right: Radius.circular(6))),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ],
-            borderData: FlBorderData(show: false),
-            gridData: const FlGridData(drawVerticalLine: false),
-            titlesData: FlTitlesData(
-              topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-              rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-              leftTitles: AxisTitles(
-                sideTitles: SideTitles(
-                  showTitles: true,
-                  reservedSize: 44,
-                  getTitlesWidget: (value, meta) => SideTitleWidget(
-                    meta: meta,
-                    child: Text(value.round().toString(), style: TextStyle(fontSize: 10, color: muted)),
-                  ),
-                ),
-              ),
-              bottomTitles: AxisTitles(
-                sideTitles: SideTitles(
-                  showTitles: true,
-                  getTitlesWidget: (value, meta) => SideTitleWidget(
-                    meta: meta,
-                    child: Text(categoryNames[data.muscles[value.toInt()].category] ?? '', style: TextStyle(fontSize: 10, color: textColor)),
-                  ),
-                ),
-              ),
-            ),
           ),
         ),
-      ),
-      const SizedBox(height: 8),
-      Text('Volumen: repeticiones × peso, en kg', style: TextStyle(fontSize: 12, color: muted)),
-      const SizedBox(height: 16),
-      // Los mismos números en texto, para leerlos sin tocar la gráfica
-      for (final muscle in data.muscles)
-        ListTile(
-          dense: true,
-          title: Text(categoryNames[muscle.category] ?? muscle.category),
-          trailing: Text('Tú ${muscle.me.round()} · ${data.friendName} ${muscle.friend.round()}'),
-        ),
+      ],
     ];
   }
 
@@ -177,9 +218,9 @@ class _CompareScreenState extends State<CompareScreen> {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(width: 12, height: 12, color: color),
+        Container(width: 10, height: 10, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
         const SizedBox(width: 6),
-        Text(text),
+        Text(text, style: const TextStyle(fontSize: 13)),
       ],
     );
   }

@@ -179,6 +179,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pump(const Duration(milliseconds: 300));
 
+    await tester.ensureVisible(find.text('Medidas'));
+    await tester.tap(find.text('Medidas'));
+    await tester.pumpAndSettle();
+
     await tester.tap(find.text('Fotos de progreso'));
     await tester.pumpAndSettle();
 

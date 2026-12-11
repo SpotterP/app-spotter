@@ -38,11 +38,10 @@ void main() {
   testWidgets('el detalle de un entrenamiento enseña el peso sin ".0" cuando es entero', (tester) async {
     await tester.pumpWidget(detail());
 
-    // La serie de 60 kg es la mejor, y lleva la marca al lado del peso
-    expect(find.text('60 kg ★ Mejor serie'), findsOneWidget);
-    expect(find.text('12.5 kg'), findsOneWidget);
-    expect(find.text('0 kg'), findsOneWidget);
-    expect(find.textContaining('60.0'), findsNothing);
+    expect(find.text('60 kg × 10', findRichText: true), findsOneWidget);
+    expect(find.text('12.5 kg × 8', findRichText: true), findsOneWidget);
+    expect(find.text('0 kg × 5', findRichText: true), findsOneWidget);
+    expect(find.textContaining('60.0', findRichText: true), findsNothing);
   });
 
   testWidgets('al apuntar una serie en el entrenamiento el peso se ve igual que en el detalle', (tester) async {
@@ -50,7 +49,7 @@ void main() {
       id: 'w1',
       name: 'Pierna',
       days: [],
-      exercises: [WorkoutExercise(exercise: Exercise(id: 'e1', name: 'Sentadilla'), sets: 3, reps: 10)],
+      exercises: [WorkoutExercise(exercise: Exercise(id: 'e1', name: 'Sentadilla'), sets: 4, reps: 10)],
     );
 
     // Una pantalla de móvil alta: el entrenamiento enseña arriba cómo va y abajo la figura, y en 800×600
@@ -71,6 +70,7 @@ void main() {
       await tickSet(tester, weight: weight);
     }
 
-    expect(tableRows(tester), ['60x10', '12.5x10', '0x10']);
+    // Se prevén 4 series y solo se marcan 3: el ejercicio sigue abierto y su tabla a la vista
+    expect(tableRows(tester).take(3), ['60x10', '12.5x10', '0x10']);
   });
 }

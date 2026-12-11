@@ -75,20 +75,6 @@ void main() {
   });
 
   group('detalle del entreno', () {
-    Widget detail(int? calories) => MaterialApp(
-          home: SessionDetailScreen(
-            session: TrainingSession(id: 's1', workoutId: null, startedAt: DateTime(2026, 11, 20), exercises: [], caloriesBurned: calories),
-            routineName: 'Pierna',
-          ),
-        );
-
-    testWidgets('con peso se ven las calorías, marcadas como aproximadas', (tester) async {
-      await tester.pumpWidget(detail(300));
-
-      expect(find.text('300 kcal (aproximadas)'), findsOneWidget);
-      expect(find.textContaining('Pon tu peso'), findsNothing);
-    });
-
     testWidgets('las calorías salen junto a cada ejercicio, y el que no las tiene no enseña nada', (tester) async {
       await tester.pumpWidget(MaterialApp(
         home: SessionDetailScreen(
@@ -109,14 +95,25 @@ void main() {
 
       expect(find.text('54 kcal'), findsOneWidget);
       expect(find.text('46 kcal'), findsOneWidget);
-      // Solo hay tres textos con kcal: el total del entreno y los dos ejercicios con calorías
-      expect(find.textContaining('kcal'), findsNWidgets(3));
+      // Solo los dos ejercicios con calorías enseñan kcal
+      expect(find.textContaining('kcal'), findsNWidgets(2));
     });
 
-    testWidgets('sin peso se ve un aviso en lugar de las calorías', (tester) async {
-      await tester.pumpWidget(detail(null));
+    testWidgets('sin calorías en los ejercicios no se muestra ningún texto de kcal', (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        home: SessionDetailScreen(
+          session: TrainingSession(
+            id: 's1',
+            workoutId: null,
+            startedAt: DateTime(2026, 11, 20),
+            exercises: [
+              SessionExercise(name: 'Plancha', sets: [SessionSet(reps: 1, weight: 0)]),
+            ],
+          ),
+          routineName: 'Pierna',
+        ),
+      ));
 
-      expect(find.textContaining('Pon tu peso'), findsOneWidget);
       expect(find.textContaining('kcal'), findsNothing);
     });
   });

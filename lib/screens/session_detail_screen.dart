@@ -1,16 +1,17 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_rating_bar/flutter_rating_bar.dart';
 import 'package:provider/provider.dart';
 
 import '../models/progress.dart';
-import '../models/soreness.dart';
+import '../models/workout.dart';
 import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
 import '../services/share_service.dart';
-import '../theme/app_colors.dart';
 import '../utils/session_stats.dart';
-import '../widgets/session_exercises.dart';
+import '../widgets/session_detail_exercise.dart';
+import '../widgets/session_detail_stats.dart';
 import '../widgets/session_photos.dart';
+
+const _months = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 
 // Detalle de un entrenamiento: sus ejercicios con las series que se hicieron.
 // Recibe el entrenamiento ya cargado, porque la lista de la API ya trae los ejercicios y las series.
@@ -93,13 +94,23 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final minutes = sessionMinutes(session);
-    final comparison = comparisonText(session, widget.allSessions);
-    // Sin sesión (el detalle pintado suelto, como en algunos tests) no hay nada que compartir
-    final canShare = context.read<AuthProvider?>() != null;
+    final start = session.startedAt;
+    // "Miércoles 9 de diciembre", y la duración al lado si se conoce
+    final dateText = '${weekDays[start.weekday - 1].$2} ${start.day} de ${_months[start.month - 1]}';
+    final dateLine = minutes == null ? dateText : '$dateText · $minutes min';
+    // Sin AuthProvider (el detalle pintado suelto, como en algunos tests) no hay nada que compartir
+    AuthProvider? auth;
+    try {
+      auth = context.read<AuthProvider>();
+    } catch (_) {
+      auth = null;
+    }
+    final canShare = auth != null;
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.routineName),
+        title: Text(widget.routineName.toUpperCase(),
+            style: const TextStyle(fontWeight: FontWeight.w800, letterSpacing: 0.5)),
         actions: [
           if (canShare)
             IconButton(
@@ -112,48 +123,22 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Text(
-            '${formatDate(session.startedAt)} ${formatTime(session.startedAt)}${minutes == null ? '' : ' · $minutes min'}',
-            style: const TextStyle(fontSize: 16),
-          ),
-          const SizedBox(height: 8),
-          Text('Total levantado: ${formatWeight(sessionVolume(session))} kg',
-              style: const TextStyle(fontWeight: FontWeight.bold)),
-          if (comparison != null) Text(comparison),
-          // Las estrellas y la nota, solo si el entrenamiento las tiene (los antiguos no)
-          if (session.rating != null) ...[
-            const SizedBox(height: 8),
-            RatingBarIndicator(
-              rating: session.rating!.toDouble(),
-              itemCount: 5,
-              itemSize: 24,
-              itemBuilder: (_, __) =>
-                  const Icon(Icons.star, color: AppColors.spot),
-            ),
-          ],
+          Text(dateLine, style: const TextStyle(fontSize: 14)),
+          const SizedBox(height: 12),
+          SessionDetailStats(session: session),
           if (session.note != null) ...[
-            const SizedBox(height: 8),
-            Text(session.note!),
+            const SizedBox(height: 12),
+            Row(children: [
+              const Text('Nota:', style: TextStyle(fontWeight: FontWeight.bold)),
+              const SizedBox(width: 4),
+              Expanded(child: Text(session.note!)),
+            ]),
           ],
-          // Las molestias que anotó al terminar, solo si el entrenamiento las tiene (los antiguos no)
-          if (session.soreness.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            const Text('Molestias', style: TextStyle(fontWeight: FontWeight.bold)),
-            for (final item in sortedSoreness(session.soreness)) Text('${sorenessGroupName(item.category)} ${item.level} de 5'),
-          ],
-          const SizedBox(height: 8),
-          // Las calorías son aproximadas. Sin el peso del usuario no se pueden calcular, y se le avisa
-          if (session.caloriesBurned != null)
-            Text('${session.caloriesBurned} kcal (aproximadas)',
-                style: const TextStyle(fontWeight: FontWeight.bold))
-          else
-            const Text(
-                'Pon tu peso en el perfil para ver las calorías de tus entrenos'),
           const SizedBox(height: 16),
           // Las fotos del entrenamiento
           SessionPhotos(sessionId: session.id),
           const SizedBox(height: 16),
-          SessionExercises(session: session),
+          SessionDetailExercises(session: session),
         ],
       ),
     );

@@ -51,11 +51,14 @@ class _LoginScreenState extends State<LoginScreen> {
                 children: [
                   // El logo de Spotter, el mismo que en la web
                   const SpotterLogo(height: 44),
-                  const SizedBox(height: 32),
-                  TextFormField(
+                  const SizedBox(height: 24),
+                  // En mayúsculas y con la letra de títulos del tema, como en el mockup
+                  Text('Entra a entrenar'.toUpperCase(), style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 24),
+                  AccessField(
+                    label: 'Email',
                     controller: _emailController,
                     keyboardType: TextInputType.emailAddress,
-                    decoration: const InputDecoration(labelText: 'Email', border: OutlineInputBorder()),
                     // Regla ya hecha de email: un email como "a@b" no vale. Antes de mirarlo se quitan los espacios
                     // de los lados, porque el teclado del móvil los suele añadir al autocompletar
                     validator: FormBuilderValidators.transform(
@@ -64,10 +67,10 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  TextFormField(
+                  AccessField(
+                    label: 'Contraseña',
                     controller: _passwordController,
                     obscureText: true,
-                    decoration: const InputDecoration(labelText: 'Contraseña', border: OutlineInputBorder()),
                     // Al entrar solo se pide que no esté vacía: la longitud ya se comprobó al registrarse
                     validator: FormBuilderValidators.required(errorText: 'Escribe la contraseña'),
                   ),
@@ -81,7 +84,18 @@ class _LoginScreenState extends State<LoginScreen> {
                     const SizedBox(height: 16),
                     Text(auth.error!, style: TextStyle(color: Theme.of(context).colorScheme.error), textAlign: TextAlign.center),
                   ],
-                  const SizedBox(height: 24),
+                  // Enlace a la recuperación, a la derecha y encima del botón, como en el mockup
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: () {
+                        auth.clearError();
+                        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ForgotPasswordScreen()));
+                      },
+                      child: const Text('He olvidado mi contraseña'),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
                   SizedBox(
                     width: double.infinity,
                     height: 48,
@@ -90,25 +104,25 @@ class _LoginScreenState extends State<LoginScreen> {
                       onPressed: auth.loading ? null : _submit,
                       child: auth.loading
                           ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                          : const Text('Iniciar sesión'),
+                          : const Text('Entrar'),
                     ),
                   ),
                   // "o" y el botón de Google, bajo el formulario (si hay client ID)
                   const GoogleSignInSection(),
                   const SizedBox(height: 8),
-                  TextButton(
-                    onPressed: () {
-                      auth.clearError();
-                      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ForgotPasswordScreen()));
-                    },
-                    child: const Text('¿Has olvidado la contraseña?'),
-                  ),
-                  TextButton(
-                    onPressed: () {
-                      auth.clearError();
-                      Get.toNamed('/register');
-                    },
-                    child: const Text('¿No tienes cuenta? Regístrate'),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text('¿No tienes cuenta?', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                      TextButton(
+                        onPressed: () {
+                          auth.clearError();
+                          Get.toNamed('/register');
+                        },
+                        child: const Text('Crear cuenta'),
+                      ),
+                    ],
                   ),
                 ],
               ),

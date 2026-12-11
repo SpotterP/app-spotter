@@ -15,13 +15,14 @@ import '../services/training_draft_store.dart';
 import '../services/workout_service.dart';
 import '../theme/app_colors.dart';
 import '../widgets/elapsed_time.dart';
-import '../widgets/exercise_media.dart';
+import '../widgets/current_exercise_card.dart';
+import '../widgets/numeric_keypad.dart';
+import '../widgets/record_banner.dart';
 import '../widgets/rest_timer_panel.dart';
 import '../widgets/session_muscles_card.dart';
-import '../widgets/session_summary_dialog.dart';
-import '../widgets/set_table.dart';
-import '../widgets/superset_mark.dart';
+import '../widgets/session_progress_header.dart';
 import 'exercise_picker_screen.dart';
+import 'session_summary_screen.dart';
 
 // Entrenamiento en curso. Si recibe una rutina, enseña sus ejercicios en orden con las series y
 // repeticiones previstas. Si no (workout null), empieza vacío y se van añadiendo ejercicios.
@@ -58,9 +59,14 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
   late final RestTimer _restTimer;
   // true al salir con el entreno a medias: el temporizador no se para
   bool _minimized = false;
+  // Casilla activa del teclado numérico propio (null cuando está oculto)
+  NumericKeypadTarget? _keypad;
 
   // Lo que hizo la última vez en cada ejercicio de la rutina (la clave es el id del ejercicio)
   final Map<String, List<SessionSet>> _lastTime = {};
+
+  // El aviso de récord que se ha cerrado (su texto): no vuelve a salir hasta que cambie el récord
+  String? _closedRecord;
 
   @override
   void initState() {
@@ -184,8 +190,14 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
       return;
     }
 
-    // Antes de guardar sale el resumen, donde se puede poner una nota y las estrellas
-    final summary = await showSessionSummary(context);
+    // Antes de guardar sale la pantalla de resumen, con las cifras, récord, nota, estrellas y agujetas
+    final record = sessionRecord(_exercises, _lastTime);
+    final summary = await showSessionSummary(
+      context,
+      startedAt: _startedAt,
+      exercises: _exercises,
+      recordText: record == null ? null : '${record.name} · ${formatWeight(record.weight)} kg × ${record.reps}',
+    );
     if (summary == null || !mounted) return;
 
     final auth = context.read<AuthProvider>();
@@ -275,10 +287,43 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
     );
   }
 
+  // Lo que necesita la tabla de un ejercicio: lo de la última vez y qué hacer al apuntar series
+  ExerciseTableData _tableData(ActiveExercise exercise) => ExerciseTableData(
+        lastSets: _lastTime[exercise.exercise.id],
+        onSetDone: () => _onSetAdded(exercise),
+        onChanged: _onSetRemoved,
+        restTimer: _restTimer,
+        onKeypadTarget: (target) => setState(() => _keypad = target),
+      );
+
+  // Las tarjetas de los ejercicios en orden. Los de una misma superserie seguidos van juntos en una sola tarjeta
+  List<Widget> _items(TrainingProgress progress, ActiveExercise? current) {
+    final items = <Widget>[];
+    var i = 0;
+
+    while (i < _exercises.length) {
+      final exercise = _exercises[i];
+      final group = exercise.supersetGroup;
+      var end = i + 1;
+      while (group != null && end < _exercises.length && _exercises[end].supersetGroup == group) {
+        end++;
+      }
+
+      if (group != null && end - i > 1) {
+        items.add(SupersetGroupCard(key: ValueKey('group-$group-${exercise.exercise.id}'), group: group, exercises: _exercises.sublist(i, end), current: current, dataFor: _tableData));
+      } else {
+        items.add(SessionExerciseItem(key: ValueKey(exercise.exercise.id), exercise: exercise, isCurrent: identical(exercise, current), data: _tableData(exercise)));
+      }
+      i = end;
+    }
+    return items;
+  }
+
   @override
   Widget build(BuildContext context) {
     final progress = TrainingProgress(_exercises);
     final current = progress.current;
+    final record = sessionRecord(_exercises, _lastTime);
 
     // canPop false: el botón de atrás del móvil minimiza, igual que la cruz
     return PopScope(
@@ -287,16 +332,32 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
         if (!didPop) _minimize();
       },
       child: Scaffold(
+        // Arriba: minimizar, el nombre con el tiempo que lleva y Finalizar
         appBar: AppBar(
-          title: Text(_workoutName ?? 'Entrenamiento libre'),
-          leading: IconButton(icon: const Icon(Icons.close), tooltip: 'Minimizar', onPressed: _minimize),
-          // Cuánto rato lleva entrenando
+          leading: IconButton(icon: const Icon(Icons.keyboard_arrow_down), tooltip: 'Minimizar', onPressed: _minimize),
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(_workoutName ?? 'Entrenamiento libre', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              // En un móvil estrecho el tiempo se encoge en vez de desbordarse
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Row(
+                  children: [
+                    const Icon(Icons.schedule, size: 12),
+                    const SizedBox(width: 4),
+                    ElapsedTime(since: _startedAt, style: const TextStyle(fontSize: 12)),
+                    const Text(' en curso', style: TextStyle(fontSize: 12)),
+                  ],
+                ),
+              ),
+            ],
+          ),
           actions: [
             Padding(
-              padding: const EdgeInsets.only(right: 16),
-              child: Row(
-                children: [const Icon(Icons.schedule, size: 18), const SizedBox(width: 4), ElapsedTime(since: _startedAt)],
-              ),
+              padding: const EdgeInsets.only(right: 12),
+              child: FilledButton(onPressed: _saving ? null : _finish, child: Text(_saving ? 'Guardando…' : 'Finalizar')),
             ),
           ],
         ),
@@ -307,24 +368,16 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
-                  RestTimerSettings(timer: _restTimer),
                   // Sin ejercicios no hay nada que contar ni figura: solo el aviso
-                  if (_exercises.isEmpty) const Text('Entrenamiento vacío. Añade el primer ejercicio.') else _ProgressHeader(progress: progress),
-                  for (final exercise in _exercises)
-                    _ExerciseCard(
-                      key: ValueKey(exercise.exercise.id),
-                      exercise: exercise,
-                      isCurrent: identical(exercise, current),
-                      lastSets: _lastTime[exercise.exercise.id],
-                      onSetAdded: () => _onSetAdded(exercise),
-                      restTimer: _restTimer,
-                      onSetRemoved: _onSetRemoved,
-                    ),
+                  if (_exercises.isEmpty) const Text('Entrenamiento vacío. Añade el primer ejercicio.') else SessionProgressHeader(progress: progress),
+                  if (record != null && RecordBanner.textFor(record) != _closedRecord)
+                    RecordBanner(record: record, onClose: () => setState(() => _closedRecord = RecordBanner.textFor(record))),
+                  RestTimerSettings(timer: _restTimer),
+                  ..._items(progress, current),
                   if (_exercises.isNotEmpty) SessionMusclesCard(progress: progress),
                   const SizedBox(height: 8),
                   OutlinedButton.icon(onPressed: _addExercise, icon: const Icon(Icons.add), label: const Text('Añadir ejercicio')),
-                  const SizedBox(height: 24),
-                  FilledButton(onPressed: _saving ? null : _finish, child: Text(_saving ? 'Guardando…' : 'Finalizar')),
+                  const SizedBox(height: 16),
                   TextButton(
                     onPressed: _saving ? null : _cancel,
                     child: Text('Descartar entrenamiento', style: TextStyle(color: Theme.of(context).colorScheme.error)),
@@ -332,234 +385,19 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
                 ],
               ),
             ),
-            SafeArea(child: RestTimerPanel(timer: _restTimer)),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// Cómo va el entrenamiento: series hechas frente a previstas, el ejercicio que toca y cuántos quedan
-class _ProgressHeader extends StatelessWidget {
-  final TrainingProgress progress;
-
-  const _ProgressHeader({required this.progress});
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final current = progress.current;
-    final pending = progress.pending;
-    final planned = progress.plannedSets;
-    final done = progress.doneSets;
-
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Expanded(
-                  child: Text.rich(TextSpan(children: [
-                    TextSpan(text: '$done', style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold, height: 1)),
-                    TextSpan(text: ' de $planned series', style: TextStyle(color: scheme.onSurfaceVariant)),
-                  ])),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  '${progress.doneExercises} de ${progress.exercises.length} ejercicios',
-                  style: TextStyle(color: scheme.onSurfaceVariant),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: LinearProgressIndicator(
-                value: planned == 0 ? 0 : (done / planned).clamp(0, 1).toDouble(),
-                minHeight: 8,
-                color: AppColors.spot,
-                backgroundColor: scheme.surfaceContainerHighest,
-              ),
-            ),
-            const SizedBox(height: 10),
-            if (current == null)
-              const Text('¡Todo hecho! Pulsa Finalizar para guardarlo.', style: TextStyle(fontWeight: FontWeight.bold))
-            else ...[
-              Text.rich(TextSpan(children: [
-                TextSpan(text: 'Toca ahora: ', style: TextStyle(color: scheme.onSurfaceVariant)),
-                TextSpan(text: current.exercise.displayName(), style: const TextStyle(fontWeight: FontWeight.bold)),
-              ])),
-              const SizedBox(height: 2),
-              Text(
-                pending.length == 1 ? 'Te queda 1 ejercicio' : 'Te quedan ${pending.length} ejercicios',
-                style: TextStyle(color: scheme.onSurfaceVariant),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// Un ejercicio del entrenamiento: lo previsto, su descanso y la tabla de series.
-// Arriba dice si está hecho, si es el que toca ahora o si está pendiente.
-class _ExerciseCard extends StatefulWidget {
-  final ActiveExercise exercise;
-  // true si es el ejercicio que toca ahora
-  final bool isCurrent;
-
-  // Las series de la última vez que se hizo este ejercicio en la rutina. Es null si no hay
-  final List<SessionSet>? lastSets;
-
-  // Se llama al marcar una serie y al cambiar o quitar lo apuntado
-  final VoidCallback onSetAdded;
-  final VoidCallback onSetRemoved;
-
-  // El temporizador, para ver y cambiar el descanso de este ejercicio
-  final RestTimer restTimer;
-
-  const _ExerciseCard({super.key, required this.exercise, required this.isCurrent, required this.lastSets, required this.onSetAdded, required this.onSetRemoved, required this.restTimer});
-
-  @override
-  State<_ExerciseCard> createState() => _ExerciseCardState();
-}
-
-class _ExerciseCardState extends State<_ExerciseCard> {
-  // La foto o el GIF del ejercicio y lo que toca hacer. Es una hoja encima de la lista: al cerrarla se
-  // vuelve a la lista tal cual, con las series apuntadas
-  void _openMedia() {
-    final exercise = widget.exercise;
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      builder: (sheetContext) => SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              ExerciseMedia(exercise: exercise.exercise),
-              const SizedBox(height: 16),
-              Text(exercise.exercise.displayName(), style: Theme.of(sheetContext).textTheme.titleLarge),
-              if (exercise.plannedSets != null) Text('Te toca: ${exercise.plannedSets} series de ${exercise.plannedReps}'),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final exercise = widget.exercise;
-    final scheme = Theme.of(context).colorScheme;
-    final done = exercise.isDone;
-
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      clipBehavior: Clip.antiAlias,
-      // El que toca ahora se marca con un borde y una franja en el amarillo de Spotter
-      shape: widget.isCurrent ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: const BorderSide(color: AppColors.spot, width: 2)) : null,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (widget.isCurrent)
-            Container(
-              color: AppColors.spot,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-              child: const Row(
+            SafeArea(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.play_arrow, size: 16, color: AppColors.onSpot),
-                  SizedBox(width: 4),
-                  Text('Toca ahora', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.onSpot)),
+                  RestTimerPanel(timer: _restTimer),
+                  if (_keypad != null) NumericKeypad(target: _keypad!, onHide: () => setState(() => _keypad = null)),
                 ],
               ),
             ),
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (exercise.supersetGroup != null) SupersetMark(group: exercise.supersetGroup!),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Text(exercise.exercise.displayName(), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                    ),
-                    // Abre la imagen del ejercicio. En la lista no se carga ninguna: solo al abrirla
-                    IconButton(
-                      icon: const Icon(Icons.info_outline),
-                      tooltip: 'Ver cómo se hace',
-                      visualDensity: VisualDensity.compact,
-                      onPressed: _openMedia,
-                    ),
-                    const SizedBox(width: 4),
-                    // Hecho o pendiente, con icono para no depender solo del color
-                    done ? const _StatusChip(text: 'Hecho', icon: Icons.check_circle, done: true) : const _StatusChip(text: 'Pendiente', icon: Icons.schedule),
-                  ],
-                ),
-                // Lo previsto y, al lado, las series hechas frente a las previstas de este ejercicio
-                if (exercise.plannedSets != null)
-                  Text.rich(TextSpan(
-                    style: TextStyle(color: scheme.onSurfaceVariant),
-                    children: [
-                      TextSpan(text: 'Previsto: ${exercise.plannedSets} series de ${exercise.plannedReps} · '),
-                      TextSpan(
-                        text: 'llevas ${exercise.sets.length} de ${exercise.plannedSets}',
-                        style: TextStyle(fontWeight: FontWeight.bold, color: scheme.onSurface),
-                      ),
-                    ],
-                  )),
-                // El descanso entre las series de este ejercicio
-                RestButton(timer: widget.restTimer, exerciseId: exercise.exercise.id),
-                const SizedBox(height: 8),
-                SetTable(exercise: exercise, lastSets: widget.lastSets, onSetDone: widget.onSetAdded, onChanged: widget.onSetRemoved),
-              ],
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 }
 
-// La etiqueta del estado de un ejercicio: "Hecho" o "Pendiente", con icono para no depender solo del color
-class _StatusChip extends StatelessWidget {
-  final String text;
-  final IconData icon;
-  // Los hechos van en el color de "conseguido" del tema
-  final bool done;
-
-  const _StatusChip({required this.text, required this.icon, this.done = false});
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final success = dark ? AppColors.darkSuccess : AppColors.lightSuccess;
-    final background = done ? success.withValues(alpha: 0.16) : scheme.surfaceContainerHighest;
-    final foreground = done ? success : scheme.onSurfaceVariant;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(999)),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 14, color: foreground),
-          const SizedBox(width: 4),
-          Text(text, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: foreground)),
-        ],
-      ),
-    );
-  }
-}
