@@ -1,6 +1,11 @@
 import 'package:app_spotter/providers/auth_provider.dart';
 import 'package:app_spotter/screens/progress_screen.dart';
 import 'package:app_spotter/services/http_client.dart';
+import 'package:app_spotter/widgets/body_measurements_card.dart';
+import 'package:app_spotter/widgets/body_weight_card.dart';
+import 'package:app_spotter/widgets/exercise_stats_panel.dart';
+import 'package:app_spotter/widgets/muscles_card.dart';
+import 'package:app_spotter/widgets/soreness_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -19,7 +24,20 @@ void main() {
     addTearDown(tester.view.reset);
 
     final auth = AuthProvider(httpRequest: (path, {method = 'GET', body, token}) async {
-      if (path == '/users/me/progress') return {'progress': {'totalSessions': 2, 'trainedDays': [], 'exercises': []}};
+      if (path == '/users/me/progress') {
+        return {
+          'progress': {
+            'totalSessions': 2,
+            'trainedDays': [],
+            'exercises': [
+              {
+                'exercise': {'_id': 'e1', 'name': 'Sentadilla'},
+                'timesDone': 3,
+              },
+            ],
+          }
+        };
+      }
       if (path == '/users/me/progress/summary') {
         return {
           'summary': {
@@ -38,7 +56,7 @@ void main() {
           'sessions': [
             {
               '_id': 's1',
-              'workoutId': 'w1',
+              'workout': 'w1',
               'startedAt': '2026-12-09T10:00:00.000Z',
               'exercises': [],
             }
@@ -63,7 +81,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
   }
 
-  testWidgets('muestra las tres cifras de cabecera y las cinco secciones', (tester) async {
+  testWidgets('muestra las tres cifras de cabecera y las cinco secciones (Resumen)', (tester) async {
     await open(tester);
 
     expect(find.text('RACHA'), findsOneWidget);
@@ -81,21 +99,52 @@ void main() {
     expect(find.text('Logros'), findsOneWidget);
   });
 
-  testWidgets('Ver historial y las pestañas cambian de sección', (tester) async {
+  testWidgets('pestaña Cuerpo enseña la figura de músculos/recuperación y molestias', (tester) async {
     await open(tester);
 
-    await tester.tap(find.text('Ver historial'));
-    await tester.pumpAndSettle();
-    expect(find.text('Entrenamientos'), findsOneWidget);
+    await tester.ensureVisible(find.text('Cuerpo'));
+    await tester.tap(find.text('Cuerpo'));
+    await tester.pump(const Duration(milliseconds: 200));
+
+    expect(find.byType(MusclesCard), findsOneWidget);
+    expect(find.byType(SorenessCard), findsOneWidget);
+  });
+
+  testWidgets('pestaña Fuerza enseña estadísticas por ejercicio', (tester) async {
+    await open(tester);
+
+    await tester.ensureVisible(find.text('Fuerza'));
+    await tester.tap(find.text('Fuerza'));
+    await tester.pump(const Duration(milliseconds: 200));
+
+    expect(find.byType(ExerciseStatsPanel), findsOneWidget);
+    expect(find.text('Sentadilla'), findsWidgets);
+  });
+
+  testWidgets('pestaña Medidas enseña peso corporal, medidas y fotos de progreso', (tester) async {
+    await open(tester);
 
     await tester.ensureVisible(find.text('Medidas'));
     await tester.tap(find.text('Medidas'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 200));
+
+    expect(find.byType(BodyWeightCard), findsOneWidget);
+    expect(find.byType(BodyMeasurementsCard), findsOneWidget);
     expect(find.text('Fotos de progreso'), findsOneWidget);
+  });
+
+  testWidgets('pestaña Historial y Ver historial enseñan todos los entrenos', (tester) async {
+    await open(tester);
+
+    await tester.tap(find.text('Ver historial'));
+    await tester.pump(const Duration(milliseconds: 200));
+
+    expect(find.text('Entrenamientos'), findsOneWidget);
+    expect(find.text('Espalda y bíceps'), findsOneWidget);
 
     await tester.ensureVisible(find.text('Resumen'));
     await tester.tap(find.text('Resumen'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 200));
     expect(find.text('Últimos entrenos'), findsOneWidget);
   });
 }
