@@ -122,7 +122,7 @@ void main() {
 
     await tester.tap(find.text('Finalizar'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Guardar'));
+    await tester.tap(find.text('Guardar entreno'));
     await tester.pumpAndSettle();
 
     final sets = (sentBody!['exercises'] as List).single['sets'] as List;
@@ -168,7 +168,7 @@ void main() {
 
     await tester.tap(find.text('Finalizar'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Guardar'));
+    await tester.tap(find.text('Guardar entreno'));
     await tester.pumpAndSettle();
 
     expect(await saved(tester), isNull);
@@ -181,7 +181,7 @@ void main() {
 
     await tester.tap(find.text('Finalizar'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Guardar'));
+    await tester.tap(find.text('Guardar entreno'));
     await tester.pumpAndSettle();
 
     expect((await saved(tester))!.doneSets, 1);
@@ -194,7 +194,7 @@ void main() {
 
     await tester.tap(find.text('Finalizar'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Guardar'));
+    await tester.tap(find.text('Guardar entreno'));
     await tester.pumpAndSettle();
 
     final pending = await tester.runAsync(() => PendingSessionStore.list('u1'));
@@ -212,7 +212,7 @@ void main() {
 
     await tester.tap(find.text('Finalizar'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Guardar'));
+    await tester.tap(find.text('Guardar entreno'));
     await tester.pumpAndSettle();
 
     expect(find.text('dato incorrecto'), findsOneWidget);

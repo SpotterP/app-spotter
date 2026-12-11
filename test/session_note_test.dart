@@ -113,7 +113,7 @@ void main() {
       final bar = tester.getRect(find.byType(RatingBar));
       await tester.tapAt(Offset(bar.left + bar.width * 0.7, bar.center.dy));
       await tester.enterText(find.byType(TextField).last, '  Me dolió el hombro  ');
-      await tester.tap(find.text('Guardar'));
+      await tester.tap(find.text('Guardar entreno'));
       await tester.pumpAndSettle();
 
       expect(saved.length, 1);
@@ -124,7 +124,7 @@ void main() {
     testWidgets('si no escribe nada, se guarda igual que antes: sin nota y sin valoración', (tester) async {
       await openAndDoOneSet(tester);
 
-      await tester.tap(find.text('Guardar'));
+      await tester.tap(find.text('Guardar entreno'));
       await tester.pumpAndSettle();
 
       expect(saved.length, 1);

@@ -148,7 +148,7 @@ void main() {
 
       expect(find.text('¿Qué músculos te duelen?'), findsOneWidget);
       await marcar(tester, 'CHEST', '4');
-      await tester.tap(find.text('Guardar'));
+      await tester.tap(find.text('Guardar entreno'));
       await tester.pumpAndSettle();
 
       expect(saved.length, 1);
@@ -160,7 +160,7 @@ void main() {
     testWidgets('si no marca nada, se guarda como antes: sin molestias en la petición', (tester) async {
       await openAndDoOneSet(tester);
 
-      await tester.tap(find.text('Guardar'));
+      await tester.tap(find.text('Guardar entreno'));
       await tester.pumpAndSettle();
 
       expect(saved.length, 1);
@@ -172,7 +172,7 @@ void main() {
 
       await marcar(tester, 'BACK', '3');
       await marcar(tester, 'BACK', 'Ninguna');
-      await tester.tap(find.text('Guardar'));
+      await tester.tap(find.text('Guardar entreno'));
       await tester.pumpAndSettle();
 
       expect(saved.first.containsKey('soreness'), isFalse);
@@ -183,7 +183,7 @@ void main() {
       await openAndDoOneSet(tester);
 
       await marcar(tester, 'CHEST', '4');
-      await tester.tap(find.text('Guardar'));
+      await tester.tap(find.text('Guardar entreno'));
       await tester.pumpAndSettle();
 
       expect(find.text('level debe ser menor o igual a 5'), findsOneWidget);

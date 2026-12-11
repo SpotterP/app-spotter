@@ -235,10 +235,10 @@ void main() {
     await tester.tap(find.byTooltip('Serie hecha').first);
     await waitFor(tester, find.byTooltip('Desmarcar serie'));
 
-    // Termina: el resumen y Guardar
+    // Termina: el resumen y Guardar entreno
     await tester.tap(find.text('Finalizar'));
-    await waitFor(tester, find.text('Guardar'));
-    await tester.tap(find.text('Guardar'));
+    await waitFor(tester, find.text('Guardar entreno'));
+    await tester.tap(find.text('Guardar entreno'));
     await waitFor(tester, find.text('Empezar entrenamiento vacío'));
 
     // Cierra la app y la vuelve a abrir: la sesión sigue y el entreno está guardado

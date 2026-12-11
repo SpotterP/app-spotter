@@ -21,8 +21,8 @@ import '../widgets/record_banner.dart';
 import '../widgets/rest_timer_panel.dart';
 import '../widgets/session_muscles_card.dart';
 import '../widgets/session_progress_header.dart';
-import '../widgets/session_summary_dialog.dart';
 import 'exercise_picker_screen.dart';
+import 'session_summary_screen.dart';
 
 // Entrenamiento en curso. Si recibe una rutina, enseña sus ejercicios en orden con las series y
 // repeticiones previstas. Si no (workout null), empieza vacío y se van añadiendo ejercicios.
@@ -190,8 +190,14 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
       return;
     }
 
-    // Antes de guardar sale el resumen, donde se puede poner una nota y las estrellas
-    final summary = await showSessionSummary(context);
+    // Antes de guardar sale la pantalla de resumen, con las cifras, récord, nota, estrellas y agujetas
+    final record = sessionRecord(_exercises, _lastTime);
+    final summary = await showSessionSummary(
+      context,
+      startedAt: _startedAt,
+      exercises: _exercises,
+      recordText: record == null ? null : '${record.name} · ${formatWeight(record.weight)} kg × ${record.reps}',
+    );
     if (summary == null || !mounted) return;
 
     final auth = context.read<AuthProvider>();
