@@ -18,7 +18,7 @@ class ProgressService {
   static Future<ProgressSummary> summary(AuthProvider auth) async {
     final data = await auth.authorizedRequest('/users/me/progress/summary');
 
-    return ProgressSummary.fromJson(data['summary']);
+    return ProgressSummary.fromJson(data['summary'] ?? {});
   }
 
   // GET /users/me/progress/exercises/:id. Récords y evolución del usuario en un ejercicio del catálogo.
