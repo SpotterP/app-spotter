@@ -57,6 +57,11 @@ void main() {
   }
 
   Future<void> open(WidgetTester tester, AuthProvider auth, Widget screen) async {
+    // Pantalla alta: tras el rediseño, editar rutina es tan larga que el botón de guardar queda fuera de la vista
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(
       ChangeNotifierProvider<AuthProvider>.value(value: auth, child: MaterialApp(home: screen)),
     );
