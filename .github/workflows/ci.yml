@@ -1,0 +1,36 @@
+name: CI
+
+# Cada pull request contra dev, y cada commit que entra en dev, pasa el análisis y los tests.
+# No publica nada: el APK y el build de iOS salen del workflow release, con un tag v*.
+on:
+  push:
+    branches: [dev]
+  pull_request:
+    branches: [dev]
+
+# Un push nuevo a la misma rama cancela la comprobación anterior, que ya no sirve.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Analyze and test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+      # Los avisos de tipo info (por ejemplo, los de material.dart, que Flutter da por obsoleto) no
+      # tumban el CI: se vigilan por separado. Los warnings y los errores sí.
+      - run: flutter analyze --no-fatal-infos
+      # Si un test falla, el job falla y el pull request se queda en rojo.
+      - run: flutter test
