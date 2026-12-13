@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
@@ -9,8 +10,10 @@ import 'package:record/record.dart';
 import '../models/meal.dart';
 import '../models/meal_estimate.dart';
 import '../models/meal_estimate_audio.dart';
+import '../models/meal_estimate_photo.dart';
 import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
+import '../services/meal_photo_picker.dart';
 import '../services/meal_service.dart';
 import '../utils/meal_math.dart';
 import '../widgets/meal_slot_card.dart';
@@ -24,7 +27,10 @@ enum _AudioState { idle, recording, sending, ready }
 // Comidas: el usuario busca un alimento, pone los gramos y la app le dice las calorías.
 // Abajo ve lo que ha comido ese día y el total. Se llega desde el Perfil.
 class MealsScreen extends StatefulWidget {
-  const MealsScreen({super.key});
+  // Cómo se elige la foto del plato (con la cámara o de la galería). Los tests ponen la suya
+  final MealPhotoPicker pick;
+
+  const MealsScreen({super.key, this.pick = pickMealPhoto});
 
   @override
   State<MealsScreen> createState() => _MealsScreenState();
@@ -71,6 +77,17 @@ class _MealsScreenState extends State<MealsScreen> {
   String? _audioError;
   bool _savingAudio = false;
 
+  // La estimación por foto: la foto del plato (de la galería o de la cámara), si se está
+  // subiendo y lo que ha devuelto la API. Los gramos y la comida de cada alimento se pueden
+  // editar antes de guardar, igual que en la estimación por audio.
+  PickedMealPhoto? _photo;
+  bool _photoSending = false;
+  bool _savingPhoto = false;
+  MealEstimatePhoto? _photoEstimate;
+  List<MealEstimateAudioItem> _photoItems = [];
+  List<TextEditingController> _photoGramControllers = [];
+  String? _photoError;
+
   // Cada búsqueda y cada carga de día suben su número, para ignorar las respuestas que llegan tarde
   int _searchId = 0;
   int _dayId = 0;
@@ -89,6 +106,7 @@ class _MealsScreenState extends State<MealsScreen> {
     _descriptionController.dispose();
     for (final controller in _estimateGramControllers) { controller.dispose(); }
     for (final controller in _audioGramControllers) { controller.dispose(); }
+    for (final controller in _photoGramControllers) { controller.dispose(); }
     // Si se sale de la pantalla con una grabación en curso, se para (y se suelta el micrófono)
     _recorder?.dispose();
     super.dispose();
@@ -411,27 +429,6 @@ class _MealsScreenState extends State<MealsScreen> {
     setState(_clearAudio);
   }
 
-  // Los gramos que se enseñan de un alimento: los escritos por el usuario, o los sugeridos si no hay ningún número válido
-  int _audioItemGrams(int index) {
-    final item = _audioItems[index];
-    return parseGrams(_audioGramControllers[index].text) ?? item.grams;
-  }
-
-  // Las calorías de un alimento con los gramos que haya (actualizadas al escribir)
-  int _audioItemCalories(int index) {
-    final item = _audioItems[index];
-    return mealCalories(item.food.caloriesPer100g, _audioItemGrams(index));
-  }
-
-  // Lo que suman todos los alimentos de la estimación, con los gramos editados
-  int get _audioTotalCalories {
-    var total = 0;
-    for (var index = 0; index < _audioItems.length; index++) {
-      total += _audioItemCalories(index);
-    }
-    return total;
-  }
-
   // Guarda la estimación por audio: una llamada por comida (y en tandas de 8 si una comida
   // pasa de 8 alimentos), con los gramos y la franja revisados por el usuario
   Future<void> _saveAudioEstimate() async {
@@ -470,6 +467,107 @@ class _MealsScreenState extends State<MealsScreen> {
     }
   }
 
+  // ---------------- Estimación por foto ----------------
+
+  // Descarta la foto y la estimación, con sus controladores, para empezar de cero
+  void _clearPhoto() {
+    for (final controller in _photoGramControllers) { controller.dispose(); }
+    _photoGramControllers = [];
+    _photoItems = [];
+    _photoEstimate = null;
+    _photoError = null;
+    _photo = null;
+    _photoSending = false;
+  }
+
+  // Abre la cámara o la galería y guarda la foto como vista previa.
+  // Si se cierra sin elegir, no pasa nada
+  Future<void> _pickMealPhoto({required bool camera}) async {
+    final picked = await widget.pick(camera: camera);
+    if (picked == null) return;
+
+    // La foto nueva sustituye a la que hubiera (y a su estimación anterior)
+    _clearPhoto();
+    if (!mounted) return;
+    setState(() => _photo = picked);
+  }
+
+  // El mensaje que ve Marta cuando la foto falla. Con 422 (la foto no tiene comida) y con 503
+  // (el servicio caído) le dice qué puede hacer: probar con otra foto o apuntarla a mano
+  String _photoErrorMessage(Object e) {
+    if (e is ApiException) {
+      if (e.status == 422) return 'No se reconoce ninguna comida en la foto. Prueba con otra foto o apunta la comida a mano.';
+      if (e.status == 503) return 'El servicio de estimación no está disponible. Prueba con otra foto o apunta la comida a mano.';
+      return e.message;
+    }
+    return 'No se ha podido estimar la comida por foto. Vuelve a intentarlo.';
+  }
+
+  // Sube la foto a la API y guarda lo que sugiere. Si falla, se queda el mensaje y la foto
+  // sigue elegida: se puede reintentar, probar con otra o apuntar la comida a mano
+  Future<void> _estimateByPhoto() async {
+    final photo = _photo;
+    if (photo == null) return;
+    // La sesión se lee antes de los awaits: el context no se usa después de un hueco async
+    final auth = context.read<AuthProvider>();
+
+    setState(() { _photoSending = true; _photoError = null; });
+
+    try {
+      final estimate = await MealService.estimateMealPhoto(auth, bytes: photo.bytes, filename: photo.name);
+      if (!mounted) return;
+      for (final controller in _photoGramControllers) { controller.dispose(); }
+      _photoGramControllers = [for (final item in estimate.items) TextEditingController(text: '${item.grams}')];
+      _photoItems = estimate.items;
+      setState(() {
+        _photoEstimate = estimate;
+        _photoSending = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _photoError = _photoErrorMessage(e);
+        _photoSending = false;
+      });
+    }
+  }
+
+  void _discardPhoto() {
+    setState(_clearPhoto);
+  }
+
+  // Guarda la estimación por foto: una llamada por comida (y en tandas de 8 si una comida pasa
+  // de 8 alimentos), con los gramos y la franja revisados por el usuario
+  Future<void> _savePhotoEstimate() async {
+    final items = _photoItems;
+    if (items.isEmpty) return;
+    final grams = _photoGramControllers.map((controller) => parseGrams(controller.text)).toList();
+    if (grams.any((value) => value == null)) {
+      setState(() => _error = 'Revisa las cantidades: deben estar entre 1 y 5000 gramos.');
+      return;
+    }
+
+    setState(() { _savingPhoto = true; _error = null; });
+    try {
+      await MealService.addEstimatedMeal(
+        context.read<AuthProvider>(),
+        items: items,
+        grams: grams.cast<int>(),
+        date: _date,
+      );
+      if (!mounted) return;
+      setState(() { _clearPhoto(); _savingPhoto = false; });
+      // Vuelve a pedir el día: así el total sale tal cual lo calcula la API
+      await _loadDay();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = _message(e, 'No se ha podido guardar la estimación');
+        _savingPhoto = false;
+      });
+    }
+  }
+
   Future<void> _delete(Meal meal) async {
     final auth = context.read<AuthProvider>();
 
@@ -503,11 +601,84 @@ class _MealsScreenState extends State<MealsScreen> {
           ),
           ..._summary(),
           if (_adding) ..._addSection(),
+          ..._photoSection(),
           const SizedBox(height: 16),
-          FilledButton(onPressed: _adding ? null : () => _openAdd(), child: const Text('Apuntar comida')),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton(onPressed: _adding ? null : () => _openAdd(), child: const Text('Apuntar comida')),
+              ),
+              const SizedBox(width: 8),
+              // La foto del plato: elegirla de la galería y pedir la estimación
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _photoSending || _savingPhoto ? null : () => _pickMealPhoto(camera: false),
+                  icon: const Icon(Icons.photo_library_outlined),
+                  label: const Text('Elegir foto'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              // La foto del plato: hacerla con la cámara y pedir la estimación
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _photoSending || _savingPhoto ? null : () => _pickMealPhoto(camera: true),
+                  icon: const Icon(Icons.photo_camera),
+                  label: const Text('Hacer foto'),
+                ),
+              ),
+            ],
+          ),
         ],
       ),
     );
+  }
+
+  // La foto del plato: la vista previa antes de subirla, la estimación para revisar y el error
+  // si la API falla. No sale nada mientras no haya foto elegida
+  List<Widget> _photoSection() {
+    return [
+      // La vista previa: se ve antes de subirla, para confirmar que es la comida buena
+      if (_photo != null && _photoEstimate == null) ...[
+        const SizedBox(height: 8),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: Image.memory(Uint8List.fromList(_photo!.bytes), height: 160, width: double.infinity, fit: BoxFit.cover),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(child: Text(_photoSending ? 'Enviando la foto…' : 'Foto del plato')),
+                    TextButton(onPressed: _photoSending ? null : _discardPhoto, child: const Text('Quitar foto')),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                FilledButton.icon(
+                  onPressed: _photoSending ? null : _estimateByPhoto,
+                  icon: _photoSending
+                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.auto_awesome),
+                  label: Text(_photoSending ? 'Analizando la foto…' : 'Estimar con foto'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+      if (_photoEstimate != null) ...[
+        const SizedBox(height: 8),
+        _photoEstimateCard(),
+      ],
+      if (_photoError != null) ...[
+        const SizedBox(height: 8),
+        Text(_photoError!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+      ],
+    ];
   }
 
   // El bloque de apuntar: describir con IA o buscar en el catálogo
@@ -631,41 +802,88 @@ class _MealsScreenState extends State<MealsScreen> {
     ];
   }
 
-  // La estimación por audio: lo que se ha entendido, los alimentos agrupados por comida (con
-  // los gramos y la comida editables) y el total del día. Todo aproximado: se revisa antes de guardar.
-  Widget _audioEstimateCard() {
-    final estimate = _audioEstimate!;
+  // La revisión de una estimación por IA (la del audio o la de la foto), compartida: los alimentos
+  // agrupados por comida (con los gramos y la comida editables) y el total del día. Todo
+  // aproximado: Marta lo revisa antes de guardar.
+  Widget _estimateReview({
+    required String title,
+    required String understood,
+    required List<MealEstimateAudioItem> items,
+    required List<TextEditingController> gramControllers,
+    required bool saving,
+    required VoidCallback onSave,
+    required VoidCallback onDiscard,
+    required void Function(int index, String? mealTime) onMealTimeChanged,
+    required String keyPrefix,
+  }) {
+    // Los gramos que se enseñan de un alimento: los escritos por el usuario, o los sugeridos
+    // si no hay ningún número válido
+    int itemGrams(int index) => parseGrams(gramControllers[index].text) ?? items[index].grams;
+    // Las calorías de un alimento con los gramos que haya (actualizadas al escribir)
+    int itemCalories(int index) => mealCalories(items[index].food.caloriesPer100g, itemGrams(index));
+
+    // Lo que suman todos los alimentos de la estimación, con los gramos editados
+    var total = 0;
+    for (var index = 0; index < items.length; index++) {
+      total += itemCalories(index);
+    }
+
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Estimación por audio (aproximada)', style: TextStyle(fontWeight: FontWeight.bold)),
-            if (estimate.transcription.isNotEmpty) ...[
+            Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
+            if (understood.isNotEmpty) ...[
               const SizedBox(height: 6),
-              Text('He entendido: «${estimate.transcription}»', style: const TextStyle(fontStyle: FontStyle.italic)),
+              Text(understood, style: const TextStyle(fontStyle: FontStyle.italic)),
             ],
             const SizedBox(height: 6),
             Text('Revisa los gramos y la comida de cada alimento antes de guardar', style: Theme.of(context).textTheme.bodySmall),
-            for (final group in groupEstimateByMealTime(_audioItems)) ...[
+            for (final group in groupEstimateByMealTime(items)) ...[
               Padding(
                 padding: const EdgeInsets.only(top: 12),
                 child: Text(
-                  '${mealTimeLabel(group.time)} · ${group.indexes.fold<int>(0, (sum, index) => sum + _audioItemCalories(index))} kcal',
+                  '${mealTimeLabel(group.time)} · ${group.indexes.fold<int>(0, (sum, index) => sum + itemCalories(index))} kcal',
                   style: Theme.of(context).textTheme.titleSmall,
                 ),
               ),
-              for (final index in group.indexes) _audioItemRow(index),
+              for (final index in group.indexes)
+                Column(
+                  key: ValueKey('$keyPrefix-$index'),
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(items[index].food.name),
+                      subtitle: Text('${itemGrams(index)} g · ${itemCalories(index)} kcal aprox.'),
+                    ),
+                    TextField(
+                      controller: gramControllers[index],
+                      keyboardType: TextInputType.number,
+                      onChanged: (_) => setState(() {}),
+                      decoration: InputDecoration(labelText: 'Gramos de ${items[index].food.name}', border: const OutlineInputBorder()),
+                    ),
+                    const SizedBox(height: 8),
+                    DropdownButtonFormField<String>(
+                      initialValue: items[index].mealTime,
+                      decoration: const InputDecoration(labelText: 'Comida', border: OutlineInputBorder()),
+                      items: [for (final time in mealTimes) DropdownMenuItem(value: time, child: Text(mealTimeLabel(time)))],
+                      onChanged: (value) => onMealTimeChanged(index, value),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                ),
             ],
             const SizedBox(height: 12),
-            Text('Total aproximado del día: $_audioTotalCalories kcal', style: const TextStyle(fontWeight: FontWeight.bold)),
+            Text('Total aproximado del día: $total kcal', style: const TextStyle(fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
             Row(
               children: [
-                FilledButton(onPressed: _savingAudio ? null : _saveAudioEstimate, child: Text(_savingAudio ? 'Guardando…' : 'Guardar estimación')),
+                FilledButton(onPressed: saving ? null : onSave, child: Text(saving ? 'Guardando…' : 'Guardar estimación')),
                 const SizedBox(width: 8),
-                OutlinedButton(onPressed: _savingAudio ? null : _discardAudio, child: const Text('Descartar')),
+                OutlinedButton(onPressed: saving ? null : onDiscard, child: const Text('Descartar')),
               ],
             ),
           ],
@@ -674,33 +892,35 @@ class _MealsScreenState extends State<MealsScreen> {
     );
   }
 
-  // Un alimento de la estimación por audio: nombre, gramos editables y la comida a la que va
-  Widget _audioItemRow(int index) {
-    final item = _audioItems[index];
-    return Column(
-      key: ValueKey('audio-item-$index'),
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(item.food.name),
-          subtitle: Text('${_audioItemGrams(index)} g · ${_audioItemCalories(index)} kcal aprox.'),
-        ),
-        TextField(
-          controller: _audioGramControllers[index],
-          keyboardType: TextInputType.number,
-          onChanged: (_) => setState(() {}),
-          decoration: InputDecoration(labelText: 'Gramos de ${item.food.name}', border: const OutlineInputBorder()),
-        ),
-        const SizedBox(height: 8),
-        DropdownButtonFormField<String>(
-          initialValue: item.mealTime,
-          decoration: const InputDecoration(labelText: 'Comida', border: OutlineInputBorder()),
-          items: [for (final time in mealTimes) DropdownMenuItem(value: time, child: Text(mealTimeLabel(time)))],
-          onChanged: (value) => setState(() => _audioItems[index] = item.copyWith(mealTime: value ?? 'snack')),
-        ),
-        const SizedBox(height: 8),
-      ],
+  // La estimación por audio: lo que se ha entendido del audio y la revisión de los alimentos
+  Widget _audioEstimateCard() {
+    final estimate = _audioEstimate!;
+    return _estimateReview(
+      title: 'Estimación por audio (aproximada)',
+      understood: estimate.transcription.isEmpty ? '' : 'He entendido: «${estimate.transcription}»',
+      items: _audioItems,
+      gramControllers: _audioGramControllers,
+      saving: _savingAudio,
+      onSave: _saveAudioEstimate,
+      onDiscard: _discardAudio,
+      onMealTimeChanged: (index, mealTime) => setState(() => _audioItems[index] = _audioItems[index].copyWith(mealTime: mealTime ?? 'snack')),
+      keyPrefix: 'audio-item',
+    );
+  }
+
+  // La estimación por foto: lo que se ha visto en la foto y la revisión de los alimentos
+  Widget _photoEstimateCard() {
+    final estimate = _photoEstimate!;
+    return _estimateReview(
+      title: 'Estimación por foto (aproximada)',
+      understood: estimate.description.isEmpty ? '' : 'En la foto veo: «${estimate.description}»',
+      items: _photoItems,
+      gramControllers: _photoGramControllers,
+      saving: _savingPhoto,
+      onSave: _savePhotoEstimate,
+      onDiscard: _discardPhoto,
+      onMealTimeChanged: (index, mealTime) => setState(() => _photoItems[index] = _photoItems[index].copyWith(mealTime: mealTime ?? 'snack')),
+      keyPrefix: 'photo-item',
     );
   }
 
