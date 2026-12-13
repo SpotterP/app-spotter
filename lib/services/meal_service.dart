@@ -3,7 +3,23 @@ import 'dart:io';
 import '../models/meal.dart';
 import '../models/meal_estimate.dart';
 import '../models/meal_estimate_audio.dart';
+import '../models/meal_estimate_photo.dart';
 import '../providers/auth_provider.dart';
+import '../utils/meal_math.dart';
+
+// El tipo MIME de una foto según su extensión. La API solo acepta JPG, PNG y WEBP, así que lo
+// demás (heic, tiff, o una extensión que no se reconoce) se sube como JPEG, que es lo que da
+// la galería al reducir la foto.
+String mealPhotoContentType(String filename) {
+  final dot = filename.lastIndexOf('.');
+  if (dot == -1) return 'image/jpeg';
+
+  return switch (filename.substring(dot + 1).toLowerCase()) {
+    'png' => 'image/png',
+    'webp' => 'image/webp',
+    _ => 'image/jpeg',
+  };
+}
 
 // Llamadas a la API de los alimentos y las comidas del usuario.
 // Son rutas protegidas, así que usan auth.authorizedRequest (manda el token y lo renueva si caduca).
@@ -44,6 +60,23 @@ class MealService {
     );
 
     return MealEstimateAudio.fromJson(data as Map<String, dynamic>);
+  }
+
+  // POST /users/me/meals/estimate-photo. Sube la foto de la galería (multipart, campo "photo") y
+  // devuelve lo que la API ha entendido: la descripción de lo que se ve y los alimentos sugeridos
+  // con su franja y su token. La foto no se guarda. 422 si la foto no se entiende, 429 si se pasa
+  // del límite y 503 si el servicio de visión no está disponible.
+  static Future<MealEstimatePhoto> estimateMealPhoto(AuthProvider auth, {required List<int> bytes, required String filename}) async {
+    final data = await auth.authorizedUpload(
+      '/users/me/meals/estimate-photo',
+      method: 'POST',
+      bytes: bytes,
+      filename: filename.isEmpty ? 'foto.jpg' : filename,
+      contentType: mealPhotoContentType(filename),
+      field: 'photo',
+    );
+
+    return MealEstimatePhoto.fromJson(data as Map<String, dynamic>);
   }
 
   // GET /users/me/meals?date=. Las comidas de un día (AAAA-MM-DD) con el total de calorías
@@ -93,6 +126,23 @@ class MealService {
       copied++;
     }
     return copied;
+  }
+
+  // Guarda los alimentos sugeridos por una estimación (como la de la foto) agrupándolos por comida
+  // y en tandas de 8: una llamada a la API por tanda, con la franja que haya elegido el usuario
+  // para cada uno. Los gramos llegan ya validados (entre 1 y 5000), uno por alimento y en el mismo orden.
+  static Future<void> addEstimatedMeal(AuthProvider auth, {required List<MealEstimateAudioItem> items, required List<int> grams, required String date}) async {
+    for (final group in groupEstimateByMealTime(items)) {
+      for (final batch in chunksOf(group.indexes, maxBatchItems)) {
+        await addBatch(
+          auth,
+          items: [for (final index in batch) items[index]],
+          grams: [for (final index in batch) grams[index]],
+          date: date,
+          mealTime: group.time,
+        );
+      }
+    }
   }
 
   // DELETE /users/me/meals/:id. Borra una comida del usuario
