@@ -1,14 +1,14 @@
 name: CI
 
-# Cada pull request contra dev, y cada commit que entra en dev, pasa el análisis y los tests.
-# No publica nada: el APK y el build de iOS salen del workflow release, con un tag v*.
+# Cada pull request y cada push a dev o main pasa el análisis y los tests.
+# No publica nada: el APK y el build de iOS salen del workflow release, cuando empujás un tag v*.
 on:
   push:
-    branches: [dev]
+    branches: [dev, main]
   pull_request:
-    branches: [dev]
+    branches: [dev, main]
 
-# Un push nuevo a la misma rama cancela la comprobación anterior, que ya no sirve.
+# Un push nuevo al mismo ref cancela la comprobación anterior, que ya no sirve.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -20,6 +20,7 @@ jobs:
   verify:
     name: Analyze and test
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
 
