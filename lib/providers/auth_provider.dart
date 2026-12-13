@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/user.dart';
 import '../services/auth_service.dart';
+import '../services/google_sign_in_service.dart';
 import '../services/http_client.dart';
 
 // Guarda la sesión del usuario (token y datos) y avisa a las pantallas cuando cambia.
@@ -14,9 +15,23 @@ import '../services/http_client.dart';
 // del usuario, que no son secretos, en SharedPreferences.
 class AuthProvider extends ChangeNotifier {
   // Sin argumentos usa la API de verdad; los tests le pasan su propia función
-  AuthProvider({ApiRequest? httpRequest}) : _httpRequest = httpRequest ?? request;
+  AuthProvider({
+    ApiRequest? httpRequest,
+    ApiUpload? httpUpload,
+    ApiDownload? httpDownload,
+    GoogleIdTokenProvider? googleIdToken,
+  })  : _httpRequest = httpRequest ?? request,
+        _httpUpload = httpUpload ?? uploadFile,
+        _httpDownload = httpDownload ?? downloadFile,
+        _googleIdToken = googleIdToken ?? requestGoogleIdToken;
 
   final ApiRequest _httpRequest;
+  // Cómo se sube un archivo (la foto de perfil)
+  final ApiUpload _httpUpload;
+  // Cómo se descarga un archivo (los datos del usuario)
+  final ApiDownload _httpDownload;
+  // Cómo se pide el ID token a Google (null = el usuario cerró la ventana)
+  final GoogleIdTokenProvider _googleIdToken;
 
   // Almacenamiento seguro para los tokens
   final _storage = const FlutterSecureStorage();
@@ -37,6 +52,9 @@ class AuthProvider extends ChangeNotifier {
   // Motivo por el que la API ha rechazado la contraseña al registrarse. Va aparte de error porque
   // se enseña junto al campo de la contraseña y no abajo, con los demás errores
   String? passwordError;
+
+  // Aviso (no es un error) que se enseña en el login, por ejemplo al cambiar la contraseña
+  String? notice;
 
   // Estado de la carga del perfil (GET /users/me)
   bool profileLoading = false;
@@ -78,44 +96,12 @@ class AuthProvider extends ChangeNotifier {
   Future<bool> login(String email, String password) async {
     loading = true;
     error = null;
+    notice = null;
     notifyListeners();
 
     try {
       final session = await AuthService.login(email, password, httpRequest: _httpRequest);
-
-      // El login sólo se acepta si la cuenta puede usar la app. Un administrador tiene su
-      // propio login en el backoffice; si entrara aquí, las cuatro pestañas de datos le
-      // responderían 403 y no entendería por qué.
-      if (!session.user.canUseApp) {
-        // Los tokens que acaba de crear el backend no se guardan en ningún sitio: se quedan en
-        // esta variable y se pierden. No pedimos cerrarlos en el servidor porque POST /auth/logout
-        // sube la versión de tokens del usuario, y eso echaría al administrador del backoffice en
-        // todos sus dispositivos justo cuando va a entrar ahí.
-        await _clearSession();
-
-        // Después de limpiar, porque _clearSession() borra el error
-        error = session.user.role == 'ADMIN'
-            ? 'Esta cuenta es de administrador: la app es para usuarios normales. '
-                'Los administradores entran por el backoffice.'
-            : 'Esta cuenta no puede usar la app: es para usuarios normales.';
-
-        loading = false;
-        notifyListeners();
-        return false;
-      }
-
-      token = session.token;
-      refreshToken = session.refreshToken;
-      user = session.user;
-
-      final prefs = await SharedPreferences.getInstance();
-      await _storage.write(key: 'token', value: session.token);
-      await _storage.write(key: 'refreshToken', value: session.refreshToken);
-      await prefs.setString('user', jsonEncode(session.user.toJson()));
-
-      loading = false;
-      notifyListeners();
-      return true;
+      return await _acceptSession(session);
     } on ApiException catch (e) {
       error = e.message;
     } on FormatException catch (e) {
@@ -126,6 +112,84 @@ class AuthProvider extends ChangeNotifier {
     loading = false;
     notifyListeners();
     return false;
+  }
+
+  // Entra con Google: pide el ID token a Google, lo manda a POST /auth/google y guarda la sesión
+  // igual que el login. Devuelve true si ha ido bien. Si el usuario cierra la ventana de Google
+  // devuelve false sin error; si la API falla, deja su mensaje y se puede volver a intentar.
+  Future<bool> loginWithGoogle() async {
+    loading = true;
+    error = null;
+    notice = null;
+    notifyListeners();
+
+    try {
+      final String? idToken;
+      try {
+        idToken = await _googleIdToken();
+      } catch (_) {
+        // El móvil o Google han fallado antes de llegar a la API
+        error = 'No se ha podido entrar con Google';
+        loading = false;
+        notifyListeners();
+        return false;
+      }
+
+      if (idToken == null) {
+        loading = false;
+        notifyListeners();
+        return false;
+      }
+
+      final session = await AuthService.googleLogin(idToken, httpRequest: _httpRequest);
+      return await _acceptSession(session);
+    } on ApiException catch (e) {
+      error = e.message;
+    } on FormatException catch (e) {
+      error = e.message.toString();
+    }
+
+    loading = false;
+    notifyListeners();
+    return false;
+  }
+
+  // Guarda la sesión que ha devuelto la API (login o Google) si la cuenta puede usar la app.
+  // Devuelve true si ha entrado.
+  Future<bool> _acceptSession(Session session) async {
+    // El login sólo se acepta si la cuenta puede usar la app. Un administrador tiene su
+    // propio login en el backoffice; si entrara aquí, las cuatro pestañas de datos le
+    // responderían 403 y no entendería por qué.
+    if (!session.user.canUseApp) {
+      // Los tokens que acaba de crear el backend no se guardan en ningún sitio: se quedan en
+      // esta variable y se pierden. No pedimos cerrarlos en el servidor porque POST /auth/logout
+      // sube la versión de tokens del usuario, y eso echaría al administrador del backoffice en
+      // todos sus dispositivos justo cuando va a entrar ahí.
+      await _clearSession();
+
+      // Después de limpiar, porque _clearSession() borra el error
+      error = session.user.role == 'ADMIN'
+          ? 'Esta cuenta es de administrador: la app es para usuarios normales. '
+              'Los administradores entran por el backoffice.'
+          : 'Esta cuenta no puede usar la app: es para usuarios normales.';
+
+      loading = false;
+      notifyListeners();
+      return false;
+    }
+
+    token = session.token;
+    refreshToken = session.refreshToken;
+    user = session.user;
+
+    final prefs = await SharedPreferences.getInstance();
+    await _storage.write(key: 'token', value: session.token);
+    await _storage.write(key: 'refreshToken', value: session.refreshToken);
+    await prefs.setString('user', jsonEncode(session.user.toJson()));
+
+    loading = false;
+    notifyListeners();
+    return true;
   }
 
   // Crea la cuenta. Devuelve true si ha ido bien (luego el usuario tiene que hacer login)
@@ -187,6 +251,149 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  // Guarda el nombre y el email nuevos (PUT /users/me). Devuelve el mensaje de error, o null si ha ido bien.
+  // El rol no se manda: el servidor no deja cambiarlo. Si el email ya lo usa otra persona, la API
+  // responde 409 y el usuario se queda como estaba.
+  // El peso y el objetivo de calorías son opcionales: si no se mandan, la API no los toca (y no deja quitarlos una vez puestos).
+  Future<String?> updateProfile({required String name, required String email, String? username, double? weightKg, int? calorieGoal, int? weeklyGoal}) async {
+    try {
+      final body = {'name': name, 'email': email, if (username != null) 'username': username, if (weightKg != null) 'weightKg': weightKg, if (calorieGoal != null) 'calorieGoal': calorieGoal, if (weeklyGoal != null) 'weeklyGoal': weeklyGoal};
+      final data = await authorizedRequest('/users/me', method: 'PUT', body: body);
+
+      // Si mientras tanto se ha cerrado la sesión, no hay nada que guardar
+      if (user != null) {
+        user = User.fromJson(data['user']);
+
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('user', jsonEncode(user!.toJson()));
+        notifyListeners();
+      }
+
+      return null;
+    } on ApiException catch (e) {
+      return e.message;
+    } on FormatException catch (e) {
+      return e.message.toString();
+    }
+  }
+
+  // Sube la foto de perfil (PUT /users/me/avatar) y guarda en la sesión el perfil que devuelve, con su avatarUrl.
+  // Devuelve el mensaje de error, o null si ha ido bien. Si la API la rechaza (422), la foto de antes se queda.
+  Future<String?> changeAvatar({required List<int> bytes, required String filename, required String contentType}) async {
+    try {
+      final data = await authorizedUpload('/users/me/avatar', bytes: bytes, filename: filename, contentType: contentType);
+
+      await _saveUser(User.fromJson(data['user']));
+      return null;
+    } on ApiException catch (e) {
+      return e.message;
+    } on FormatException catch (e) {
+      return e.message.toString();
+    }
+  }
+
+  // Quita la foto de perfil (DELETE /users/me/avatar). Devuelve el mensaje de error, o null si ha ido bien.
+  Future<String?> removeAvatar() async {
+    try {
+      await authorizedRequest('/users/me/avatar', method: 'DELETE');
+
+      final current = user;
+      if (current != null) {
+        // La API responde 204 sin cuerpo: el perfil es el de antes, sin la foto
+        await _saveUser(User(
+          id: current.id,
+          name: current.name,
+          email: current.email,
+          role: current.role,
+          weightKg: current.weightKg,
+          calorieGoal: current.calorieGoal,
+        ));
+      }
+      return null;
+    } on ApiException catch (e) {
+      return e.message;
+    }
+  }
+
+  // Guarda el perfil en la sesión y en el móvil, y avisa a las pantallas. Si se ha cerrado la sesión, no hace nada
+  Future<void> _saveUser(User updated) async {
+    if (user == null) return;
+
+    user = updated;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('user', jsonEncode(updated.toJson()));
+    notifyListeners();
+  }
+
+  // Cambia la contraseña (PUT /users/me/password). Hay que dar la actual.
+  // - Si la actual no es correcta, la API responde 400 y la sesión sigue abierta (wrongCurrent: true).
+  //   No es un 401, así que no se intenta renovar el token ni se cierra la sesión.
+  // - Si va bien, el servidor cierra todas las sesiones del usuario, también esta: aquí se borra la
+  //   sesión del móvil y la app vuelve al login con un aviso. No se llama a /auth/logout, porque los
+  //   tokens ya no valen.
+  Future<({String? error, bool wrongCurrent})> changePassword(String currentPassword, String newPassword) async {
+    try {
+      await authorizedRequest(
+        '/users/me/password',
+        method: 'PUT',
+        body: {'currentPassword': currentPassword, 'newPassword': newPassword},
+      );
+    } on ApiException catch (e) {
+      return (error: e.message, wrongCurrent: e.status == 400);
+    }
+
+    // El aviso va antes, para que el login lo enseñe en cuanto aparece
+    notice = 'Contraseña cambiada. Inicia sesión con la nueva.';
+    await _clearSession();
+
+    return (error: null, wrongCurrent: false);
+  }
+
+  // Borra la cuenta (DELETE /users/me). Hay que dar la contraseña.
+  // - Si no es correcta, la API responde 400 y no se borra nada: la sesión sigue abierta (wrongPassword: true).
+  // - Si va bien, el servidor borra la cuenta y cierra todas las sesiones: aquí se borra la sesión del móvil y la
+  //   app vuelve al login con un aviso. No se llama a /auth/logout, porque los tokens ya no valen.
+  Future<({String? error, bool wrongPassword})> deleteAccount(String password) async {
+    try {
+      await authorizedRequest('/users/me', method: 'DELETE', body: {'password': password});
+    } on ApiException catch (e) {
+      return (error: e.message, wrongPassword: e.status == 400);
+    }
+
+    // El aviso va antes, para que el login lo enseñe en cuanto aparece
+    notice = 'Tu cuenta se ha borrado.';
+    await _clearSession();
+
+    return (error: null, wrongPassword: false);
+  }
+
+  // Pide el correo para recuperar la contraseña. Devuelve el mensaje de error, o null si ha ido bien.
+  // La API responde 204 exista el email o no: la pantalla dice lo mismo en los dos casos
+  Future<String?> forgotPassword(String email) async {
+    try {
+      await AuthService.forgotPassword(email, httpRequest: _httpRequest);
+      return null;
+    } on ApiException catch (e) {
+      return e.message;
+    }
+  }
+
+  // Elige la contraseña nueva con el código del correo. Si va bien, deja el aviso para el login.
+  // Si el código no vale, ya se usó o ha caducado, la API responde 400 (invalidToken: true): no es un
+  // 401, así que no tiene nada que ver con la sesión. Aquí no hay sesión: es para quien no puede entrar
+  Future<({String? error, bool invalidToken})> resetPassword(String token, String newPassword) async {
+    try {
+      await AuthService.resetPassword(token, newPassword, httpRequest: _httpRequest);
+    } on ApiException catch (e) {
+      return (error: e.message, invalidToken: e.status == 400);
+    }
+
+    notice = 'Contraseña cambiada. Inicia sesión con la nueva.';
+    notifyListeners();
+
+    return (error: null, invalidToken: false);
+  }
+
   // La renovación en curso, si la hay. La app puede tener varias peticiones en el aire cuando
   // caduca el token: todas esperan esta misma renovación en vez de pedir cada una la suya.
   Future<String>? _renewal;
@@ -195,12 +402,28 @@ class AuthProvider extends ChangeNotifier {
   // El access token del backend dura 15 minutos: si la API responde 401, pedimos uno nuevo
   // con el refresh token y repetimos la petición una vez. Si tampoco se puede renovar,
   // la sesión ha caducado y se cierra (la app vuelve al login).
-  Future<dynamic> authorizedRequest(String path, {String method = 'GET', Map<String, dynamic>? body}) async {
+  Future<dynamic> authorizedRequest(String path, {String method = 'GET', Map<String, dynamic>? body}) {
+    return _authorized((withToken) => _httpRequest(path, method: method, body: body, token: withToken));
+  }
+
+  // Lo mismo, para subir un archivo (la foto de perfil o el audio de una comida): con el token de
+  // la sesión y, si caduca, renovándolo. field: el nombre del campo del formulario
+  Future<dynamic> authorizedUpload(String path, {String method = 'PUT', required List<int> bytes, required String filename, required String contentType, String field = 'file'}) {
+    return _authorized((withToken) => _httpUpload(path, method: method, bytes: bytes, filename: filename, contentType: contentType, field: field, token: withToken));
+  }
+
+  // Lo mismo, para descargar un archivo (GET /users/me/export): con el token de la sesión y, si caduca, renovándolo
+  Future<List<int>> authorizedDownload(String path) async {
+    return await _authorized((withToken) => _httpDownload(path, token: withToken)) as List<int>;
+  }
+
+  // Lo que tienen en común las tres: `send` hace la petición con el token que se le da
+  Future<dynamic> _authorized(Future<dynamic> Function(String? token) send) async {
     // El token con el que sale esta petición, para saber luego si sigue siendo el de la sesión
     final sentToken = token;
 
     try {
-      return await _httpRequest(path, method: method, body: body, token: sentToken);
+      return await send(sentToken);
     } on ApiException catch (e) {
       if (e.status != 401 || refreshToken == null) rethrow;
 
@@ -210,13 +433,13 @@ class AuthProvider extends ChangeNotifier {
       // el día que el backend rote el refresh token la primera renovación dejaría sin valer
       // el que mandaría esta, y se cerraría la sesión sin motivo.
       if (token != sentToken) {
-        return _httpRequest(path, method: method, body: body, token: token);
+        return send(token);
       }
     }
 
     final fresh = await _renewToken();
 
-    return _httpRequest(path, method: method, body: body, token: fresh);
+    return send(fresh);
   }
 
   // Renueva el token una sola vez aunque la pidan varias peticiones a la vez: la primera
@@ -332,6 +555,7 @@ class AuthProvider extends ChangeNotifier {
   // Quita el mensaje de error (al cambiar de pantalla)
   void clearError() {
     error = null;
+    notice = null;
     passwordError = null;
     notifyListeners();
   }

@@ -1,43 +1,150 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../models/achievements.dart';
+import '../models/pending_session.dart';
 import '../models/progress.dart';
 import '../models/training.dart';
+import '../models/training_draft.dart';
 import '../models/workout.dart';
 import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
+import '../services/pending_session_store.dart';
+import '../services/rest_timer.dart';
+import '../services/training_draft_store.dart';
 import '../services/workout_service.dart';
 import '../theme/app_colors.dart';
+import '../widgets/elapsed_time.dart';
+import '../widgets/current_exercise_card.dart';
+import '../widgets/numeric_keypad.dart';
+import '../widgets/record_banner.dart';
+import '../widgets/rest_timer_panel.dart';
+import '../widgets/session_muscles_card.dart';
+import '../widgets/session_progress_header.dart';
 import 'exercise_picker_screen.dart';
+import 'session_summary_screen.dart';
 
 // Entrenamiento en curso. Si recibe una rutina, enseña sus ejercicios en orden con las series y
 // repeticiones previstas. Si no (workout null), empieza vacío y se van añadiendo ejercicios.
-// En cada ejercicio se apuntan las series hechas. Al finalizar se guarda (POST /users/me/sessions).
+// En cada ejercicio se apuntan las series hechas. Arriba se ve cómo va (series hechas, el ejercicio que toca
+// y lo que queda), cada ejercicio dice si está hecho, si toca o si está pendiente, y debajo la figura del
+// cuerpo se va coloreando con los músculos trabajados. Al finalizar se guarda (POST /users/me/sessions).
+// Mientras se entrena, lo apuntado se guarda en el móvil: si se cierra la app o falla el guardado, se puede
+// continuar después con un borrador (draft). Se borra al guardar el entrenamiento o al descartarlo.
 class TrainingSessionScreen extends StatefulWidget {
   final Workout? workout;
+  // Un entrenamiento a medias que se continúa. Si lo hay, manda sobre la rutina
+  final TrainingDraft? draft;
 
-  const TrainingSessionScreen({super.key, this.workout});
+  const TrainingSessionScreen({super.key, this.workout, this.draft});
 
   @override
   State<TrainingSessionScreen> createState() => _TrainingSessionScreenState();
 }
 
 class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
-  // Momento en que se empezó el entrenamiento
-  final _startedAt = DateTime.now();
+  // Momento en que se empezó el entrenamiento (el del borrador, si se continúa uno)
+  late final DateTime _startedAt = widget.draft?.startedAt ?? DateTime.now();
+
+  // La rutina que se hace y su nombre. Salen del borrador o de la rutina elegida; son null en un entrenamiento libre
+  String? get _workoutId => widget.draft != null ? widget.draft!.workoutId : widget.workout?.id;
+  String? get _workoutName => widget.draft != null ? widget.draft!.workoutName : widget.workout?.name;
 
   // Ejercicios del entrenamiento, en orden
   late final List<ActiveExercise> _exercises;
 
   bool _saving = false;
 
+  // Temporizador de descanso entre series. Vive mientras dura el entrenamiento, también minimizado
+  late final RestTimer _restTimer;
+  // true al salir con el entreno a medias: el temporizador no se para
+  bool _minimized = false;
+  // Casilla activa del teclado numérico propio (null cuando está oculto)
+  NumericKeypadTarget? _keypad;
+
+  // Lo que hizo la última vez en cada ejercicio de la rutina (la clave es el id del ejercicio)
+  final Map<String, List<SessionSet>> _lastTime = {};
+
+  // El aviso de récord que se ha cerrado (su texto): no vuelve a salir hasta que cambie el récord
+  String? _closedRecord;
+
   @override
   void initState() {
     super.initState();
-    // Con rutina, partimos de sus ejercicios y de lo que tenía previsto en cada uno
-    _exercises = (widget.workout?.exercises ?? [])
-        .map((e) => ActiveExercise(exercise: e.exercise, plannedSets: e.sets, plannedReps: e.reps))
-        .toList();
+    final kept = widget.draft == null ? null : TrainingDraftStore.takeRestTimer();
+    _restTimer = kept ?? (RestTimer()..load());
+    // Con borrador, partimos de lo que había apuntado. Con rutina, de sus ejercicios y de lo que tenía previsto en cada uno
+    _exercises = widget.draft != null
+        ? widget.draft!.exercises
+        : (widget.workout?.exercises ?? []).map((e) => ActiveExercise(exercise: e.exercise, plannedSets: e.sets, plannedReps: e.reps, supersetGroup: e.supersetGroup)).toList();
+    _loadLastTime();
+  }
+
+  // Pide el historial de la rutina y se queda con la última vez de cada ejercicio.
+  // Si falla o no hay historial no se enseña nada: el entrenamiento sigue igual.
+  Future<void> _loadLastTime() async {
+    final workoutId = _workoutId;
+    if (workoutId == null) return;
+
+    final auth = context.read<AuthProvider>();
+    List<TrainingSession> sessions;
+
+    try {
+      sessions = await WorkoutService.workoutHistory(auth, workoutId);
+    } on ApiException {
+      return;
+    }
+    if (!mounted) return;
+
+    setState(() {
+      // Vienen de la más nueva a la más antigua: la primera vez que sale un ejercicio es su última vez
+      for (final session in sessions) {
+        for (final item in session.exercises) {
+          if (item.id.isNotEmpty && item.sets.isNotEmpty) _lastTime.putIfAbsent(item.id, () => item.sets);
+        }
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    if (_minimized) {
+      TrainingDraftStore.keepRestTimer(_restTimer);
+    } else {
+      _restTimer.dispose();
+    }
+    super.dispose();
+  }
+
+  // Al marcar una serie, el temporizador arranca solo (si Marta lo tiene activado) con el descanso de ese ejercicio.
+  // También se repinta la pantalla, para que el resumen y la figura cuenten la serie nueva
+  void _onSetAdded(ActiveExercise exercise) {
+    setState(() {});
+    _saveDraft();
+    // En una superserie no se descansa hasta cerrar la vuelta
+    if (_restTimer.autoStart && TrainingProgress(_exercises).restsAfter(exercise)) _restTimer.start(_restTimer.timeFor(exercise.exercise.id));
+  }
+
+  // Al desmarcar, corregir o quitar una serie solo se repinta (el temporizador no arranca)
+  void _onSetRemoved() {
+    setState(() {});
+    _saveDraft();
+  }
+
+  // Guarda en el móvil lo que lleva el entrenamiento, para no perderlo. Sin sesión no hay a nombre de quién guardarlo
+  void _saveDraft() {
+    final user = context.read<AuthProvider>().user;
+    if (user == null) return;
+
+    TrainingDraftStore.save(TrainingDraft(userId: user.id, workoutId: _workoutId, workoutName: _workoutName, startedAt: _startedAt, exercises: _exercises));
+  }
+
+  // Sale sin terminar: el entreno se queda en la barra de abajo
+  void _minimize() {
+    if (_saving) return;
+    _minimized = true;
+    _saveDraft();
+    Navigator.of(context).pop();
   }
 
   // Abre el selector de ejercicios y añade el elegido al final del entrenamiento
@@ -48,6 +155,7 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
 
     if (chosen != null) {
       setState(() => _exercises.add(ActiveExercise(exercise: chosen)));
+      _saveDraft();
     }
   }
 
@@ -62,13 +170,16 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
           TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Seguir entrenando')),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Descartar', style: TextStyle(color: AppColors.danger)),
+            child: Text('Descartar', style: TextStyle(color: Theme.of(context).colorScheme.error)),
           ),
         ],
       ),
     );
 
-    if (confirmed == true && mounted) Navigator.of(context).pop();
+    if (confirmed == true) {
+      await TrainingDraftStore.clear();
+      if (mounted) Navigator.of(context).pop();
+    }
   }
 
   // Guarda el entrenamiento (POST /users/me/sessions) y vuelve al inicio
@@ -79,153 +190,214 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
       return;
     }
 
+    // Antes de guardar sale la pantalla de resumen, con las cifras, récord, nota, estrellas y agujetas
+    final record = sessionRecord(_exercises, _lastTime);
+    final summary = await showSessionSummary(
+      context,
+      startedAt: _startedAt,
+      exercises: _exercises,
+      recordText: record == null ? null : '${record.name} · ${formatWeight(record.weight)} kg × ${record.reps}',
+    );
+    if (summary == null || !mounted) return;
+
     final auth = context.read<AuthProvider>();
     final messenger = ScaffoldMessenger.of(context);
+    // Cuándo termina de verdad el entreno: es la hora en que se pulsa Guardar, aunque luego no haya red
+    final finishedAt = DateTime.now();
     setState(() => _saving = true);
+    // Los récords que ha batido en este entrenamiento, para avisarle al guardar
+    final SavedSession saved;
 
     try {
-      await WorkoutService.saveSession(auth, workoutId: widget.workout?.id, startedAt: _startedAt, exercises: _exercises);
+      saved = await WorkoutService.saveSession(
+        auth,
+        workoutId: _workoutId,
+        startedAt: _startedAt,
+        finishedAt: finishedAt,
+        exercises: _exercises,
+        note: summary.note,
+        rating: summary.rating,
+        soreness: summary.soreness,
+      );
     } on ApiException catch (e) {
       if (!mounted) return;
+
+      // Sin conexión (status 0) el entreno no se pierde: queda pendiente en el móvil y se sube cuando vuelva la red
+      final user = auth.user;
+      if (e.status == 0 && user != null) {
+        await PendingSessionStore.add(PendingSession(
+          userId: user.id,
+          workoutId: _workoutId,
+          workoutName: _workoutName,
+          startedAt: _startedAt,
+          finishedAt: finishedAt,
+          exercises: _exercises,
+          note: summary.note,
+          rating: summary.rating,
+          soreness: summary.soreness,
+        ));
+        await TrainingDraftStore.clear();
+        messenger.showSnackBar(const SnackBar(content: Text('Sin conexión: el entrenamiento queda guardado y se subirá cuando vuelva la red')));
+        if (mounted) Navigator.of(context).pop();
+        return;
+      }
+
       messenger.showSnackBar(SnackBar(content: Text(e.message)));
       setState(() => _saving = false);
       return;
     }
 
+    // Ya está en el servidor: el borrador sobra
+    await TrainingDraftStore.clear();
     messenger.showSnackBar(const SnackBar(content: Text('Entrenamiento guardado')));
+    if (saved.records.isNotEmpty && mounted) await _showRecords(saved.records);
+    if (saved.achievements.isNotEmpty && mounted) await _showAchievements(saved.achievements);
     if (mounted) Navigator.of(context).pop();
   }
 
+  // Avisa de los logros de peso que ha conseguido: el ejercicio y el peso del hito
+  Future<void> _showAchievements(List<NewAchievement> achievements) {
+    return showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Row(children: [Icon(Icons.military_tech, color: AppColors.spot), SizedBox(width: 8), Text('¡Nuevo logro!')]),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [for (final a in achievements) Text('${formatWeight(a.weight)} kg en ${a.name}')],
+        ),
+        actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Genial'))],
+      ),
+    );
+  }
+
+  // Avisa de los récords que ha batido: el ejercicio y la serie
+  Future<void> _showRecords(List<NewRecord> records) {
+    return showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Row(children: [Icon(Icons.emoji_events, color: AppColors.spot), SizedBox(width: 8), Text('¡Nuevo récord!')]),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [for (final r in records) Text('${r.name}: ${r.reps} x ${formatWeight(r.weight)} kg')],
+        ),
+        actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Genial'))],
+      ),
+    );
+  }
+
+  // Lo que necesita la tabla de un ejercicio: lo de la última vez y qué hacer al apuntar series
+  ExerciseTableData _tableData(ActiveExercise exercise) => ExerciseTableData(
+        lastSets: _lastTime[exercise.exercise.id],
+        onSetDone: () => _onSetAdded(exercise),
+        onChanged: _onSetRemoved,
+        restTimer: _restTimer,
+        onKeypadTarget: (target) => setState(() => _keypad = target),
+      );
+
+  // Las tarjetas de los ejercicios en orden. Los de una misma superserie seguidos van juntos en una sola tarjeta
+  List<Widget> _items(TrainingProgress progress, ActiveExercise? current) {
+    final items = <Widget>[];
+    var i = 0;
+
+    while (i < _exercises.length) {
+      final exercise = _exercises[i];
+      final group = exercise.supersetGroup;
+      var end = i + 1;
+      while (group != null && end < _exercises.length && _exercises[end].supersetGroup == group) {
+        end++;
+      }
+
+      if (group != null && end - i > 1) {
+        items.add(SupersetGroupCard(key: ValueKey('group-$group-${exercise.exercise.id}'), group: group, exercises: _exercises.sublist(i, end), current: current, dataFor: _tableData));
+      } else {
+        items.add(SessionExerciseItem(key: ValueKey(exercise.exercise.id), exercise: exercise, isCurrent: identical(exercise, current), data: _tableData(exercise)));
+      }
+      i = end;
+    }
+    return items;
+  }
+
   @override
   Widget build(BuildContext context) {
-    // canPop false: el botón de atrás del móvil no sale directamente, pide confirmación como Cancelar
+    final progress = TrainingProgress(_exercises);
+    final current = progress.current;
+    final record = sessionRecord(_exercises, _lastTime);
+
+    // canPop false: el botón de atrás del móvil minimiza, igual que la cruz
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _cancel();
+        if (!didPop) _minimize();
       },
       child: Scaffold(
+        // Arriba: minimizar, el nombre con el tiempo que lleva y Finalizar
         appBar: AppBar(
-          title: Text(widget.workout?.name ?? 'Entrenamiento libre'),
-          leading: IconButton(icon: const Icon(Icons.close), tooltip: 'Cancelar', onPressed: _cancel),
-        ),
-        body: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            if (_exercises.isEmpty) const Text('Entrenamiento vacío. Añade el primer ejercicio.'),
-            for (final exercise in _exercises) _ExerciseCard(key: ValueKey(exercise.exercise.id), exercise: exercise),
-            const SizedBox(height: 8),
-            OutlinedButton.icon(onPressed: _addExercise, icon: const Icon(Icons.add), label: const Text('Añadir ejercicio')),
-            const SizedBox(height: 24),
-            FilledButton(onPressed: _saving ? null : _finish, child: Text(_saving ? 'Guardando…' : 'Finalizar')),
+          leading: IconButton(icon: const Icon(Icons.keyboard_arrow_down), tooltip: 'Minimizar', onPressed: _minimize),
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(_workoutName ?? 'Entrenamiento libre', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              // En un móvil estrecho el tiempo se encoge en vez de desbordarse
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Row(
+                  children: [
+                    const Icon(Icons.schedule, size: 12),
+                    const SizedBox(width: 4),
+                    ElapsedTime(since: _startedAt, style: const TextStyle(fontSize: 12)),
+                    const Text(' en curso', style: TextStyle(fontSize: 12)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: FilledButton(onPressed: _saving ? null : _finish, child: Text(_saving ? 'Guardando…' : 'Finalizar')),
+            ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-// Un ejercicio del entrenamiento: lo previsto, las series ya apuntadas y el formulario para apuntar otra.
-// Guarda el texto de los campos, por eso es un StatefulWidget aparte.
-class _ExerciseCard extends StatefulWidget {
-  final ActiveExercise exercise;
-
-  const _ExerciseCard({super.key, required this.exercise});
-
-  @override
-  State<_ExerciseCard> createState() => _ExerciseCardState();
-}
-
-class _ExerciseCardState extends State<_ExerciseCard> {
-  late final _repsController = TextEditingController(text: widget.exercise.plannedReps?.toString() ?? '');
-  final _weightController = TextEditingController();
-  String? _error;
-
-  @override
-  void dispose() {
-    _repsController.dispose();
-    _weightController.dispose();
-    super.dispose();
-  }
-
-  // Apunta una serie con las repeticiones y el peso escritos.
-  // Las repeticiones tienen que ser un entero desde 1 y el peso un número desde 0 (acepta coma o punto)
-  void _addSet() {
-    final reps = int.tryParse(_repsController.text.trim());
-    final weight = double.tryParse(_weightController.text.trim().replaceAll(',', '.'));
-
-    if (reps == null || reps < 1 || weight == null || weight < 0) {
-      setState(() => _error = 'Escribe las repeticiones (1 o más) y el peso en kg (0 o más)');
-      return;
-    }
-
-    setState(() {
-      widget.exercise.sets.add(ActiveSet(reps: reps, weight: weight));
-      _error = null;
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final exercise = widget.exercise;
-
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        // Los ajustes del descanso van arriba; la cuenta atrás, fija abajo para tenerla a la vista
+        body: Column(
           children: [
-            Text(exercise.exercise.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-            if (exercise.plannedSets != null)
-              Text(
-                'Previsto: ${exercise.plannedSets} series de ${exercise.plannedReps}',
-                style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
-              ),
-            const SizedBox(height: 8),
-            // Las series ya apuntadas, cada una con un botón para quitarla
-            for (var i = 0; i < exercise.sets.length; i++)
-              Row(
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.all(16),
                 children: [
-                  Expanded(child: Text('Serie ${i + 1}: ${exercise.sets[i].reps} repeticiones con ${formatWeight(exercise.sets[i].weight)} kg')),
-                  IconButton(
-                    icon: const Icon(Icons.close, size: 18),
-                    tooltip: 'Quitar serie',
-                    onPressed: () => setState(() => exercise.sets.removeAt(i)),
+                  // Sin ejercicios no hay nada que contar ni figura: solo el aviso
+                  if (_exercises.isEmpty) const Text('Entrenamiento vacío. Añade el primer ejercicio.') else SessionProgressHeader(progress: progress),
+                  if (record != null && RecordBanner.textFor(record) != _closedRecord)
+                    RecordBanner(record: record, onClose: () => setState(() => _closedRecord = RecordBanner.textFor(record))),
+                  RestTimerSettings(timer: _restTimer),
+                  ..._items(progress, current),
+                  if (_exercises.isNotEmpty) SessionMusclesCard(progress: progress),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(onPressed: _addExercise, icon: const Icon(Icons.add), label: const Text('Añadir ejercicio')),
+                  const SizedBox(height: 16),
+                  TextButton(
+                    onPressed: _saving ? null : _cancel,
+                    child: Text('Descartar entrenamiento', style: TextStyle(color: Theme.of(context).colorScheme.error)),
                   ),
                 ],
               ),
-            const SizedBox(height: 8),
-            // Formulario para apuntar una serie nueva
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _repsController,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'Reps', border: OutlineInputBorder(), isDense: true),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: TextField(
-                    controller: _weightController,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    decoration: const InputDecoration(labelText: 'Peso (kg)', border: OutlineInputBorder(), isDense: true),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                IconButton.filled(icon: const Icon(Icons.add), tooltip: 'Añadir serie', onPressed: _addSet),
-              ],
             ),
-            if (_error != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(_error!, style: const TextStyle(color: AppColors.danger)),
+            SafeArea(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  RestTimerPanel(timer: _restTimer),
+                  if (_keypad != null) NumericKeypad(target: _keypad!, onHide: () => setState(() => _keypad = null)),
+                ],
               ),
+            ),
           ],
         ),
       ),
     );
   }
 }
+

@@ -1,6 +1,8 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
 
 import '../config/environment.dart';
 
@@ -15,8 +17,14 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
+// Cabecera con la que la app se identifica como cliente móvil. El backend la usa para saber que no hay
+// cookies HttpOnly (como en la web): devuelve el refreshToken en el cuerpo y lo lee del cuerpo al renovar.
+// El nombre exacto lo fija la issue del backend; si cambia, se cambia solo aquí.
+const clientHeaderName = 'X-Client';
+const clientHeaderValue = 'mobile';
+
 // Función común para hacer peticiones a la API.
-// method: GET, POST, PUT o DELETE. body: mapa que se convierte a JSON.
+// method: GET, POST, PUT, PATCH o DELETE. body: mapa que se convierte a JSON.
 // token: si lo pasamos, se manda en la cabecera Authorization (para las rutas protegidas).
 Future<dynamic> request(
   String path, {
@@ -27,6 +35,8 @@ Future<dynamic> request(
   final url = Uri.parse('${Environment.apiUrl}$path');
   final headers = <String, String>{
     'Accept': 'application/json',
+    // En web no: ahí la sesión va por cookies, no es un cliente móvil, y el CORS del backend no admite la cabecera
+    if (!kIsWeb) clientHeaderName: clientHeaderValue,
     // solo mandamos Content-Type si hay cuerpo
     if (body != null) 'Content-Type': 'application/json',
     // la API espera "Authorization: Bearer <token>"
@@ -44,8 +54,12 @@ Future<dynamic> request(
       case 'PUT':
         res = await http.put(url, headers: headers, body: jsonEncode(body));
         break;
+      case 'PATCH':
+        res = await http.patch(url, headers: headers, body: jsonEncode(body));
+        break;
       case 'DELETE':
-        res = await http.delete(url, headers: headers);
+        // Casi todos los DELETE van sin cuerpo; el de borrar la cuenta lleva la contraseña
+        res = await http.delete(url, headers: headers, body: body == null ? null : jsonEncode(body));
         break;
       default:
         res = await http.get(url, headers: headers);
@@ -58,7 +72,71 @@ Future<dynamic> request(
     );
   }
 
-  // Si la API responde con error (400, 404, 422...) leemos el mensaje
+  return _parseResponse(res);
+}
+
+// Sube un archivo a la API como un formulario con el campo indicado (multipart), con el método que se diga (PUT, POST).
+// El campo se llama "file" salvo que se diga otro (el de estimar comidas por audio es "audio").
+// Devuelve lo mismo que request(): el JSON de la respuesta, o null si no trae cuerpo.
+Future<dynamic> uploadFile(
+  String path, {
+  String method = 'PUT',
+  required List<int> bytes,
+  required String filename,
+  required String contentType,
+  String field = 'file',
+  String? token,
+}) async {
+  final url = Uri.parse('${Environment.apiUrl}$path');
+  final req = http.MultipartRequest(method, url)
+    ..headers['Accept'] = 'application/json'
+    ..files.add(http.MultipartFile.fromBytes(field, bytes, filename: filename, contentType: MediaType.parse(contentType)));
+  if (token != null) req.headers['Authorization'] = 'Bearer $token';
+
+  http.Response res;
+
+  try {
+    res = await http.Response.fromStream(await req.send());
+  } catch (_) {
+    // Igual que en request(): si no conecta, avisamos de que miren si el backend está arrancado
+    throw ApiException(
+      'No se puede conectar con la API en $url. ¿Está arrancado el backend (backend-spotter)?',
+      0,
+    );
+  }
+
+  return _parseResponse(res);
+}
+
+// Descarga un archivo de la API (GET) y devuelve sus bytes tal cual, sin leerlos como JSON (puede ser un CSV).
+// Si la API responde con un error, lanza un ApiException con su mensaje, igual que request().
+Future<List<int>> downloadFile(String path, {String? token}) async {
+  final url = Uri.parse('${Environment.apiUrl}$path');
+  final headers = <String, String>{
+    if (token != null) 'Authorization': 'Bearer $token',
+  };
+
+  http.Response res;
+
+  try {
+    res = await http.get(url, headers: headers);
+  } catch (_) {
+    // Igual que en request(): si no conecta, avisamos de que miren si el backend está arrancado
+    throw ApiException(
+      'No se puede conectar con la API en $url. ¿Está arrancado el backend (backend-spotter)?',
+      0,
+    );
+  }
+
+  // Si es un error, esto lanza el ApiException; si va bien, no hay nada más que leer
+  if (res.statusCode < 200 || res.statusCode >= 300) _parseResponse(res);
+
+  return res.bodyBytes;
+}
+
+// Lee la respuesta de la API: si es un error (400, 404, 422...) lanza un ApiException con su mensaje
+// y si no, devuelve el JSON (o null si no trae cuerpo, como un 204)
+dynamic _parseResponse(http.Response res) {
   if (res.statusCode < 200 || res.statusCode >= 300) {
     String message = 'Error HTTP ${res.statusCode}';
     try {

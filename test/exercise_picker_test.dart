@@ -7,6 +7,7 @@ import 'dart:async';
 import 'package:app_spotter/providers/auth_provider.dart';
 import 'package:app_spotter/screens/exercise_picker_screen.dart';
 import 'package:app_spotter/services/http_client.dart';
+import 'package:app_spotter/widgets/exercise_media.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -86,7 +87,7 @@ void main() {
     expect(called, ['/exercises?limit=20&page=1&sort=name&order=asc']);
     expect(find.text('Sentadilla 1'), findsOneWidget);
     // Cada ejercicio enseña su categoría en español
-    expect(find.text('Piernas'), findsWidgets);
+    expect(find.text('Pierna'), findsWidgets);
   });
 
   testWidgets('al llegar al final de la lista carga la página siguiente y no pide de más', (tester) async {
@@ -108,7 +109,7 @@ void main() {
     final called = <String>[];
     await openPicker(tester, loggedIn((path) async => apiResponse(path), called));
 
-    await tester.tap(find.text('Piernas').first);
+    await tester.tap(find.text('Pierna').first);
     await tester.pumpAndSettle();
 
     expect(called.last, '/exercises?limit=20&page=1&sort=name&order=asc&category=LEGS');
@@ -236,5 +237,76 @@ void main() {
 
     expect(find.text('Sentadilla 5'), findsOneWidget);
     expect(called.where((p) => p.contains('page=2')), isEmpty);
+  });
+
+  testWidgets('el botón de información abre la ficha con su GIF, sin elegir el ejercicio', (tester) async {
+    final withGif = {
+      '_id': 'g1',
+      'name': 'Sentadilla búlgara',
+      'category': 'LEGS',
+      'mediaUrl': 'http://files/exercise-media/bulgara.gif',
+      'mediaType': 'GIF',
+    };
+    final auth = loggedIn((path) async => {'exercises': [withGif], 'pagination': {'page': 1, 'limit': 20, 'total': 1, 'hasNextPage': false}}, []);
+
+    await openPicker(tester, auth);
+    // En la lista no se carga ninguna imagen
+    expect(find.byType(Image), findsNothing);
+
+    await tester.tap(find.byTooltip('Ver cómo se hace'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.byType(ExerciseMedia), findsOneWidget);
+    expect(find.byType(Image), findsOneWidget);
+    expect(find.text('Añadir a la rutina'), findsOneWidget);
+    // El selector sigue abierto: abrir la ficha no elige nada
+    expect(find.byType(ExercisePickerScreen), findsOneWidget);
+  });
+
+  testWidgets('la ficha de un ejercicio sin imagen enseña el hueco con su nombre', (tester) async {
+    final auth = loggedIn((path) async => apiResponse(path), []);
+
+    await openPicker(tester, auth);
+    await tester.tap(find.byTooltip('Ver cómo se hace').first);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ExerciseMedia), findsOneWidget);
+    expect(find.byType(Image), findsNothing);
+    expect(find.byIcon(Icons.broken_image), findsNothing);
+    expect(find.text('Sentadilla 1'), findsWidgets);
+  });
+
+  testWidgets('desde la ficha se puede añadir el ejercicio y el selector lo devuelve', (tester) async {
+    final auth = loggedIn((path) async => apiResponse(path), []);
+    Object? chosen;
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AuthProvider>.value(
+        value: auth,
+        child: MaterialApp(
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () async => chosen = await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ExercisePickerScreen())),
+              child: const Text('abrir'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('abrir'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Ver cómo se hace').at(1));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Añadir a la rutina'));
+    await tester.pumpAndSettle();
+
+    expect((chosen as dynamic).name, 'Sentadilla 2');
+  });
+
+  testWidgets('cada ejercicio de la lista enseña su miniatura fija sin tener que abrirlo', (tester) async {
+    await openPicker(tester, loggedIn((path) async => apiResponse(path), []));
+
+    expect(find.byType(ExerciseThumbnail), findsWidgets);
   });
 }

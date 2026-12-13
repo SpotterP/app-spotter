@@ -7,6 +7,7 @@ import 'package:app_spotter/screens/login_screen.dart';
 import 'package:app_spotter/screens/register_screen.dart';
 import 'package:app_spotter/screens/routine_edit_screen.dart';
 import 'package:app_spotter/services/http_client.dart';
+import 'package:app_spotter/widgets/google_sign_in_section.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -56,6 +57,11 @@ void main() {
   }
 
   Future<void> open(WidgetTester tester, AuthProvider auth, Widget screen) async {
+    // Pantalla alta: tras el rediseño, editar rutina es tan larga que el botón de guardar queda fuera de la vista
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(
       ChangeNotifierProvider<AuthProvider>.value(value: auth, child: MaterialApp(home: screen)),
     );
@@ -64,7 +70,11 @@ void main() {
 
   // Escribe en el campo que lleva esa etiqueta
   Future<void> type(WidgetTester tester, String label, String text) async {
-    await tester.enterText(find.widgetWithText(TextFormField, label), text);
+    // Las pantallas de acceso ponen la etiqueta encima del cuadro (AccessField);
+    // editar rutina sigue llevándola dentro del campo, así que se prueba primero una y luego otra
+    final access = find.descendant(of: find.widgetWithText(AccessField, label), matching: find.byType(TextFormField));
+    final box = access.evaluate().isNotEmpty ? access : find.widgetWithText(TextFormField, label);
+    await tester.enterText(box, text);
   }
 
   // Pulsa el botón con ese texto (el título de la pantalla puede llamarse igual) y espera a que se repinte
@@ -84,7 +94,7 @@ void main() {
       for (final email in ['a@b', 'ana', 'ana@', '@example.com', 'ana@example', 'ana @example.com', '']) {
         await type(tester, 'Email', email);
         await type(tester, 'Contraseña', 'secreta');
-        await tap(tester, 'Iniciar sesión');
+        await tap(tester, 'Entrar');
 
         expect(find.text('Escribe un email válido'), findsOneWidget, reason: 'el email "$email" no debería valer');
       }
@@ -98,7 +108,7 @@ void main() {
 
       await type(tester, 'Email', '  ana@example.com  ');
       await type(tester, 'Contraseña', 'secreta');
-      await tap(tester, 'Iniciar sesión');
+      await tap(tester, 'Entrar');
 
       expect(find.text('Escribe un email válido'), findsNothing);
       expect(called, ['POST /auth/login']);
@@ -111,12 +121,12 @@ void main() {
       await open(tester, fakeAuth(called), const LoginScreen());
 
       await type(tester, 'Email', 'ana@example.com');
-      await tap(tester, 'Iniciar sesión');
+      await tap(tester, 'Entrar');
       expect(find.text('Escribe la contraseña'), findsOneWidget);
       expect(called, isEmpty);
 
       await type(tester, 'Contraseña', '123');
-      await tap(tester, 'Iniciar sesión');
+      await tap(tester, 'Entrar');
       expect(find.text('Escribe la contraseña'), findsNothing);
       expect(called, ['POST /auth/login']);
     });

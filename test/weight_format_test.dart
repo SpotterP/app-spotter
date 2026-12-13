@@ -11,6 +11,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
+import 'set_helpers.dart';
+
 // Los pesos se tienen que leer igual en las dos pantallas donde salen: al apuntar una serie durante
 // el entrenamiento y en el detalle de un entrenamiento ya guardado. Un peso entero se ve "60 kg",
 // nunca "60.0 kg", y uno con decimales se ve tal cual ("12.5 kg").
@@ -36,9 +38,10 @@ void main() {
   testWidgets('el detalle de un entrenamiento enseña el peso sin ".0" cuando es entero', (tester) async {
     await tester.pumpWidget(detail());
 
-    expect(find.text('Serie 1: 10 repeticiones con 60 kg'), findsOneWidget);
-    expect(find.text('Serie 2: 8 repeticiones con 12.5 kg'), findsOneWidget);
-    expect(find.text('Serie 3: 5 repeticiones con 0 kg'), findsOneWidget);
+    expect(find.text('60 kg × 10', findRichText: true), findsOneWidget);
+    expect(find.text('12.5 kg × 8', findRichText: true), findsOneWidget);
+    expect(find.text('0 kg × 5', findRichText: true), findsOneWidget);
+    expect(find.textContaining('60.0', findRichText: true), findsNothing);
   });
 
   testWidgets('al apuntar una serie en el entrenamiento el peso se ve igual que en el detalle', (tester) async {
@@ -46,8 +49,14 @@ void main() {
       id: 'w1',
       name: 'Pierna',
       days: [],
-      exercises: [WorkoutExercise(exercise: Exercise(id: 'e1', name: 'Sentadilla'), sets: 3, reps: 10)],
+      exercises: [WorkoutExercise(exercise: Exercise(id: 'e1', name: 'Sentadilla'), sets: 4, reps: 10)],
     );
+
+    // Una pantalla de móvil alta: el entrenamiento enseña arriba cómo va y abajo la figura, y en 800×600
+    // el formulario del ejercicio quedaría tapado por el temporizador
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
 
     await tester.pumpWidget(
       ChangeNotifierProvider(
@@ -58,13 +67,10 @@ void main() {
 
     // Los mismos tres pesos que en el detalle: "60.0", "12,5" (con coma) y "0"
     for (final weight in ['60.0', '12,5', '0']) {
-      await tester.enterText(find.byType(TextField).last, weight);
-      await tester.tap(find.byTooltip('Añadir serie'));
-      await tester.pump();
+      await tickSet(tester, weight: weight);
     }
 
-    expect(find.text('Serie 1: 10 repeticiones con 60 kg'), findsOneWidget);
-    expect(find.text('Serie 2: 10 repeticiones con 12.5 kg'), findsOneWidget);
-    expect(find.text('Serie 3: 10 repeticiones con 0 kg'), findsOneWidget);
+    // Se prevén 4 series y solo se marcan 3: el ejercicio sigue abierto y su tabla a la vista
+    expect(tableRows(tester).take(3), ['60x10', '12.5x10', '0x10']);
   });
 }

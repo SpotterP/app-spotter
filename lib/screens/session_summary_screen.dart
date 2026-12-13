@@ -1,0 +1,257 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_rating_bar/flutter_rating_bar.dart';
+
+import '../models/period_muscles.dart';
+import '../models/soreness.dart';
+import '../models/training.dart';
+import '../theme/app_colors.dart';
+import '../widgets/session_detail_stats.dart';
+
+// Lo que el usuario apunta al terminar: una nota, de 1 a 5 estrellas y las molestias por grupo. Todo es opcional
+class SessionSummary {
+  final String? note;
+  final int? rating;
+  // Solo los grupos que duelen (nivel mayor que 0)
+  final List<Soreness> soreness;
+
+  SessionSummary({this.note, this.rating, this.soreness = const []});
+}
+
+// Pantalla de resumen al pulsar Finalizar. Devuelve lo apuntado, o null si el usuario vuelve atrás.
+Future<SessionSummary?> showSessionSummary(
+  BuildContext context, {
+  required DateTime startedAt,
+  required List<ActiveExercise> exercises,
+  String? recordText,
+  String? achievementText,
+}) {
+  return Navigator.of(context).push<SessionSummary>(
+    MaterialPageRoute(
+      builder: (_) => SessionSummaryScreen(
+        startedAt: startedAt,
+        exercises: exercises,
+        recordText: recordText,
+        achievementText: achievementText,
+      ),
+    ),
+  );
+}
+
+// Pantalla completa de resumen al terminar un entreno: Nuevo récord, Nuevo logro, Tiempo/Series/Volumen,
+// Has trabajado, valoración, nota, agujetas, aviso de guardado sin conexión y botones Volver / Guardar entreno.
+class SessionSummaryScreen extends StatefulWidget {
+  final DateTime startedAt;
+  final List<ActiveExercise> exercises;
+  final String? recordText;
+  final String? achievementText;
+
+  const SessionSummaryScreen({
+    super.key,
+    required this.startedAt,
+    required this.exercises,
+    this.recordText,
+    this.achievementText,
+  });
+
+  @override
+  State<SessionSummaryScreen> createState() => _SessionSummaryScreenState();
+}
+
+class _SessionSummaryScreenState extends State<SessionSummaryScreen> {
+  final _noteController = TextEditingController();
+  int? _rating;
+  // El nivel de molestia de cada grupo. Lo que no se toca es 0 (ninguna)
+  final _soreness = <String, int>{};
+
+  @override
+  void dispose() {
+    _noteController.dispose();
+    super.dispose();
+  }
+
+  int get _minutes {
+    final diff = DateTime.now().difference(widget.startedAt).inMinutes;
+    return diff < 1 ? 1 : diff;
+  }
+
+  int get _totalSets => widget.exercises.fold<int>(
+        0,
+        (sum, ex) => sum + ex.sets.where((s) => s.type != 'WARMUP').length,
+      );
+
+  num get _totalVolume => widget.exercises.fold<num>(
+        0,
+        (sum, ex) => sum + ex.sets.where((s) => s.type != 'WARMUP').fold<num>(0, (s, set) => s + set.reps * set.weight),
+      );
+
+  List<String> get _workedMuscles {
+    final seen = <String>{};
+    final list = <String>[];
+    for (final ex in widget.exercises) {
+      if (ex.sets.isEmpty) continue;
+      final raw = ex.exercise.muscle?.trim();
+      final label = (raw != null && raw.isNotEmpty)
+          ? raw
+          : (ex.exercise.category.isNotEmpty ? (categoryNames[ex.exercise.category] ?? ex.exercise.category) : '');
+      if (label.isNotEmpty && seen.add(label)) list.add(label);
+    }
+    return list;
+  }
+
+  void _save() {
+    final note = _noteController.text.trim();
+    final soreness = [
+      for (final (category, _) in sorenessGroups)
+        if ((_soreness[category] ?? 0) > 0) Soreness(category: category, level: _soreness[category]!),
+    ];
+    Navigator.of(context).pop(SessionSummary(note: note.isEmpty ? null : note, rating: _rating, soreness: soreness));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final muscles = _workedMuscles;
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Resumen')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          if (widget.recordText != null) ...[
+            _highlightCard(context, icon: Icons.emoji_events, title: 'Nuevo récord', subtitle: widget.recordText!),
+            const SizedBox(height: 10),
+          ],
+          if (widget.achievementText != null) ...[
+            _highlightCard(context, icon: Icons.military_tech, title: 'Nuevo logro', subtitle: widget.achievementText!),
+            const SizedBox(height: 10),
+          ],
+          Row(
+            children: [
+              Expanded(child: _statBox(context, 'TIEMPO', '$_minutes min')),
+              const SizedBox(width: 8),
+              Expanded(child: _statBox(context, 'SERIES', '$_totalSets')),
+              const SizedBox(width: 8),
+              Expanded(child: _statBox(context, 'VOLUMEN', '${formatThousands(_totalVolume)} kg')),
+            ],
+          ),
+          if (muscles.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            Card(
+              margin: EdgeInsets.zero,
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Has trabajado', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
+                    const SizedBox(height: 4),
+                    Text(muscles.join(', '), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                  ],
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: 18),
+          const Text('¿Qué tal ha ido?', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: RatingBar.builder(
+              initialRating: 0,
+              minRating: 1,
+              itemCount: 5,
+              itemSize: 36,
+              glow: false,
+              itemBuilder: (_, __) => const Icon(Icons.star, color: AppColors.spot),
+              onRatingUpdate: (value) => setState(() => _rating = value.round()),
+            ),
+          ),
+          const SizedBox(height: 18),
+          TextField(
+            controller: _noteController,
+            maxLength: 500,
+            maxLines: 3,
+            decoration: const InputDecoration(
+              labelText: 'Nota',
+              hintText: 'Por ejemplo: me dolió el hombro',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 12),
+          const Text('¿Qué músculos te duelen?', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 6),
+          for (final (category, name) in sorenessGroups)
+            Row(
+              children: [
+                Expanded(child: Text(name)),
+                DropdownButton<int>(
+                  key: ValueKey('soreness-$category'),
+                  value: _soreness[category] ?? 0,
+                  items: [
+                    for (var level = 0; level <= maxSorenessLevel; level++)
+                      DropdownMenuItem(value: level, child: Text(level == 0 ? 'Ninguna' : '$level')),
+                  ],
+                  onChanged: (value) => setState(() => _soreness[category] = value ?? 0),
+                ),
+              ],
+            ),
+          const SizedBox(height: 12),
+          Text(
+            'Todo es opcional. Si no hay conexión, se guarda en el móvil y se sube después.',
+            style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+          ),
+          const SizedBox(height: 16),
+        ],
+      ),
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          child: Row(
+            children: [
+              TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Volver')),
+              const SizedBox(width: 12),
+              Expanded(child: FilledButton(onPressed: _save, child: const Text('Guardar entreno'))),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _highlightCard(BuildContext context, {required IconData icon, required String title, required String subtitle}) {
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: const BorderSide(color: AppColors.spot)),
+      child: ListTile(
+        leading: Icon(icon, color: AppColors.spot),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
+        subtitle: Text(subtitle, style: TextStyle(color: scheme.onSurfaceVariant)),
+      ),
+    );
+  }
+
+  Widget _statBox(BuildContext context, String label, String value) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: TextStyle(fontSize: 10, color: scheme.onSurfaceVariant)),
+          const SizedBox(height: 2),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(value, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          ),
+        ],
+      ),
+    );
+  }
+}

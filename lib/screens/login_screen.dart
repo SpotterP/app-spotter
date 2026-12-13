@@ -4,7 +4,9 @@ import 'package:get/get.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
-import '../theme/app_colors.dart';
+import '../widgets/google_sign_in_section.dart';
+import '../widgets/spotter_logo.dart';
+import 'forgot_password_screen.dart';
 
 // Pantalla para iniciar sesión. Si el login va bien, el AuthProvider cambia
 // y main.dart enseña la pantalla principal solo (no hace falta navegar a mano).
@@ -47,14 +49,16 @@ class _LoginScreenState extends State<LoginScreen> {
               key: _formKey,
               child: Column(
                 children: [
-                  const Icon(Icons.fitness_center, size: 64, color: AppColors.primary),
-                  const SizedBox(height: 8),
-                  const Text('Spotter', style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 32),
-                  TextFormField(
+                  // El logo de Spotter, el mismo que en la web
+                  const SpotterLogo(height: 44),
+                  const SizedBox(height: 24),
+                  // En mayúsculas y con la letra de títulos del tema, como en el mockup
+                  Text('Entra a entrenar'.toUpperCase(), style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 24),
+                  AccessField(
+                    label: 'Email',
                     controller: _emailController,
                     keyboardType: TextInputType.emailAddress,
-                    decoration: const InputDecoration(labelText: 'Email', border: OutlineInputBorder()),
                     // Regla ya hecha de email: un email como "a@b" no vale. Antes de mirarlo se quitan los espacios
                     // de los lados, porque el teclado del móvil los suele añadir al autocompletar
                     validator: FormBuilderValidators.transform(
@@ -63,19 +67,35 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  TextFormField(
+                  AccessField(
+                    label: 'Contraseña',
                     controller: _passwordController,
                     obscureText: true,
-                    decoration: const InputDecoration(labelText: 'Contraseña', border: OutlineInputBorder()),
                     // Al entrar solo se pide que no esté vacía: la longitud ya se comprobó al registrarse
                     validator: FormBuilderValidators.required(errorText: 'Escribe la contraseña'),
                   ),
+                  // Aviso que no es un error (por ejemplo, "Contraseña cambiada")
+                  if (auth.notice != null) ...[
+                    const SizedBox(height: 16),
+                    Text(auth.notice!, style: TextStyle(color: Theme.of(context).colorScheme.primary), textAlign: TextAlign.center),
+                  ],
                   // Error de la API (por ejemplo "Email o contraseña incorrectos")
                   if (auth.error != null) ...[
                     const SizedBox(height: 16),
-                    Text(auth.error!, style: const TextStyle(color: AppColors.danger), textAlign: TextAlign.center),
+                    Text(auth.error!, style: TextStyle(color: Theme.of(context).colorScheme.error), textAlign: TextAlign.center),
                   ],
-                  const SizedBox(height: 24),
+                  // Enlace a la recuperación, a la derecha y encima del botón, como en el mockup
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: () {
+                        auth.clearError();
+                        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ForgotPasswordScreen()));
+                      },
+                      child: const Text('He olvidado mi contraseña'),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
                   SizedBox(
                     width: double.infinity,
                     height: 48,
@@ -84,16 +104,25 @@ class _LoginScreenState extends State<LoginScreen> {
                       onPressed: auth.loading ? null : _submit,
                       child: auth.loading
                           ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                          : const Text('Iniciar sesión'),
+                          : const Text('Entrar'),
                     ),
                   ),
+                  // "o" y el botón de Google, bajo el formulario (si hay client ID)
+                  const GoogleSignInSection(),
                   const SizedBox(height: 8),
-                  TextButton(
-                    onPressed: () {
-                      auth.clearError();
-                      Get.toNamed('/register');
-                    },
-                    child: const Text('¿No tienes cuenta? Regístrate'),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text('¿No tienes cuenta?', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                      TextButton(
+                        onPressed: () {
+                          auth.clearError();
+                          Get.toNamed('/register');
+                        },
+                        child: const Text('Crear cuenta'),
+                      ),
+                    ],
                   ),
                 ],
               ),

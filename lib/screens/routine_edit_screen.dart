@@ -3,11 +3,16 @@ import 'package:form_builder_validators/form_builder_validators.dart';
 import 'package:provider/provider.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
+import '../models/body_muscles.dart';
 import '../models/workout.dart';
 import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
 import '../services/workout_service.dart';
 import '../theme/app_colors.dart';
+import '../utils/supersets.dart';
+import '../widgets/body_figure.dart';
+import '../widgets/plan_routine_card.dart';
+import '../widgets/superset_mark.dart';
 import 'exercise_picker_screen.dart';
 
 // Ejercicios de mentira. Solo sirven para dibujar el esqueleto mientras llega la rutina de verdad.
@@ -96,7 +101,23 @@ class _RoutineEditScreenState extends State<RoutineEditScreen> {
     setState(() {
       final item = _rows.removeAt(oldIndex);
       _rows.insert(newIndex, item);
+      _renumber();
     });
+  }
+
+  // Rehace los números de las superseries: solo siguen juntos los que están seguidos
+  void _renumber([List<bool>? links]) {
+    final groups = supersetGroups(links ?? supersetLinks([for (final r in _rows) r.supersetGroup]));
+    for (var i = 0; i < _rows.length; i++) {
+      _rows[i].supersetGroup = groups[i];
+    }
+  }
+
+  // Une o separa un ejercicio del siguiente
+  void _toggleSuperset(int index) {
+    final links = supersetLinks([for (final r in _rows) r.supersetGroup]);
+    links[index] = !links[index];
+    setState(() => _renumber(links));
   }
 
   // Guarda la rutina (PUT /users/me/workouts/:id) con el nombre, los ejercicios y su orden
@@ -142,16 +163,23 @@ class _RoutineEditScreenState extends State<RoutineEditScreen> {
               if (_error != null)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 16),
-                  child: Text(_error!, style: const TextStyle(color: AppColors.danger)),
+                  child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
                 ),
               TextFormField(
                 controller: _nameController,
                 decoration: const InputDecoration(labelText: 'Nombre', border: OutlineInputBorder()),
                 validator: FormBuilderValidators.required(errorText: 'Escribe el nombre de la rutina'),
               ),
-              const SizedBox(height: 24),
-              const Text('Ejercicios', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
+              Text(
+                'Arrastra desde el asa de la izquierda para reordenar. Enlaza ejercicios para hacer una superserie (máximo 4).',
+                style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
+              ),
+              const SizedBox(height: 12),
+              if (!_loading && rows.isNotEmpty) ...[
+                _buildMusclesCard(context, rows),
+                const SizedBox(height: 12),
+              ],
               if (rows.isEmpty) const Text('Esta rutina no tiene ejercicios. Añade el primero.'),
               // Lista que se puede reordenar arrastrando. Va dentro de otra lista, por eso
               // shrinkWrap (ocupa solo lo que necesita) y sin scroll propio
@@ -185,51 +213,114 @@ class _RoutineEditScreenState extends State<RoutineEditScreen> {
     );
   }
 
-  // Un ejercicio de la rutina: asa para arrastrar, nombre, botón de quitar y series y repeticiones.
-  // La key tiene que ser única para que Flutter sepa qué ejercicio se ha movido
-  Widget _buildRow(WorkoutExercise row, int index) {
+  // Figura en grande de los músculos que trabaja la rutina, actualizada al vuelo
+  Widget _buildMusclesCard(BuildContext context, List<WorkoutExercise> rows) {
+    final scheme = Theme.of(context).colorScheme;
+    final groups = {for (final r in rows) if (r.exercise.category.trim().isNotEmpty) r.exercise.category.trim().toUpperCase()};
+    final levels = muscleLevels({for (final g in groups) g: 3});
+    final hasLitMuscles = levels.values.any((v) => v > 0);
+    final muscles = routineMuscles(Workout(id: widget.workoutId, name: _nameController.text, days: const [], exercises: rows));
+
     return Card(
-      key: ValueKey(row.exercise.id),
+      margin: EdgeInsets.zero,
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(14),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                ReorderableDragStartListener(index: index, child: const Icon(Icons.drag_handle)),
-                const SizedBox(width: 12),
-                Expanded(child: Text(row.exercise.name, style: const TextStyle(fontWeight: FontWeight.bold))),
-                IconButton(
-                  icon: const Icon(Icons.delete_outline, color: AppColors.danger),
-                  tooltip: 'Quitar',
-                  onPressed: () => setState(() => _rows.removeAt(index)),
-                ),
-              ],
-            ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                _buildCounter('Series', row.sets, (value) => setState(() => row.sets = value)),
-                _buildCounter('Reps', row.reps, (value) => setState(() => row.reps = value)),
-              ],
-            ),
+            Text('Músculos que trabaja', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: scheme.onSurfaceVariant)),
+            const SizedBox(height: 10),
+            Center(child: BodyFigure(levels: levels, maxWidth: 110, showLabels: true)),
+            if (muscles.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [for (final m in muscles) Chip(visualDensity: VisualDensity.compact, label: Text(m, style: const TextStyle(fontSize: 12)))],
+              ),
+            ],
+            if (!hasLitMuscles && groups.contains('CARDIO'))
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text('Rutina de cardio (no marca un grupo muscular concreto).', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
+              ),
           ],
         ),
       ),
     );
   }
 
-  // Un contador con botones - y +. El mínimo es 1, que es lo que acepta la API
-  Widget _buildCounter(String label, int value, void Function(int) onChanged) {
-    return Row(
-      children: [
-        Text(label),
-        IconButton(
-          icon: const Icon(Icons.remove_circle_outline),
-          onPressed: value > 1 ? () => onChanged(value - 1) : null,
+  // Un ejercicio de la rutina: asa para arrastrar, nombre, botón de quitar y series y repeticiones.
+  // La key tiene que ser única para que Flutter sepa qué ejercicio se ha movido
+  Widget _buildRow(WorkoutExercise row, int index) {
+    final links = supersetLinks([for (final r in _loading ? _fakeRows : _rows) r.supersetGroup]);
+    final linked = links[index];
+
+    return Card(
+      key: ValueKey(row.exercise.id),
+      // Los ejercicios de una superserie llevan el borde amarillo
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: row.supersetGroup != null ? AppColors.spot : Theme.of(context).dividerColor),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+        child: Column(
+          children: [
+            if (row.supersetGroup != null) Align(alignment: Alignment.centerLeft, child: SupersetMark(group: row.supersetGroup!)),
+            Row(
+              children: [
+                ReorderableDragStartListener(index: index, child: const Icon(Icons.drag_indicator)),
+                const SizedBox(width: 12),
+                Expanded(child: Text(row.exercise.displayName(), style: const TextStyle(fontWeight: FontWeight.bold))),
+                IconButton(
+                  icon: const Icon(Icons.close),
+                  tooltip: 'Quitar',
+                  onPressed: () => setState(() {
+                    _rows.removeAt(index);
+                    _renumber();
+                  }),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(child: _buildCounter('Series', row.sets, (value) => setState(() => row.sets = value))),
+                const SizedBox(width: 16),
+                Expanded(child: _buildCounter('Reps', row.reps, (value) => setState(() => row.reps = value))),
+              ],
+            ),
+            if (!_loading && (linked || canLinkSuperset(links, index)))
+              TextButton.icon(
+                onPressed: () => _toggleSuperset(index),
+                icon: Icon(linked ? Icons.link_off : Icons.link),
+                label: Text(linked ? 'Separar del siguiente' : 'Superserie con el siguiente'),
+              ),
+          ],
         ),
-        Text('$value', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-        IconButton(icon: const Icon(Icons.add_circle_outline), onPressed: () => onChanged(value + 1)),
+      ),
+    );
+  }
+
+  // Un contador en forma de píldora con botones - y +, y su etiqueta encima. El mínimo es 1, que es lo que acepta la API
+  Widget _buildCounter(String label, int value, void Function(int) onChanged) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+        const SizedBox(height: 4),
+        Container(
+          decoration: ShapeDecoration(shape: StadiumBorder(side: BorderSide(color: Theme.of(context).dividerColor))),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              IconButton(icon: const Icon(Icons.remove), onPressed: value > 1 ? () => onChanged(value - 1) : null),
+              Text('$value', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              IconButton(icon: const Icon(Icons.add), onPressed: () => onChanged(value + 1)),
+            ],
+          ),
+        ),
       ],
     );
   }

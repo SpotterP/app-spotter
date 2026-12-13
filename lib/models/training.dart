@@ -1,12 +1,25 @@
 import 'workout.dart';
 
-// Una serie que el usuario ha apuntado durante el entrenamiento: repeticiones y peso en kg
+// Los tipos de serie: lo que se manda al servidor y lo que ve el usuario
+const setTypes = {
+  'NORMAL': 'Normal',
+  'WARMUP': 'Calentamiento',
+  'FAILURE': 'Al fallo',
+  'DROPSET': 'Dropset',
+};
+
+// Una serie que el usuario ha apuntado durante el entrenamiento: repeticiones, peso en kg y tipo.
+// Sin elegir tipo es una serie normal
 class ActiveSet {
   final int reps;
   final double weight;
+  final String type;
 
-  ActiveSet({required this.reps, required this.weight});
+  ActiveSet({required this.reps, required this.weight, this.type = 'NORMAL'});
 }
+
+// Una fila de la tabla de series tal como se ve: lo escrito, el tipo y la serie si tiene el tick
+typedef TableRowData = ({String weight, String reps, String type, ActiveSet? saved});
 
 // Un ejercicio del entrenamiento en curso, con las series que se van apuntando
 class ActiveExercise {
@@ -14,7 +27,86 @@ class ActiveExercise {
   // Lo que la rutina tenía previsto. Es null si el ejercicio se añadió sobre la marcha
   final int? plannedSets;
   final int? plannedReps;
+  // Número de la superserie, si la rutina lo une con otros
+  final int? supersetGroup;
   final List<ActiveSet> sets = [];
+  // La tabla tal como estaba al minimizar, con las filas sin tick. No se guarda en el móvil
+  List<TableRowData>? tableRows;
 
-  ActiveExercise({required this.exercise, this.plannedSets, this.plannedReps});
+  ActiveExercise({required this.exercise, this.plannedSets, this.plannedReps, this.supersetGroup});
+
+  // Series que cuentan como previstas: las de la rutina o, si se añadió sobre la marcha, las que lleve
+  int get targetSets => plannedSets ?? sets.length;
+
+  // Hecho: ya tiene todas las series previstas. Uno añadido sobre la marcha está hecho en cuanto tiene una serie
+  bool get isDone => plannedSets == null ? sets.isNotEmpty : sets.length >= plannedSets!;
+}
+
+// Cómo va el entrenamiento en curso: lo hecho, lo que toca y lo que queda.
+// Se calcula cada vez a partir de los ejercicios y sus series, así nunca se desincroniza.
+class TrainingProgress {
+  final List<ActiveExercise> exercises;
+
+  TrainingProgress(this.exercises);
+
+  // Series apuntadas en todo el entrenamiento
+  int get doneSets => exercises.fold(0, (sum, e) => sum + e.sets.length);
+
+  // Series previstas en todo el entrenamiento
+  int get plannedSets => exercises.fold(0, (sum, e) => sum + e.targetSets);
+
+  // El ejercicio que toca ahora: el primero, en orden, que no está hecho. null si ya está todo hecho.
+  // En una superserie se van alternando: toca el que menos series lleva
+  ActiveExercise? get current {
+    for (final e in exercises) {
+      if (e.isDone) continue;
+      if (e.supersetGroup == null) return e;
+
+      return exercises
+          .where((o) => o.supersetGroup == e.supersetGroup && !o.isDone)
+          .reduce((best, o) => o.sets.length < best.sets.length ? o : best);
+    }
+    return null;
+  }
+
+  // Si después de marcar una serie de este ejercicio toca descansar. En una superserie solo al cerrar la vuelta,
+  // es decir, cuando a ninguno de los que van detrás le falta su serie
+  bool restsAfter(ActiveExercise done) {
+    if (done.supersetGroup == null) return true;
+
+    return !exercises
+        .skip(exercises.indexOf(done) + 1)
+        .any((o) => o.supersetGroup == done.supersetGroup && !o.isDone && o.sets.length < done.sets.length);
+  }
+
+  // Los que faltan por hacer, en orden (el que toca ahora también cuenta)
+  List<ActiveExercise> get pending => exercises.where((e) => !e.isDone).toList();
+
+  int get doneExercises => exercises.length - pending.length;
+
+  // Series apuntadas de cada grupo muscular (CHEST, LEGS...). Los grupos sin series no salen
+  Map<String, int> get setsByCategory {
+    final result = <String, int>{};
+    for (final e in exercises) {
+      final category = e.exercise.category;
+      if (category.isEmpty || e.sets.isEmpty) continue;
+      result[category] = (result[category] ?? 0) + e.sets.length;
+    }
+    return result;
+  }
+
+  // El tono (0 a 4) de cada grupo en la figura, según las series de este entrenamiento
+  Map<String, int> get levelByCategory => {for (final e in setsByCategory.entries) e.key: sessionIntensityLevel(e.value)};
+}
+
+// Series que hacen falta en un solo entrenamiento para llegar a cada tono (1 a 4)
+const sessionIntensitySteps = [1, 3, 6, 9];
+
+// Tono de un grupo en el entrenamiento en curso: 0 (sin series, gris) y de 1 (suave) a 4 (fuerte)
+int sessionIntensityLevel(int sets) {
+  var level = 0;
+  for (var i = 0; i < sessionIntensitySteps.length; i++) {
+    if (sets >= sessionIntensitySteps[i]) level = i + 1;
+  }
+  return level;
 }

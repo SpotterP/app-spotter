@@ -8,16 +8,16 @@ import 'package:skeletonizer/skeletonizer.dart';
 import '../models/workout.dart';
 import '../providers/auth_provider.dart';
 import '../services/workout_service.dart';
-import '../theme/app_colors.dart';
+import '../widgets/exercise_media.dart';
 
 // Ejercicio de mentira. Solo sirve para dibujar el esqueleto mientras llega la primera página
 final _fakeExercise = Exercise(id: '', name: 'Nombre del ejercicio', category: 'CORE');
 
-// Las categorías del catálogo: la clave que usa la API y su nombre en español
+// Las categorías del catálogo en el orden del mockup: clave de la API y nombre en español
 const _categories = [
-  ('CHEST', 'Pecho'),
+  ('LEGS', 'Pierna'),
   ('BACK', 'Espalda'),
-  ('LEGS', 'Piernas'),
+  ('CHEST', 'Pecho'),
   ('SHOULDERS', 'Hombros'),
   ('ARMS', 'Brazos'),
   ('CORE', 'Core'),
@@ -114,7 +114,7 @@ class _ExercisePickerScreenState extends State<ExercisePickerScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Elegir ejercicio')),
+      appBar: AppBar(title: const Text('Añadir ejercicio')),
       body: Column(
         children: [
           Padding(
@@ -137,7 +137,7 @@ class _ExercisePickerScreenState extends State<ExercisePickerScreen> {
               children: [
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(label: const Text('Todas'), selected: _category == null, onSelected: (_) => _selectCategory(null)),
+                  child: ChoiceChip(label: const Text('Todos'), selected: _category == null, onSelected: (_) => _selectCategory(null)),
                 ),
                 for (final (key, label) in _categories)
                   Padding(
@@ -172,10 +172,10 @@ class _ExercisePickerScreenState extends State<ExercisePickerScreen> {
             child: Column(children: [for (var i = 0; i < 6; i++) _buildTile(_fakeExercise)]),
           ),
           noItemsFoundIndicatorBuilder: (_) => const Center(child: Text('No hay ejercicios con esos filtros')),
-          firstPageErrorIndicatorBuilder: (_, error) => Center(child: Text('$error', style: const TextStyle(color: AppColors.danger))),
+          firstPageErrorIndicatorBuilder: (_, error) => Center(child: Text('$error', style: TextStyle(color: Theme.of(context).colorScheme.error))),
           // Si falla al cargar más, se enseña el error al final de la lista y al tocarlo se reintenta
           newPageErrorIndicatorBuilder: (_, error) => ListTile(
-            title: Text('$error', style: const TextStyle(color: AppColors.danger)),
+            title: Text('$error', style: TextStyle(color: Theme.of(context).colorScheme.error)),
             subtitle: const Text('Toca para reintentar'),
             onTap: _pagingController.fetchNextPage,
           ),
@@ -184,17 +184,54 @@ class _ExercisePickerScreenState extends State<ExercisePickerScreen> {
     );
   }
 
-  // Un ejercicio de la lista
+  // Un ejercicio de la lista (compacta, como en el mockup)
   Widget _buildTile(Exercise exercise) {
     final added = widget.selectedIds.contains(exercise.id);
 
     return ListTile(
-      title: Text(exercise.name),
+      dense: true,
+      visualDensity: VisualDensity.compact,
+      leading: ExerciseThumbnail(exercise: exercise),
+      title: Text(exercise.displayName()),
       subtitle: Text(_categoryLabel(exercise.category)),
       // Los que ya están en la rutina salen con un check y no se pueden volver a elegir
       enabled: !added,
-      trailing: added ? const Icon(Icons.check) : null,
+      trailing: added
+          ? const Icon(Icons.check)
+          // Abre la ficha con la imagen. En la lista no se carga ninguna, para no gastar datos
+          : IconButton(
+              icon: const Icon(Icons.info_outline),
+              tooltip: 'Ver cómo se hace',
+              onPressed: () => _openSheet(exercise),
+            ),
       onTap: () => Navigator.of(context).pop(exercise),
     );
+  }
+
+  // La ficha del ejercicio: su foto o GIF (se carga aquí, al abrirla) y el botón para añadirlo
+  Future<void> _openSheet(Exercise exercise) async {
+    final add = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ExerciseMedia(exercise: exercise),
+              const SizedBox(height: 16),
+              Text(exercise.displayName(), style: Theme.of(sheetContext).textTheme.titleLarge),
+              Text(_categoryLabel(exercise.category)),
+              const SizedBox(height: 16),
+              FilledButton(onPressed: () => Navigator.of(sheetContext).pop(true), child: const Text('Añadir a la rutina')),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (add == true && mounted) Navigator.of(context).pop(exercise);
   }
 }

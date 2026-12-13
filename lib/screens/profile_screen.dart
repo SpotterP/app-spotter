@@ -3,25 +3,234 @@ import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
 import '../providers/theme_provider.dart';
-import '../theme/app_colors.dart';
+import '../services/avatar_picker.dart';
+import '../services/export_service.dart';
+import '../services/http_client.dart';
+import '../services/import_service.dart';
+import '../services/local_reminder_notifier.dart';
+import '../services/friend_service.dart';
+import '../services/progress_service.dart';
+import '../services/reminder_service.dart';
+import '../services/workout_service.dart';
+import '../utils/avatar_image.dart';
 import '../utils/initials.dart';
+import '../widgets/profile_shortcuts.dart';
+import '../widgets/profile_stats.dart';
+import '../widgets/recent_sessions_card.dart';
+import '../widgets/weekly_bars_card.dart';
+import '../widgets/reminder_card.dart';
+import 'change_password_screen.dart';
+import 'delete_account_screen.dart';
+import 'friends_screen.dart';
+import 'profile_edit_screen.dart';
 
-// Pantalla de perfil: enseña el nombre y el email del usuario y permite cerrar la sesión.
+// Pantalla de perfil: enseña el nombre y el email del usuario, deja editarlos y cambiar la contraseña, y cerrar la sesión.
 // Al abrirla pide los datos a la API (GET /users/me).
+// Tocando la foto se elige otra de la galería o se quita (PUT y DELETE /users/me/avatar). Sin foto se ven las iniciales.
 class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({super.key});
+  // Cómo se elige la foto. Por defecto, la galería del móvil; los tests ponen la suya
+  final AvatarPicker? pickAvatar;
+  // El recordatorio de entreno. Por defecto usa los avisos del móvil; los tests ponen uno falso
+  final ReminderService? reminders;
+  // Cómo se entrega el archivo con los datos. Por defecto, el menú de compartir del móvil; los tests ponen el suyo
+  final FileSharer? shareFile;
+  // Cómo se elige el archivo a importar. Por defecto, el selector de archivos del móvil; los tests ponen el suyo
+  final ImportPicker? pickImport;
+
+  // Cambia cada vez que se vuelve a la pestaña, para pedir otra vez los últimos entrenos
+  final int reload;
+
+  const ProfileScreen({super.key, this.reload = 0, this.pickAvatar, this.reminders, this.shareFile, this.pickImport});
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
+  // true mientras se sube o se quita la foto
+  bool _savingPhoto = false;
+  // true mientras se descargan los datos
+  bool _downloading = false;
+  // true mientras se importan los datos
+  bool _importing = false;
+  late final ReminderService _reminders = widget.reminders ?? ReminderService(LocalReminderNotifier());
+
+  // Las cifras y los accesos. Son null mientras cargan o si la API falla: cada uno se pide aparte
+  // para que un fallo no tape los demás
+  int? _streakWeeks;
+  int? _weeklyGoal;
+  int? _sessions;
+  int? _friends;
+  int? _requests;
+
   @override
   void initState() {
     super.initState();
     final auth = context.read<AuthProvider>();
     // Esperamos a que termine de construirse la pantalla antes de llamar a la API
     Future.microtask(() => auth.loadProfile());
+    _loadNumbers();
+  }
+
+  @override
+  void didUpdateWidget(ProfileScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.reload != widget.reload) _loadNumbers();
+  }
+
+  // Pide las cifras de arriba y los datos de los accesos: racha y objetivo (GET /users/me/progress/summary),
+  // entrenos (GET /users/me/progress), kcal de hoy (GET /users/me/meals) y amigos (GET /users/me/friends)
+  Future<void> _loadNumbers() async {
+    final auth = context.read<AuthProvider>();
+
+    // Si falla una petición (sin conexión, respuesta rara...) esa cifra se queda en un guion
+    Future<void> load<T>(Future<T> Function() request, void Function(T) apply) async {
+      try {
+        final result = await request();
+        if (mounted) setState(() => apply(result));
+      } catch (_) {}
+    }
+
+    await Future.wait([
+      load(() => ProgressService.summary(auth), (s) {
+        _streakWeeks = s.weeklyStreak;
+        _weeklyGoal = s.weeklyGoal;
+      }),
+      load(() => ProgressService.progress(auth), (p) => _sessions = p.totalSessions),
+      load(() => FriendService.list(auth), (f) {
+        _friends = f.friends.length;
+        _requests = f.requests.length;
+      }),
+    ]);
+  }
+
+  // Abre una pantalla y, al volver, repite las cifras: puede haber comido algo o aceptado una solicitud
+  Future<void> _open(Widget screen) async {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
+    if (mounted) _loadNumbers();
+  }
+
+  // Pregunta en qué formato quiere los datos, los descarga (GET /users/me/export) y abre el menú de compartir.
+  // Si falla (sin conexión...), avisa y se puede volver a intentar
+  Future<void> _downloadData() async {
+    final format = await showModalBottomSheet<ExportFormat>(
+      context: context,
+      builder: (_) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final f in ExportFormat.values)
+              ListTile(
+                leading: const Icon(Icons.description_outlined),
+                title: Text(f.label),
+                subtitle: Text(f.description),
+                onTap: () => Navigator.of(context).pop(f),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (format == null || !mounted) return;
+
+    final auth = context.read<AuthProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _downloading = true);
+
+    try {
+      final file = await ExportService.download(auth, format);
+      await (widget.shareFile ?? shareExportFile)(file);
+    } on ApiException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('No se han podido descargar tus datos: ${e.message}')));
+    } catch (_) {
+      // El archivo ya se ha descargado, pero el móvil no ha podido abrir el menú de compartir
+      messenger.showSnackBar(const SnackBar(content: Text('Se han descargado tus datos, pero no se ha podido compartir el archivo')));
+    }
+
+    if (!mounted) return;
+    setState(() => _downloading = false);
+  }
+
+  // Elige el archivo con los datos, lo manda (POST /users/me/import) y avisa de lo que se ha importado.
+  // Si se cierra el selector sin elegir, no pasa nada. Si el archivo no vale o falla, avisa y se puede volver a intentar
+  Future<void> _importData() async {
+    final bytes = await (widget.pickImport ?? pickImportFile)();
+    if (bytes == null || !mounted) return;
+
+    final auth = context.read<AuthProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _importing = true);
+
+    try {
+      final result = await ImportService.importData(auth, bytes);
+      messenger.showSnackBar(SnackBar(content: Text(result.message)));
+    } on ApiException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('No se han podido importar tus datos: ${e.message}')));
+    }
+
+    if (!mounted) return;
+    setState(() => _importing = false);
+  }
+
+  // Las iniciales del nombre, para cuando no hay foto
+  Widget _initials(String name) {
+    return Text(
+      initialsOf(name),
+      style: TextStyle(fontSize: 28, color: Theme.of(context).colorScheme.onPrimaryContainer, fontWeight: FontWeight.bold),
+    );
+  }
+
+  // Enseña las dos opciones de la foto: elegir otra y, si tiene, quitarla
+  Future<void> _photoOptions() async {
+    final hasPhoto = context.read<AuthProvider>().user?.avatarUrl != null;
+
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      builder: (_) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(leading: const Icon(Icons.photo_library_outlined), title: const Text('Elegir de la galería'), onTap: () => Navigator.of(context).pop('pick')),
+            if (hasPhoto) ListTile(leading: const Icon(Icons.delete_outline), title: const Text('Quitar foto'), onTap: () => Navigator.of(context).pop('remove')),
+          ],
+        ),
+      ),
+    );
+
+    if (choice == 'pick') await _changePhoto();
+    if (choice == 'remove') await _removePhoto();
+  }
+
+  // Elige una foto de la galería, comprueba que vale y la sube
+  Future<void> _changePhoto() async {
+    final auth = context.read<AuthProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+
+    final picked = await (widget.pickAvatar ?? pickAvatarFromGallery)();
+    if (picked == null) return;
+
+    final problem = avatarError(picked.name, picked.bytes.length);
+    if (problem != null) {
+      messenger.showSnackBar(SnackBar(content: Text(problem)));
+      return;
+    }
+
+    setState(() => _savingPhoto = true);
+    final error = await auth.changeAvatar(bytes: picked.bytes, filename: picked.name, contentType: avatarMimeType(picked.name)!);
+    if (mounted) setState(() => _savingPhoto = false);
+
+    messenger.showSnackBar(SnackBar(content: Text(error ?? 'Foto actualizada')));
+  }
+
+  // Quita la foto y vuelven las iniciales
+  Future<void> _removePhoto() async {
+    final auth = context.read<AuthProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+
+    setState(() => _savingPhoto = true);
+    final error = await auth.removeAvatar();
+    if (mounted) setState(() => _savingPhoto = false);
+
+    messenger.showSnackBar(SnackBar(content: Text(error ?? 'Foto quitada')));
   }
 
   @override
@@ -32,44 +241,106 @@ class _ProfileScreenState extends State<ProfileScreen> {
     // Si no hay usuario (por ejemplo justo al cerrar sesión) no pintamos nada
     if (user == null) return const SizedBox();
 
+    final scheme = Theme.of(context).colorScheme;
+    final muted = TextStyle(fontSize: 13, color: scheme.onSurfaceVariant);
+
     return Scaffold(
       appBar: AppBar(title: const Text('Perfil')),
       body: ListView(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(16),
         children: [
           // Barra de carga mientras se piden los datos a la API
-          if (auth.profileLoading) const LinearProgressIndicator(),
+          if (auth.profileLoading || _savingPhoto) const LinearProgressIndicator(),
           // Si la API falla seguimos enseñando los datos que teníamos y avisamos del error
           if (auth.profileError != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 16),
-              child: Text(auth.profileError!, style: const TextStyle(color: AppColors.danger), textAlign: TextAlign.center),
+              child: Text(auth.profileError!, style: TextStyle(color: Theme.of(context).colorScheme.error), textAlign: TextAlign.center),
             ),
-          Center(
-            child: CircleAvatar(
-              radius: 44,
-              // Estos colores salen del tema, así se ven bien tanto en claro como en oscuro
-              backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-              child: Text(
-                initialsOf(user.name),
-                style: TextStyle(fontSize: 28, color: Theme.of(context).colorScheme.onPrimaryContainer, fontWeight: FontWeight.bold),
+          Row(
+            children: [
+              Stack(
+                children: [
+                  CircleAvatar(
+                    radius: 40,
+                  // Estos colores salen del tema, así se ven bien tanto en claro como en oscuro
+                  backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+                  // Con foto se ve la foto; sin ella (o si no carga) las iniciales
+                    child: user.avatarUrl == null
+                        ? _initials(user.name)
+                        : ClipOval(
+                            child: Image.network(user.avatarUrl!, width: 80, height: 80, fit: BoxFit.cover, errorBuilder: (_, __, ___) => _initials(user.name)),
+                          ),
+                  ),
+                  Positioned(
+                    right: 0,
+                    bottom: 0,
+                    child: IconButton.filled(
+                      tooltip: 'Cambiar foto',
+                      iconSize: 16,
+                      visualDensity: VisualDensity.compact,
+                      onPressed: _savingPhoto ? null : _photoOptions,
+                      icon: const Icon(Icons.photo_camera_outlined),
+                    ),
+                  ),
+                ],
               ),
-            ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Sin color propio: el texto toma el color del tema (oscuro en claro y claro en oscuro)
+                    Text(user.name, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+                    // El que hay que dar para que te añadan de amigo
+                    if (user.username != null) Text('@${user.username}', style: muted),
+                    Text(user.email, style: muted),
+                  ],
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 16),
-          // Sin color propio: el texto toma el color del tema (oscuro en claro y claro en oscuro)
-          Center(child: Text(user.name, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold))),
+          ProfileStats(streakWeeks: _streakWeeks, weeklyGoal: _weeklyGoal ?? user.weeklyGoal, sessions: _sessions),
+          const SizedBox(height: 12),
+          ProfileShortcuts(
+            friends: _friends,
+            requests: _requests,
+            onFriends: () => _open(const FriendsScreen()),
+          ),
           const SizedBox(height: 24),
+          // Las horas y las barras por semana
+          WeeklyBarsCard(reload: widget.reload),
+          const SizedBox(height: 24),
+          // Los últimos entrenamientos, con acceso a todos
+          RecentSessionsCard(reload: widget.reload),
+          const SizedBox(height: 24),
+          _sectionTitle('CUENTA'),
           Card(
             child: Column(
               children: [
-                ListTile(leading: const Icon(Icons.person_outline), title: const Text('Nombre'), subtitle: Text(user.name)),
+                ListTile(
+                  leading: const Icon(Icons.edit_outlined),
+                  title: const Text('Editar perfil'),
+                  subtitle: const Text('Nombre, @usuario, email, peso, kcal y entrenos por semana'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProfileEditScreen())),
+                ),
                 const Divider(height: 1),
-                ListTile(leading: const Icon(Icons.email_outlined), title: const Text('Email'), subtitle: Text(user.email)),
+                ListTile(
+                  leading: const Icon(Icons.lock_outline),
+                  title: const Text('Cambiar contraseña'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ChangePasswordScreen())),
+                ),
               ],
             ),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 20),
+          _sectionTitle('PREFERENCIAS'),
+          // Avisar los días que hay rutina
+          ReminderCard(service: _reminders, loadWorkouts: () => WorkoutService.myWorkouts(context.read<AuthProvider>())),
+          const SizedBox(height: 8),
           // Elegir el tema de la app: claro, oscuro o el mismo que tenga el móvil
           Card(
             child: Padding(
@@ -80,6 +351,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   const Text('Tema', style: TextStyle(fontWeight: FontWeight.bold)),
                   const SizedBox(height: 12),
                   SegmentedButton<ThemeMode>(
+                    // Sin el icono de la marca, que en un móvil estrecho parte "Sistema" en dos líneas.
+                    // La opción elegida se sigue viendo por su color de fondo
+                    showSelectedIcon: false,
                     segments: const [
                       ButtonSegment(value: ThemeMode.light, label: Text('Claro')),
                       ButtonSegment(value: ThemeMode.dark, label: Text('Oscuro')),
@@ -92,14 +366,57 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             ),
           ),
-          const SizedBox(height: 24),
-          OutlinedButton.icon(
-            onPressed: () => context.read<AuthProvider>().logout(),
-            icon: const Icon(Icons.logout, color: AppColors.danger),
-            label: const Text('Cerrar sesión', style: TextStyle(color: AppColors.danger)),
+          const SizedBox(height: 20),
+          _sectionTitle('TUS DATOS'),
+          Card(
+            child: Column(
+              children: [
+                // Llevarse los datos: todo en JSON o los entrenamientos en CSV
+                ListTile(
+                  leading: const Icon(Icons.download_outlined),
+                  title: Text(_downloading ? 'Descargando…' : 'Descargar mis datos'),
+                  subtitle: const Text('JSON o CSV'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: _downloading ? null : _downloadData,
+                ),
+                const Divider(height: 1),
+                // Traer de vuelta los datos: el JSON que se descargó antes
+                ListTile(
+                  leading: const Icon(Icons.upload_outlined),
+                  title: Text(_importing ? 'Importando…' : 'Importar mis datos'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: _importing ? null : _importData,
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: Icon(Icons.logout, color: scheme.error),
+                  title: Text('Cerrar sesión', style: TextStyle(color: scheme.error)),
+                  onTap: () => context.read<AuthProvider>().logout(),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+          _sectionTitle('ZONA PELIGROSA'),
+          // Borrar la cuenta: pide la contraseña y una confirmación más
+          Card(
+            child: ListTile(
+              leading: Icon(Icons.delete_outline, color: scheme.error),
+              title: Text('Borrar mi cuenta', style: TextStyle(color: scheme.error)),
+              subtitle: const Text('Te pediremos la contraseña y una segunda confirmación.'),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DeleteAccountScreen())),
+            ),
           ),
         ],
       ),
+    );
+  }
+
+  // El título pequeño de una sección: CUENTA, PREFERENCIAS...
+  Widget _sectionTitle(String text) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+      child: Text(text, style: TextStyle(fontSize: 12, letterSpacing: 0.5, color: Theme.of(context).colorScheme.onSurfaceVariant)),
     );
   }
 }

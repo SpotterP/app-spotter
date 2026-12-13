@@ -5,6 +5,7 @@
 import 'package:app_spotter/providers/auth_provider.dart';
 import 'package:app_spotter/screens/register_screen.dart';
 import 'package:app_spotter/services/http_client.dart';
+import 'package:app_spotter/widgets/google_sign_in_section.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -61,7 +62,9 @@ void main() {
   }
 
   Future<void> type(WidgetTester tester, String label, String text) async {
-    await tester.enterText(find.widgetWithText(TextFormField, label), text);
+    // La etiqueta va encima del campo (AccessField), no dentro: se busca como en access_redesign_test
+    final box = find.descendant(of: find.widgetWithText(AccessField, label), matching: find.byType(TextFormField));
+    await tester.enterText(box, text);
     // Se espera a que terminen las animaciones del indicador (las marcas cambian con un fundido)
     await tester.pumpAndSettle();
   }

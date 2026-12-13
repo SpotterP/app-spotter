@@ -9,16 +9,26 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  # flutter_rating_bar: las estrellas para valorar un entrenamiento (de 1 a 5) y para verlas después
+  flutter_rating_bar: ^4.0.1
   # http: sustituye al fetch de React Native
   flutter_secure_storage: ^11.2.0
+  # flutter_svg: pintar el logo de Spotter, que es un SVG (el mismo de la web)
+  flutter_svg: ^2.5.1
   # form_builder_validators: las reglas de validación ya hechas (obligatorio, email, mínimo de caracteres)
   form_builder_validators: 11.3.0
   get: ^4.7.3
   http: ^1.2.0
+  # http_parser: el tipo del archivo (image/jpeg...) que se manda al subir la foto de perfil
+  http_parser: ^4.0.2
   # infinite_scroll_pagination: la lista que carga más al hacer scroll (selector de ejercicios)
   infinite_scroll_pagination: 6.0.0
+  # image_picker: elegir la foto de perfil de la galería del móvil
+  image_picker: ^1.1.2
   # intl: dar formato a los pesos y a las fechas igual en toda la app
   intl: 0.20.3
+  # path_drawing: leer los trazados SVG de la figura del cuerpo, para pintarlos y saber qué músculo se toca
+  path_drawing: ^1.0.1
   provider: ^6.1.5+1
   # regex_ui: el indicador de fortaleza de la contraseña y la lista de lo que le falta
   regex_ui: 1.1.1
@@ -26,6 +36,20 @@ dependencies:
   # skeletonizer: el esqueleto gris que se ve mientras cargan los datos de una pantalla
   skeletonizer: 3.0.0
   socket_io_client: ^3.1.6
+  # flutter_local_notifications, timezone y flutter_timezone: los avisos del recordatorio de entreno, a la hora local del móvil
+  flutter_local_notifications: ^23.0.4
+  timezone: ^0.11.2
+  flutter_timezone: ^5.1.1
+  share_plus: ^13.3.1
+  # fl_chart: la gráfica de barras para comparar los músculos con una amiga
+  fl_chart: ^1.3.2
+  file_picker: ^13.4.1
+  # google_sign_in: la ventana de Google para "Entrar con Google" (da el ID token que comprueba la API)
+  google_sign_in: ^7.2.0
+  # record: grabar el audio del micrófono para estimar las calorías de una comida
+  record: ^7.2.0
+  # path_provider: la carpeta temporal del móvil donde se guarda el audio grabado
+  path_provider: ^2.1.6
 
 dev_dependencies:
   flutter_test:
@@ -34,3 +58,27 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+
+  # Los logos de Spotter (copiados de la web, webapp-spotter/public/logos)
+  assets:
+    - assets/logos/
+    # Los dibujos de la figura del cuerpo (frente y espalda), con un id por músculo
+    - assets/body/
+
+  # Las tipografías de Spotter, las mismas que la web: Spotter Display para los títulos y
+  # Hanken Grotesk para el texto. Flutter no lee .woff2, así que van en .ttf
+  fonts:
+    - family: Spotter Display
+      fonts:
+        - asset: assets/fonts/SpotterDisplay-Regular.ttf
+        - asset: assets/fonts/SpotterDisplay-Bold.ttf
+          weight: 700
+    - family: Hanken Grotesk
+      fonts:
+        - asset: assets/fonts/HankenGrotesk-Regular.ttf
+        - asset: assets/fonts/HankenGrotesk-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/HankenGrotesk-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/HankenGrotesk-Bold.ttf
+          weight: 700

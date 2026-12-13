@@ -1,118 +1,492 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../models/meal.dart';
+import '../models/pending_session.dart';
+import '../models/period_muscles.dart';
+import '../models/progress.dart';
+import '../models/recovery.dart';
 import '../models/workout.dart';
 import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
+import '../services/meal_service.dart';
+import '../services/pending_session_store.dart';
+import '../services/pending_session_sync.dart';
+import '../services/progress_service.dart';
+import '../services/training_draft_store.dart';
 import '../services/workout_service.dart';
+import '../widgets/plan_week_strip.dart';
+import '../widgets/routine_dialogs.dart';
+import '../widgets/state_view.dart';
+import '../widgets/today_card.dart';
+import '../widgets/trained_month.dart';
+import '../widgets/training_header.dart';
+import '../widgets/upcoming_workouts_card.dart';
+import '../widgets/week_goal_card.dart';
+import 'profile_edit_screen.dart';
+import 'template_picker_screen.dart';
 import 'training_session_screen.dart';
 
-// Pestaña "Entrenar": un botón de play para empezar un entrenamiento. Al pulsarlo, la app propone
-// las rutinas asignadas al día de hoy en el calendario y deja elegir cualquier otra rutina
-// o empezar un entrenamiento vacío.
+// Pestaña "Entrenar": la tarjeta "Hoy toca" con la rutina asignada a hoy (o el entrenamiento vacío si no hay),
+// el objetivo de la semana y los próximos entrenos. Las rutinas se gestionan en Plan.
+// Si hay un entrenamiento a medias sale en la barra de abajo (TrainingBar), y antes de empezar otro se avisa.
+// También enseña los entrenamientos terminados sin red que aún no están en el servidor, y los va subiendo solos:
+// al abrir la pestaña, al volver a la app y cada medio minuto mientras haya alguno esperando.
 class TrainingScreen extends StatefulWidget {
-  const TrainingScreen({super.key});
+  // Cuántas veces se ha vuelto a la pestaña: al cambiar se piden de nuevo las rutinas
+  final int reload;
+  // Se llama al pulsar "Ver plan" (la barra de abajo pasa a Plan)
+  final VoidCallback? onOpenPlan;
+
+  const TrainingScreen({super.key, this.reload = 0, this.onOpenPlan});
 
   @override
   State<TrainingScreen> createState() => _TrainingScreenState();
 }
 
-class _TrainingScreenState extends State<TrainingScreen> {
-  // true mientras se piden las rutinas a la API
-  bool _loading = false;
+class _TrainingScreenState extends State<TrainingScreen> with WidgetsBindingObserver {
+  // Los entrenamientos terminados que esperan para subirse
+  List<PendingSession> _pending = [];
+  // Cada cuánto se reintenta la subida mientras haya alguno esperando
+  Timer? _retryTimer;
+  // true mientras se está subiendo, para no lanzar dos subidas a la vez
+  bool _syncing = false;
+  // Las rutinas del usuario: null mientras llegan por primera vez (o si la petición ha fallado, con _error)
+  List<Workout>? _workouts;
+  String? _error;
+  // Los días entrenados de esta semana (AAAA-MM-DD)
+  Set<String> _trainedDays = {};
+  ProgressSummary? _summary;
+  DayMeals? _meals;
+  PeriodMuscles? _muscles;
 
-  // Pide las rutinas, enseña las opciones y abre el entrenamiento que elija el usuario
-  Future<void> _play() async {
-    final auth = context.read<AuthProvider>();
-    final messenger = ScaffoldMessenger.of(context);
-    setState(() => _loading = true);
+  late final DateTime _today = DateTime.now();
+  // El lunes de la semana de hoy
+  late final DateTime _monday = DateTime(_today.year, _today.month, _today.day - (_today.weekday - 1));
 
-    List<Workout> workouts;
-    try {
-      workouts = await WorkoutService.myWorkouts(auth);
-    } on ApiException catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(e.message)));
-      if (mounted) setState(() => _loading = false);
-      return;
-    }
-
-    if (!mounted) return;
-    setState(() => _loading = false);
-
-    // choice es null si se cierra el menú sin elegir. Si se elige entrenamiento vacío,
-    // choice.workout es null
-    final choice = await showModalBottomSheet<({Workout? workout})>(
-      context: context,
-      builder: (_) => _buildOptions(workouts),
-    );
-
-    if (choice == null || !mounted) return;
-    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => TrainingSessionScreen(workout: choice.workout)));
+  @override
+  void didUpdateWidget(TrainingScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.reload != widget.reload) _loadPlan();
   }
 
-  // El menú de opciones: primero las rutinas de hoy, luego el resto y por último el entrenamiento vacío
-  Widget _buildOptions(List<Workout> workouts) {
-    // DateTime.weekday va de 1 (lunes) a 7 (domingo), y la lista weekDays empieza en lunes
-    final (todayKey, todayLabel) = weekDays[DateTime.now().weekday - 1];
-    final today = workouts.where((w) => w.days.contains(todayKey)).toList();
-    final others = workouts.where((w) => !w.days.contains(todayKey)).toList();
+  // Pide las rutinas y los días entrenados de la semana. Si fallan las rutinas se avisa (no se puede saber qué toca hoy);
+  // si fallan los días, el objetivo sale a cero
+  Future<void> _loadPlan() async {
+    final auth = context.read<AuthProvider>();
+    if (_error != null) setState(() => _error = null);
 
-    return SafeArea(
-      child: ListView(
-        shrinkWrap: true,
-        children: [
-          if (today.isNotEmpty) ...[
-            _header('Hoy toca ($todayLabel)'),
-            for (final workout in today)
-              ListTile(
-                leading: const Icon(Icons.star),
-                title: Text(workout.name),
-                onTap: () => Navigator.of(context).pop((workout: workout)),
-              ),
-          ],
-          if (others.isNotEmpty) ...[
-            _header(today.isNotEmpty ? 'Otras rutinas' : 'Tus rutinas'),
-            for (final workout in others)
-              ListTile(
-                leading: const Icon(Icons.fitness_center),
-                title: Text(workout.name),
-                onTap: () => Navigator.of(context).pop((workout: workout)),
-              ),
-          ],
-          const Divider(),
-          ListTile(
-            leading: const Icon(Icons.add),
-            title: const Text('Entrenamiento vacío'),
-            onTap: () => Navigator.of(context).pop((workout: null)),
-          ),
+    try {
+      final workouts = await WorkoutService.myWorkouts(auth);
+      if (mounted) setState(() => _workouts = workouts);
+    } on ApiException catch (e) {
+      // Si ya había rutinas de antes se dejan; si no, sale el error con Reintentar
+      if (mounted && _workouts == null) setState(() => _error = e.message);
+    }
+
+    // Si la semana empieza en un mes y acaba en otro, son dos peticiones
+    final sunday = DateTime(_monday.year, _monday.month, _monday.day + 6);
+    try {
+      final days = <String>{};
+      for (final month in {monthKey(_monday), monthKey(sunday)}) {
+        days.addAll(await ProgressService.trainedDays(auth, month));
+      }
+      if (mounted) setState(() => _trainedDays = days);
+    } on ApiException {
+      // Sin los días, el objetivo sale a cero
+    }
+
+    _loadExtras();
+  }
+
+  // La racha y la mascota, lo comido hoy y la recuperación, para las tarjetitas de debajo del objetivo semanal
+  Future<void> _loadExtras() async {
+    final auth = context.read<AuthProvider>();
+    try {
+      final summary = await ProgressService.summary(auth);
+      if (mounted) setState(() => _summary = summary);
+    } catch (_) {}
+    try {
+      final meals = await MealService.day(auth, dayKey(_today));
+      if (mounted) setState(() => _meals = meals);
+    } catch (_) {}
+    try {
+      final muscles = await ProgressService.muscles(auth, recoveryRange(_today));
+      if (mounted) setState(() => _muscles = muscles);
+    } catch (_) {}
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPlan();
+    WidgetsBinding.instance.addObserver(this);
+    // La subida enseña un aviso (ScaffoldMessenger), y eso no se puede pedir dentro de initState: se hace al acabar de pintar
+    WidgetsBinding.instance.addPostFrameCallback((_) => _sync());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _retryTimer?.cancel();
+    super.dispose();
+  }
+
+  // Al volver a la app (por ejemplo, tras recuperar la cobertura) se intenta subir lo pendiente
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _sync();
+  }
+
+  // Lee los pendientes y deja el reintento automático puesto solo si hay alguno que esperar
+  // (uno rechazado por el servidor no se reintenta solo)
+  Future<void> _loadPending() async {
+    final userId = context.read<AuthProvider>().user?.id;
+    if (userId == null) return;
+
+    final pending = await PendingSessionStore.list(userId);
+    if (!mounted) return;
+    setState(() => _pending = pending);
+
+    final waiting = pending.any((p) => p.error == null);
+    if (waiting && _retryTimer == null) {
+      _retryTimer = Timer.periodic(const Duration(seconds: 30), (_) => _sync());
+    } else if (!waiting) {
+      _retryTimer?.cancel();
+      _retryTimer = null;
+    }
+  }
+
+  // Intenta subir los pendientes y avisa de los que se han subido
+  Future<void> _sync() async {
+    if (_syncing) return;
+    _syncing = true;
+
+    final auth = context.read<AuthProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final result = await PendingSessionSync.syncAll(auth);
+      if (result.uploaded > 0) {
+        messenger.showSnackBar(SnackBar(content: Text(result.uploaded == 1 ? 'Entrenamiento subido' : '${result.uploaded} entrenamientos subidos')));
+      }
+    } finally {
+      _syncing = false;
+    }
+    await _loadPending();
+  }
+
+  // Quita el error de un rechazado y lo vuelve a intentar
+  Future<void> _retryPending(PendingSession session) async {
+    session.error = null;
+    await PendingSessionStore.add(session);
+    await _sync();
+  }
+
+  // Pide confirmación y, si el usuario acepta, borra el entreno pendiente
+  Future<void> _discardPending(PendingSession session) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Descartar entrenamiento'),
+        content: const Text('Se perderá este entrenamiento, que no se ha subido. ¿Seguro?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Volver')),
+          TextButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Descartar')),
         ],
+      ),
+    );
+
+    if (confirmed != true) return;
+    await PendingSessionStore.remove(session);
+    await _loadPending();
+  }
+
+  // Con un entreno a medias no se puede empezar otro sin decidir qué hacer con él.
+  // Devuelve true si se puede seguir (no había ninguno o se ha descartado)
+  Future<bool> _freeToStart(String? userId) async {
+    if (userId == null) return true;
+
+    final draft = await TrainingDraftStore.load(userId);
+    if (draft == null) return true;
+    if (!mounted) return false;
+
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Ya tienes un entrenamiento en curso'),
+        content: Text(draft.workoutName ?? 'Entrenamiento libre'),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop('discard'), child: const Text('Descartar y empezar otro')),
+          FilledButton(onPressed: () => Navigator.of(context).pop('continue'), child: const Text('Continuar')),
+        ],
+      ),
+    );
+
+    if (choice == 'discard') {
+      await TrainingDraftStore.clear();
+      return true;
+    }
+    if (choice == 'continue' && mounted) {
+      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => TrainingSessionScreen(draft: draft)));
+    }
+    return false;
+  }
+
+  // Abre un entrenamiento: con la rutina elegida, o vacío si es null
+  Future<void> _start(Workout? workout) async {
+    final userId = context.read<AuthProvider>().user?.id;
+    if (!await _freeToStart(userId) || !mounted) return;
+
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => TrainingSessionScreen(workout: workout)));
+  }
+
+  // Un entrenamiento terminado que aún no está en el servidor: o espera a la red, o el servidor lo ha rechazado
+  Widget _buildPending(PendingSession session) {
+    final rejected = session.error != null;
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 16),
+      // Banda amarilla tenue
+      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.14),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(rejected ? 'Entrenamiento rechazado por el servidor' : 'Entrenamiento pendiente de subir', style: const TextStyle(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 4),
+            Text('${session.workoutName ?? 'Entrenamiento libre'} · ${formatDate(session.startedAt)} a las ${formatTime(session.startedAt)}'),
+            const SizedBox(height: 4),
+            Text(rejected ? session.error! : 'Se subirá cuando vuelva la red'),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                FilledButton(onPressed: () => rejected ? _retryPending(session) : _sync(), child: Text(rejected ? 'Reintentar' : 'Subir ahora')),
+                const SizedBox(width: 8),
+                if (rejected) TextButton(onPressed: () => _discardPending(session), child: const Text('Descartar')),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
 
-  // Título pequeño de cada grupo del menú
-  Widget _header(String text) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-      child: Text(text, style: const TextStyle(fontWeight: FontWeight.bold)),
-    );
+  // El hueco de Hoy toca y Próximos entrenos mientras no hay rutinas: cargando, o el error con Reintentar
+  Widget _planStatus() => _error == null ? const StateView.loading() : StateView.error(message: _error, onRetry: _loadPlan);
+
+  // Pide el nombre y crea la rutina (POST /users/me/workouts); luego recarga
+  Future<void> _createRoutine() async {
+    final name = await askRoutineName(context);
+    if (name == null || !mounted) return;
+
+    final auth = context.read<AuthProvider>();
+    try {
+      await WorkoutService.createMyWorkout(auth, name);
+      await _loadPlan();
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
+  // Abre las plantillas; si se copia una, se avisa y se recarga
+  Future<void> _fromTemplate() async {
+    final workout = await Navigator.of(context).push<Workout>(MaterialPageRoute(builder: (_) => const TemplatePickerScreen()));
+    if (workout == null || !mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('«${workout.name}» copiada a tus rutinas')));
+    await _loadPlan();
   }
 
   @override
   Widget build(BuildContext context) {
+    final user = context.watch<AuthProvider>().user;
+    final todayKey = weekDays[_today.weekday - 1].$1;
+    final workouts = _workouts;
+    final todays = (workouts ?? const <Workout>[]).where((w) => w.days.contains(todayKey));
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Entrenar')),
-      body: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
           children: [
-            const Text('¿Listo para entrenar?', style: TextStyle(fontSize: 18)),
+            TrainingHeader(name: user?.name ?? '', avatarUrl: user?.avatarUrl, today: _today),
             const SizedBox(height: 16),
-            FilledButton.icon(
-              onPressed: _loading ? null : _play,
-              icon: const Icon(Icons.play_arrow),
-              label: Text(_loading ? 'Cargando…' : 'Empezar entrenamiento'),
+            for (final session in _pending) _buildPending(session),
+            // Mientras no se sepa qué toca hoy no se dice que no toca nada: carga, o el error con Reintentar
+            if (workouts == null) _planStatus(),
+            if (workouts != null && workouts.isEmpty)
+              StateView.empty(
+                icon: Icons.fitness_center,
+                title: 'Aún no tienes rutinas',
+                message: 'Crea la primera o copia una plantilla.',
+                actionLabel: 'Nueva rutina',
+                onAction: _createRoutine,
+                secondaryLabel: 'Desde plantilla',
+                onSecondary: _fromTemplate,
+              ),
+            // Sin rutinas el entrenamiento vacío sigue a mano, bajo el estado vacío
+            if (workouts != null && workouts.isEmpty) Center(child: TextButton(onPressed: () => _start(null), child: const Text('Empezar entrenamiento vacío'))),
+            if (workouts != null && workouts.isNotEmpty) TodayCard(workout: todays.isEmpty ? null : todays.first, onStart: _start),
+            const SizedBox(height: 16),
+            WeekGoalCard(
+              done: _trainedDays.where((d) => d.compareTo(dayKey(_monday)) >= 0 && d.compareTo(dayKey(DateTime(_monday.year, _monday.month, _monday.day + 6))) <= 0).length,
+              goal: user?.weeklyGoal ?? 3,
+              weeklyStreak: _summary?.weeklyStreak ?? 0,
+              onChange: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProfileEditScreen())),
             ),
+            const SizedBox(height: 16),
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: CaloriesTodayCard(eaten: _meals?.totalCalories, goal: user?.calorieGoal)),
+                  const SizedBox(width: 12),
+                  Expanded(child: RecoveryTodayCard(groups: groupsRecovery(_muscles, _today))),
+                ],
+              ),
+            ),
+            if (workouts != null && workouts.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              UpcomingWorkoutsCard(upcoming: upcomingWorkouts(workouts, _today), onOpenPlan: widget.onOpenPlan),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// Tarjetita de calorías de hoy: lo comido de lo que toca, con barra; sin objetivo invita a ponerlo
+class CaloriesTodayCard extends StatelessWidget {
+  final int? eaten;
+  final int? goal;
+
+  const CaloriesTodayCard({super.key, this.eaten, this.goal});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
+    return Card(
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: scheme.outlineVariant)),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('CALORÍAS HOY', style: TextStyle(fontSize: 11, letterSpacing: 0.5, color: scheme.onSurfaceVariant)),
+            const SizedBox(height: 4),
+            if (goal == null)
+              Text('Pon tu objetivo de kcal en el perfil', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant))
+            else ...[
+              Text('${eaten ?? 0} / $goal', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 6),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: LinearProgressIndicator(
+                  value: goal == 0 ? 0 : ((eaten ?? 0) / goal!).clamp(0.0, 1.0),
+                  minHeight: 6,
+                  backgroundColor: scheme.surfaceContainerHighest,
+                  valueColor: AlwaysStoppedAnimation(scheme.primary),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// Tarjetita de recuperación en Entrenar: resume qué grupos están listos y cuáles siguen cargados
+class RecoveryTodayCard extends StatelessWidget {
+  final List<GroupRecovery> groups;
+
+  const RecoveryTodayCard({super.key, required this.groups});
+
+  static const _feminine = {'LEGS', 'BACK'};
+
+  static String _label(GroupRecovery g) {
+    final name = categoryNames[g.category] ?? g.category;
+    final fem = _feminine.contains(g.category);
+    final status = switch (g.state) {
+      RecoveryState.recovered => fem ? 'lista' : 'listo',
+      RecoveryState.loaded => fem ? 'cargada' : 'cargado',
+      RecoveryState.almost => 'casi',
+      RecoveryState.noData => 'sin datos',
+    };
+    return '$name: $status';
+  }
+
+  static Color _dotColor(RecoveryState state, ColorScheme scheme) => switch (state) {
+        RecoveryState.recovered => Colors.green,
+        RecoveryState.loaded => scheme.error,
+        RecoveryState.almost => Colors.orange,
+        RecoveryState.noData => scheme.outlineVariant,
+      };
+
+  // Saca hasta dos grupos con datos: primero uno listo y uno cargado si existen, o los dos primeros activos
+  List<GroupRecovery> _highlights() {
+    final active = groups.where((g) => g.state != RecoveryState.noData).toList();
+    if (active.length <= 2) return active;
+
+    final recovered = active.where((g) => g.state == RecoveryState.recovered).firstOrNull;
+    final loaded = active.where((g) => g.state == RecoveryState.loaded).firstOrNull;
+    final picked = <GroupRecovery>[
+      if (recovered != null) recovered,
+      if (loaded != null) loaded,
+    ];
+    for (final g in active) {
+      if (picked.length >= 2) break;
+      if (!picked.contains(g)) picked.add(g);
+    }
+    return picked;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final items = _highlights();
+
+    return Card(
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: scheme.outlineVariant)),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('RECUPERACIÓN', style: TextStyle(fontSize: 11, letterSpacing: 0.5, color: scheme.onSurfaceVariant)),
+            const SizedBox(height: 6),
+            if (items.isEmpty)
+              Text('Sin entrenos esta semana', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant))
+            else
+              for (var i = 0; i < items.length; i++) ...[
+                if (i > 0) const SizedBox(height: 4),
+                Row(
+                  children: [
+                    Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(color: _dotColor(items[i].state, scheme), shape: BoxShape.circle),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        _label(items[i]),
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
           ],
         ),
       ),

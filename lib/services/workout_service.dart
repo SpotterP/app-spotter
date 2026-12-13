@@ -1,3 +1,6 @@
+import '../models/achievements.dart';
+import '../models/progress.dart';
+import '../models/soreness.dart';
 import '../models/training.dart';
 import '../models/workout.dart';
 import '../providers/auth_provider.dart';
@@ -10,6 +13,21 @@ class WorkoutService {
     final data = await auth.authorizedRequest('/users/me/workouts');
 
     return (data['workouts'] as List).map((w) => Workout.fromJson(w)).toList();
+  }
+
+  // GET /workout-templates. Las plantillas de rutina (full body, empuje, tirón, pierna), con sus ejercicios
+  static Future<List<WorkoutTemplate>> templates(AuthProvider auth) async {
+    final data = await auth.authorizedRequest('/workout-templates');
+
+    return (data['templates'] as List).map((t) => WorkoutTemplate.fromJson(t)).toList();
+  }
+
+  // POST /workout-templates/:id/copy. Copia una plantilla a las rutinas del usuario y devuelve la rutina nueva.
+  // Si el usuario ya tiene una rutina con ese nombre, la copia se llama "nombre (2)", "(3)"...
+  static Future<Workout> copyTemplate(AuthProvider auth, String templateId) async {
+    final data = await auth.authorizedRequest('/workout-templates/$templateId/copy', method: 'POST');
+
+    return Workout.fromJson(data['workout']);
   }
 
   // POST /users/me/workouts. Crea una rutina del usuario solo con el nombre
@@ -27,6 +45,14 @@ class WorkoutService {
     final data = await auth.authorizedRequest('/users/me/workouts/$id');
 
     return Workout.fromJson(data['workout']);
+  }
+
+  // GET /users/me/workouts/:id/history. Las veces que el usuario ha hecho esa rutina,
+  // de la más nueva a la más antigua. Si nunca la ha hecho, la lista viene vacía
+  static Future<List<TrainingSession>> workoutHistory(AuthProvider auth, String id) async {
+    final data = await auth.authorizedRequest('/users/me/workouts/$id/history');
+
+    return (data['sessions'] as List).map((s) => TrainingSession.fromJson(s)).toList();
   }
 
   // GET /exercises. Una página del catálogo de ejercicios, ordenado por nombre.
@@ -75,7 +101,10 @@ class WorkoutService {
       method: 'PUT',
       body: {
         'name': name,
-        'exercises': exercises.map((e) => {'exercise': e.exercise.id, 'sets': e.sets, 'reps': e.reps}).toList(),
+        'exercises': [
+          for (final e in exercises)
+            {'exercise': e.exercise.id, 'sets': e.sets, 'reps': e.reps, if (e.supersetGroup != null) 'supersetGroup': e.supersetGroup},
+        ],
       },
     );
   }
@@ -84,28 +113,73 @@ class WorkoutService {
   // workoutId es la rutina que se hizo; se omite si el entrenamiento se empezó de cero.
   // El fin del entrenamiento es el momento en que se llama a esta función.
   // Solo mandamos los ejercicios en los que se ha apuntado alguna serie.
-  static Future<void> saveSession(
+  // Devuelve los récords que se han batido (lo dice el servidor en cada serie con isRecord)
+  // y los logros de peso que ha conseguido (newAchievements).
+  static Future<SavedSession> saveSession(
     AuthProvider auth, {
     String? workoutId,
     required DateTime startedAt,
+    // Cuándo terminó. Si no se dice, es ahora; un entreno que estaba pendiente de subir manda la hora en que terminó de verdad
+    DateTime? finishedAt,
     required List<ActiveExercise> exercises,
+    String? note,
+    int? rating,
+    List<Soreness> soreness = const [],
   }) async {
-    await auth.authorizedRequest(
+    // Los ejercicios que se mandan, en este orden: así sabemos a cuál corresponde cada serie de la respuesta
+    final sent = [for (final e in exercises) if (e.sets.isNotEmpty) e];
+
+    final response = await auth.authorizedRequest(
       '/users/me/sessions',
       method: 'POST',
       body: {
         if (workoutId != null) 'workout': workoutId,
         'startedAt': startedAt.toUtc().toIso8601String(),
-        'finishedAt': DateTime.now().toUtc().toIso8601String(),
+        'finishedAt': (finishedAt ?? DateTime.now()).toUtc().toIso8601String(),
+        // La nota y la valoración son opcionales: si el usuario no las pone, no se mandan
+        if (note != null) 'note': note,
+        if (rating != null) 'rating': rating,
+        // Las molestias solo se mandan si hay alguna
+        if (soreness.isNotEmpty) 'soreness': [for (final s in soreness) s.toJson()],
         'exercises': [
-          for (final e in exercises)
-            if (e.sets.isNotEmpty)
-              {
-                'exercise': e.exercise.id,
-                'sets': [for (final s in e.sets) {'reps': s.reps, 'weight': s.weight}],
-              },
+          for (final e in sent)
+            {
+              'exercise': e.exercise.id,
+              'sets': [for (final s in e.sets) {'reps': s.reps, 'weight': s.weight, 'type': s.type}],
+              if (e.supersetGroup != null) 'supersetGroup': e.supersetGroup,
+            },
         ],
       },
     );
+
+    // Las series que el servidor marca como récord
+    final saved = response is Map && response['session'] is Map ? (response['session']['exercises'] as List? ?? []) : [];
+    final records = <NewRecord>[];
+
+    for (var i = 0; i < sent.length && i < saved.length; i++) {
+      final sets = saved[i]['sets'] as List? ?? [];
+
+      for (var j = 0; j < sets.length && j < sent[i].sets.length; j++) {
+        if (sets[j]['isRecord'] == true) {
+          records.add(NewRecord(name: sent[i].exercise.name, reps: sent[i].sets[j].reps, weight: sent[i].sets[j].weight));
+        }
+      }
+    }
+
+    // Los logros de peso nuevos. Si el servidor no los manda, no hay ninguno
+    final achievements = [
+      for (final a in (response is Map ? (response['newAchievements'] as List? ?? []) : []))
+        NewAchievement.fromJson(a as Map<String, dynamic>),
+    ];
+
+    return SavedSession(records: records, achievements: achievements);
   }
+}
+
+// Lo que cuenta el servidor al guardar un entrenamiento: los récords batidos y los logros nuevos
+class SavedSession {
+  final List<NewRecord> records;
+  final List<NewAchievement> achievements;
+
+  SavedSession({required this.records, required this.achievements});
 }

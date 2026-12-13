@@ -1,0 +1,150 @@
+import 'package:flutter/material.dart';
+
+import '../models/progress.dart';
+import '../theme/app_colors.dart';
+
+// Qué casilla está editando el teclado numérico y qué pasa al cambiar o pulsar Siguiente
+class NumericKeypadTarget {
+  final TextEditingController controller;
+  // true para kg (permite coma y ±2,5); false para reps (enteros y ±1)
+  final bool decimal;
+  final String label;
+  final VoidCallback onChanged;
+  final VoidCallback onNext;
+
+  const NumericKeypadTarget({
+    required this.controller,
+    required this.decimal,
+    required this.label,
+    required this.onChanged,
+    required this.onNext,
+  });
+}
+
+// Teclado numérico propio para apuntar kg y reps durante el entrenamiento:
+// dígitos 0–9, coma decimal, −2,5 / +2,5 (o −1 / +1 en reps), Borrar, Ocultar y Siguiente.
+class NumericKeypad extends StatelessWidget {
+  final NumericKeypadTarget target;
+  final VoidCallback onHide;
+
+  const NumericKeypad({super.key, required this.target, required this.onHide});
+
+  void _appendDigit(String digit) {
+    final text = target.controller.text;
+    target.controller.text = '$text$digit';
+    target.onChanged();
+  }
+
+  void _appendComma() {
+    if (!target.decimal) return;
+    final text = target.controller.text;
+    if (text.contains(',') || text.contains('.')) return;
+    target.controller.text = text.isEmpty ? '0,' : '$text,';
+    target.onChanged();
+  }
+
+  void _backspace() {
+    final text = target.controller.text;
+    if (text.isEmpty) return;
+    target.controller.text = text.substring(0, text.length - 1);
+    target.onChanged();
+  }
+
+  void _step(double delta) {
+    final raw = target.controller.text.trim().replaceAll(',', '.');
+    final current = double.tryParse(raw) ?? 0;
+    final next = (current + delta).clamp(0.0, 9999.0);
+    target.controller.text = target.decimal ? formatWeight(next).replaceAll('.', ',') : next.round().toString();
+    target.onChanged();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final step = target.decimal ? 2.5 : 1.0;
+    final minusLabel = target.decimal ? '−2,5' : '−1';
+    final plusLabel = target.decimal ? '+2,5' : '+1';
+
+    return Material(
+      color: scheme.surfaceContainerHigh,
+      elevation: 4,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              target.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: 8),
+            _row([
+              _key(context, '1', () => _appendDigit('1')),
+              _key(context, '2', () => _appendDigit('2')),
+              _key(context, '3', () => _appendDigit('3')),
+              _key(context, 'Borrar', _backspace, secondary: true),
+            ]),
+            const SizedBox(height: 6),
+            _row([
+              _key(context, '4', () => _appendDigit('4')),
+              _key(context, '5', () => _appendDigit('5')),
+              _key(context, '6', () => _appendDigit('6')),
+              _key(context, minusLabel, () => _step(-step), secondary: true),
+            ]),
+            const SizedBox(height: 6),
+            _row([
+              _key(context, '7', () => _appendDigit('7')),
+              _key(context, '8', () => _appendDigit('8')),
+              _key(context, '9', () => _appendDigit('9')),
+              _key(context, plusLabel, () => _step(step), secondary: true),
+            ]),
+            const SizedBox(height: 6),
+            _row([
+              _key(context, ',', target.decimal ? _appendComma : null),
+              _key(context, '0', () => _appendDigit('0')),
+              _key(context, 'Ocultar', onHide, secondary: true),
+              _key(context, 'Siguiente', target.onNext, accent: true),
+            ]),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _row(List<Widget> children) {
+    return Row(
+      children: [
+        for (var i = 0; i < children.length; i++) ...[
+          if (i > 0) const SizedBox(width: 6),
+          Expanded(child: children[i]),
+        ],
+      ],
+    );
+  }
+
+  Widget _key(BuildContext context, String label, VoidCallback? onPressed, {bool secondary = false, bool accent = false}) {
+    final scheme = Theme.of(context).colorScheme;
+    final bg = accent ? AppColors.spot : (secondary ? scheme.surfaceContainerHighest : scheme.surface);
+    final fg = accent ? AppColors.onSpot : scheme.onSurface;
+
+    return SizedBox(
+      height: 44,
+      child: FilledButton(
+        onPressed: onPressed,
+        style: FilledButton.styleFrom(
+          backgroundColor: bg,
+          foregroundColor: fg,
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        ),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(label, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+        ),
+      ),
+    );
+  }
+}
