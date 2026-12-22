@@ -22,6 +22,7 @@ import '../widgets/reminder_card.dart';
 import 'change_password_screen.dart';
 import 'delete_account_screen.dart';
 import 'friends_screen.dart';
+import 'groups_screen.dart';
 import 'profile_edit_screen.dart';
 
 // Pantalla de perfil: enseña el nombre y el email del usuario, deja editarlos y cambiar la contraseña, y cerrar la sesión.
@@ -307,6 +308,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             friends: _friends,
             requests: _requests,
             onFriends: () => _open(const FriendsScreen()),
+            onGroups: () => _open(const GroupsScreen()),
           ),
           const SizedBox(height: 24),
           // Las horas y las barras por semana
