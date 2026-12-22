@@ -190,8 +190,11 @@ void main() {
   }
 
   // Cierra la app: se quitan las pantallas, y con ellas sus conexiones y temporizadores
-  Future<void> closeApp(WidgetTester tester) =>
-      tester.pumpWidget(const SizedBox());
+  Future<void> closeApp(WidgetTester tester) async {
+    await tester.pumpWidget(const SizedBox());
+    // Con la API de verdad, el socket tarda hasta 5 segundos en cerrarse del todo
+    if (_e2e) await tester.pump(const Duration(seconds: 6));
+  }
 
   Future<void> logIn(WidgetTester tester, String password) async {
     await waitFor(tester, find.widgetWithText(FilledButton, 'Entrar'));
@@ -239,6 +242,15 @@ void main() {
     await tester.tap(find.text('Finalizar'));
     await waitFor(tester, find.text('Guardar entreno'));
     await tester.tap(find.text('Guardar entreno'));
+    // La API de verdad avisa del récord y de la medalla por levantar 60 kg: se cierran los dos avisos
+    if (_e2e) {
+      for (final aviso in ['¡Nuevo récord!', '¡Nuevo logro!']) {
+        await waitFor(tester, find.text(aviso));
+        await tester.pump(const Duration(seconds: 1));
+        await tester.tap(find.text('Genial'));
+        await tester.pump(const Duration(seconds: 1));
+      }
+    }
     await waitFor(tester, find.text('Empezar entrenamiento vacío'));
 
     // Cierra la app y la vuelve a abrir: la sesión sigue y el entreno está guardado
