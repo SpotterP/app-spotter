@@ -18,6 +18,22 @@ class Environment {
 
   static bool get googleEnabled => googleEnabledOverride ?? googleClientId.isNotEmpty;
 
+  // Keycloak para "Entrar con Keycloak" (Google, GitHub o usuario del realm). No son secretos:
+  // flutter run --dart-define=KEYCLOAK_URL=http://localhost:8080
+  static const String _envKeycloakUrl = String.fromEnvironment('KEYCLOAK_URL');
+  static const String _envKeycloakRealm = String.fromEnvironment('KEYCLOAK_REALM');
+  static const String _envKeycloakClientId = String.fromEnvironment('KEYCLOAK_CLIENT_ID');
+
+  static String get keycloakUrl => normalizeUrl(_envKeycloakUrl);
+  static String get keycloakRealm => _envKeycloakRealm.isEmpty ? 'spotter' : _envKeycloakRealm;
+  static String get keycloakClientId => _envKeycloakClientId.isEmpty ? 'spotter-app' : _envKeycloakClientId;
+
+  @visibleForTesting
+  static bool? keycloakEnabledOverride;
+
+  // En web no: la vuelta spotter://callback es del móvil (la web de Spotter es webapp-spotter)
+  static bool get keycloakEnabled => keycloakEnabledOverride ?? (!kIsWeb && keycloakUrl.isNotEmpty);
+
   static String get apiUrl => normalizeUrl(_envApiUrl.isNotEmpty ? _envApiUrl : _defaultUrl);
 
   // Lo que se usa en desarrollo, cuando nadie pasó API_URL.

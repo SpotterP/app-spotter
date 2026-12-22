@@ -50,6 +50,10 @@ dependencies:
   record: ^7.2.0
   # path_provider: la carpeta temporal del móvil donde se guarda el audio grabado
   path_provider: ^2.1.6
+  # flutter_web_auth_2: abre Keycloak en el navegador del sistema y vuelve a la app
+  flutter_web_auth_2: ^6.1.0
+  # crypto: el SHA-256 de PKCE al entrar con Keycloak
+  crypto: ^3.0.8
 
 dev_dependencies:
   flutter_test:
