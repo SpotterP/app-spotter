@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
 import '../widgets/google_sign_in_section.dart';
+import '../widgets/keycloak_sign_in_section.dart';
 import '../widgets/spotter_logo.dart';
 import 'forgot_password_screen.dart';
 
@@ -109,6 +110,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   // "o" y el botón de Google, bajo el formulario (si hay client ID)
                   const GoogleSignInSection(),
+                  const KeycloakSignInSection(),
                   const SizedBox(height: 8),
                   Wrap(
                     alignment: WrapAlignment.center,

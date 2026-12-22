@@ -8,6 +8,7 @@ import '../models/user.dart';
 import '../services/auth_service.dart';
 import '../services/google_sign_in_service.dart';
 import '../services/http_client.dart';
+import '../services/keycloak_sign_in_service.dart';
 
 // Guarda la sesión del usuario (token y datos) y avisa a las pantallas cuando cambia.
 // La sesión se guarda también en el móvil para no tener que hacer login cada vez que se abre la app:
@@ -20,10 +21,12 @@ class AuthProvider extends ChangeNotifier {
     ApiUpload? httpUpload,
     ApiDownload? httpDownload,
     GoogleIdTokenProvider? googleIdToken,
+    KeycloakTokenProvider? keycloakToken,
   })  : _httpRequest = httpRequest ?? request,
         _httpUpload = httpUpload ?? uploadFile,
         _httpDownload = httpDownload ?? downloadFile,
-        _googleIdToken = googleIdToken ?? requestGoogleIdToken;
+        _googleIdToken = googleIdToken ?? requestGoogleIdToken,
+        _keycloakToken = keycloakToken ?? requestKeycloakToken;
 
   final ApiRequest _httpRequest;
   // Cómo se sube un archivo (la foto de perfil)
@@ -32,6 +35,8 @@ class AuthProvider extends ChangeNotifier {
   final ApiDownload _httpDownload;
   // Cómo se pide el ID token a Google (null = el usuario cerró la ventana)
   final GoogleIdTokenProvider _googleIdToken;
+  // Cómo se pide el access token a Keycloak (null = cerró el navegador o canceló)
+  final KeycloakTokenProvider _keycloakToken;
 
   // Almacenamiento seguro para los tokens
   final _storage = const FlutterSecureStorage();
@@ -154,7 +159,45 @@ class AuthProvider extends ChangeNotifier {
     return false;
   }
 
-  // Guarda la sesión que ha devuelto la API (login o Google) si la cuenta puede usar la app.
+  Future<bool> loginWithKeycloak() async {
+    loading = true;
+    error = null;
+    notice = null;
+    notifyListeners();
+
+    try {
+      final String? accessToken;
+      try {
+        accessToken = await _keycloakToken();
+      } catch (_) {
+        // El navegador o Keycloak han fallado antes de llegar a la API
+        error = 'No se ha podido entrar con Keycloak';
+        loading = false;
+        notifyListeners();
+        return false;
+      }
+
+      if (accessToken == null) {
+        error = 'Has cancelado el acceso con Keycloak';
+        loading = false;
+        notifyListeners();
+        return false;
+      }
+
+      final session = await AuthService.keycloakLogin(accessToken, httpRequest: _httpRequest);
+      return await _acceptSession(session);
+    } on ApiException catch (e) {
+      error = e.message;
+    } on FormatException catch (e) {
+      error = e.message.toString();
+    }
+
+    loading = false;
+    notifyListeners();
+    return false;
+  }
+
+  // Guarda la sesión que ha devuelto la API (login, Google o Keycloak) si la cuenta puede usar la app.
   // Devuelve true si ha entrado.
   Future<bool> _acceptSession(Session session) async {
     // El login sólo se acepta si la cuenta puede usar la app. Un administrador tiene su

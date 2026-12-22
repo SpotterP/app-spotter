@@ -59,6 +59,16 @@ class AuthService {
     );
   }
 
+  static Future<Session> keycloakLogin(String accessToken, {ApiRequest? httpRequest}) async {
+    final data = await (httpRequest ?? request)('/auth/keycloak', method: 'POST', body: {'accessToken': accessToken});
+
+    return Session(
+      token: data['token'],
+      refreshToken: data['refreshToken'],
+      user: User.fromJson(data['user']),
+    );
+  }
+
   // POST /auth/refresh. Con el refresh token pide un access token nuevo.
   // Si el refresh token ha caducado, request() lanza un ApiException (401)
   static Future<String> refresh(String refreshToken, {ApiRequest? httpRequest}) async {

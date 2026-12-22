@@ -38,12 +38,14 @@ jobs:
           API_URL: ${{ vars.API_URL }}
           # Optional: without it the "Entrar con Google" button is not shown (empty define).
           GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+          # Optional: without it the "Entrar con Keycloak" button is not shown.
+          KEYCLOAK_URL: ${{ vars.KEYCLOAK_URL }}
         run: |
           if [ -z "$API_URL" ]; then
             echo "::error::Falta la variable del repo API_URL, por ejemplo https://api.tudominio.com. Se crea en Settings -> Secrets and variables -> Actions -> Variables."
             exit 1
           fi
-          flutter build apk --release --dart-define=API_URL="$API_URL" --dart-define=GOOGLE_CLIENT_ID="$GOOGLE_CLIENT_ID"
+          flutter build apk --release --dart-define=API_URL="$API_URL" --dart-define=GOOGLE_CLIENT_ID="$GOOGLE_CLIENT_ID" --dart-define=KEYCLOAK_URL="$KEYCLOAK_URL"
 
       - uses: actions/upload-artifact@v7
         with:
@@ -72,12 +74,14 @@ jobs:
           API_URL: ${{ vars.API_URL }}
           # Optional: without it the "Entrar con Google" button is not shown (empty define).
           GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+          # Optional: without it the "Entrar con Keycloak" button is not shown.
+          KEYCLOAK_URL: ${{ vars.KEYCLOAK_URL }}
         run: |
           if [ -z "$API_URL" ]; then
             echo "::error::Falta la variable del repo API_URL, por ejemplo https://api.tudominio.com. Se crea en Settings -> Secrets and variables -> Actions -> Variables."
             exit 1
           fi
-          flutter build ios --release --no-codesign --dart-define=API_URL="$API_URL" --dart-define=GOOGLE_CLIENT_ID="$GOOGLE_CLIENT_ID"
+          flutter build ios --release --no-codesign --dart-define=API_URL="$API_URL" --dart-define=GOOGLE_CLIENT_ID="$GOOGLE_CLIENT_ID" --dart-define=KEYCLOAK_URL="$KEYCLOAK_URL"
 
       # A folder with Runner.app inside Payload/ is what an .ipa is.
       - run: |
