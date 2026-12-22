@@ -4,9 +4,9 @@ name: CI
 # No publica nada: el APK y el build de iOS salen del workflow release, cuando empujás un tag v*.
 on:
   push:
-    branches: [dev, main]
+    branches: [dev, main, minim2_moha]
   pull_request:
-    branches: [dev, main]
+    branches: [dev, main, minim2_moha]
 
 # Un push nuevo al mismo ref cancela la comprobación anterior, que ya no sirve.
 concurrency:
@@ -35,3 +35,40 @@ jobs:
       - run: flutter analyze --no-fatal-infos
       # Si un test falla, el job falla y el pull request se queda en rojo.
       - run: flutter test
+
+  # Prueba el recorrido de Marta con el backend de verdad
+  e2e:
+    name: End-to-end tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      # El backend, en la carpeta backend
+      - uses: actions/checkout@v7
+        with:
+          repository: SpotterP/backend-spotter
+          ref: dev
+          path: backend
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - run: npm ci
+        working-directory: backend
+      - run: flutter pub get
+
+      # Arranca el backend y espera a que responda
+      - run: |
+          node e2e/backend.js &
+          curl --retry 60 --retry-delay 1 --retry-connrefused --fail http://localhost:1338/ping
+        env:
+          BACKEND_DIR: backend
+
+      - run: flutter test test/app_flow_test.dart --dart-define=E2E=true --dart-define=API_URL=http://localhost:1338
