@@ -1,106 +1,20 @@
-# Spotter (app)
+# Minim 2 - App
 
-App móvil de Spotter hecha en Flutter. Es la base de la app: ahora tiene **cuenta** (registro e inicio de sesión) y **perfil**. Las rutinas y los entrenamientos se irán añadiendo encima.
+Ejercicio: implementar tests end-to-end y tests de contrato, e integrar su ejecución en las pipelines de CI/CD.
 
-Usa la API de [backend-spotter](https://github.com/SpotterP/backend-spotter).
+## Qué ya estaba hecho
 
-## Qué tiene
+- Los tests de la app con `flutter test`, incluido el recorrido de Marta (`test/app_flow_test.dart`), pero con una API simulada.
+- El CI, que ejecuta el análisis del código y los tests.
 
-- **Registro** (`POST /auth/register`): nombre, email, contraseña (mínimo 8 caracteres) y repetir la contraseña. Mientras se escribe, un indicador dice si es débil, media o fuerte y qué le falta (mayúsculas, minúsculas, números, símbolos o más caracteres). Es solo una ayuda: lo único que impide enviar el formulario es tener menos de 8 caracteres, que es lo que exige la API. Si la API rechaza la contraseña, el motivo sale junto al campo. Después hay que iniciar sesión.
-- **Login** (`POST /auth/login`): guarda los tokens en el almacenamiento seguro (`flutter_secure_storage`: Keychain en iOS, Keystore en Android) y el usuario en `shared_preferences`, así la sesión sigue al cerrar la app.
-- **Recuperar la contraseña**: en el login, "¿Has olvidado la contraseña?" lleva a una pantalla que pide el email (`POST /auth/forgot-password`) y dice lo mismo exista la cuenta o no. Después, "Ya tengo el código" abre la pantalla donde se pega el **código del correo** (vale también pegar el enlace entero) y se elige la contraseña nueva (`POST /auth/reset-password`, con el indicador de fortaleza). Si el código no vale, ya se usó o ha caducado (1 hora), sale junto a su campo. Si va bien, la app vuelve al login con el aviso "Contraseña cambiada".
-- **Perfil**: nombre y email del usuario, y botón de cerrar sesión. Desde ahí se puede **editar el perfil** (nombre y email, `PUT /users/me`; si el email ya lo usa otra persona sale el aviso y se queda en la pantalla) y **cambiar la contraseña** (`PUT /users/me/password`: la actual, la nueva dos veces y el indicador de fortaleza; si la actual no es correcta sale junto a su campo y la sesión sigue abierta). Al cambiar la contraseña el servidor cierra todas las sesiones, así que la app vuelve al login con el aviso "Contraseña cambiada".
-- **Tema claro y oscuro**: en Perfil se elige entre Claro, Oscuro o Sistema (el del móvil, que es el de por defecto). La elección se guarda en el móvil con `shared_preferences` y se mantiene al cerrar la app (`ThemeProvider`).
-- **Esqueleto de carga**: mientras cargan los datos de Rutinas, Calendario, Progreso, Editar rutina y el selector de ejercicios se ve una silueta gris de la pantalla en vez de un círculo girando (paquete `skeletonizer`). Sigue el tema que se elija en Perfil.
-- Pantalla principal con barra de abajo: **Entrenar**, **Calendario**, **Progreso** y **Perfil**. Las rutinas están dentro de Entrenar.
-- **Plantillas de rutina**: en Entrenar, en el apartado Rutinas, el botón "Desde una plantilla" abre una pantalla con las plantillas (`GET /workout-templates`: full body, empuje, tirón y pierna), cada una con su descripción y sus ejercicios con series y repeticiones. "Copiar a mis rutinas" (`POST /workout-templates/:id/copy`) crea una rutina nueva del usuario, sin días, y vuelve a Entrenar con un aviso y la rutina en la lista para editarla. Si ya hay una rutina con ese nombre, la copia se llama "Empuje (2)". Si falla al copiar, la pantalla sigue abierta con el error y se puede reintentar.
-- **Rutinas** (dentro de Entrenar): lista las rutinas del usuario con sus ejercicios, primero las que tocan hoy (`GET /users/me/workouts`), crea una nueva con su nombre (`POST /users/me/workouts`) y, desde el menú de cada una, la edita o borra las que ya no usa, pidiendo confirmación (`DELETE /users/me/workouts/:id`). Al tocar una se abre para **editarla**: cambiar el nombre, añadir ejercicios con el selector, elegir series y repeticiones, cambiar el orden arrastrando, quitar ejercicios y guardar (`PUT /users/me/workouts/:id`).
-- **Entrenar**: arriba hay un botón para empezar un entrenamiento vacío y cada rutina tiene su "Empezar rutina"; las asignadas hoy en el calendario salen primero con "Hoy toca". En el entrenamiento se ven los ejercicios con lo previsto, se apuntan las series (repeticiones y peso), se pueden añadir ejercicios con el selector y, al finalizar, se guarda (`POST /users/me/sessions`). La X lo minimiza y "Descartar entrenamiento" lo borra, pidiendo confirmación.
-- **Racha semanal**: Progreso enseña las semanas seguidas cumpliendo el objetivo de entrenos y cómo va la semana (`GET /users/me/progress/summary`). El objetivo (de 1 a 7) se cambia en Editar perfil (`PUT /users/me`).
-- **Medidas corporales**: en Progreso, debajo del peso, se apuntan pecho, cintura, cadera, brazo y muslo en cm (no hace falta rellenarlas todas), con la gráfica de cada una y borrado (`GET`, `POST` y `DELETE /users/me/body-measurements`).
-- **Mis entrenos en el Perfil**: los tres últimos y la lista entera, que carga de 20 en 20 al llegar al final (`GET /users/me/sessions`). Cada uno abre su detalle.
-- **Fotos del entrenamiento**: en el detalle se añaden hasta 5 (cámara o galería), se elige si las ves solo tú o también tus amigas y se borran (`/users/me/sessions/:sessionId/photos`).
-- **Temporizador de descanso**: abajo del entrenamiento hay un temporizador para el descanso entre series, así no hace falta otra app. Se elige el tiempo con los botones 1:00, 1:30, 2:00 y 3:00 (por defecto 3:00) o con "Otro", que pide minutos y segundos (hasta 60 minutos). Tiene Empezar, Pausa/Seguir, Reiniciar y Cancelar; al acabar vibra y sale "¡Descanso terminado!". Con la opción "Arrancar al terminar una serie" empieza solo al apuntar una serie. El último tiempo elegido y esa opción se guardan en el móvil (`shared_preferences`). La cuenta atrás se calcula con la hora en que acaba, así que sigue bien si se bloquea el móvil unos segundos (`RestTimer`, en `services/rest_timer.dart`).
-- **Progreso y estadísticas por ejercicio**: resumen de entrenamientos (`GET /users/me/progress`), historial paginado (`GET /users/me/sessions`) con actualización en tiempo real por Socket.IO (`session:created`) y panel de **estadísticas por ejercicio** (`GET /users/me/progress/exercises/:id`): selector de ejercicio, cifras de peso máximo, mejor serie, volumen total y entrenamientos, gráfica de evolución (peso máximo o volumen, uno a la vez) con tooltip al tocar o arrastrar y vista en tabla. Se vuelven a pedir solas al guardarse un entrenamiento nuevo.
-- **Selector de ejercicios** (`ExercisePickerScreen`): elige un ejercicio del catálogo (`GET /exercises`) con buscador por nombre, filtro por categoría y carga de más ejercicios al llegar al final de la lista. Es solo de lectura y se abre desde la edición de una rutina (y, más adelante, desde un entrenamiento).
+## Qué he implementado
 
-## Estructura
+- **Tests end-to-end con el backend real**: el recorrido de Marta ahora funciona contra el backend de verdad. Entra, hace la rutina Pierna, la guarda y la ve en Progreso. También se prueban la barra de abajo y la contraseña incorrecta.
+- **Arranque del backend** (`e2e/backend.js`): lo arranca con un MongoDB en memoria y datos de ejemplo.
+- **CI/CD**: un job nuevo descarga el backend, lo arranca y ejecuta estos tests.
 
-```
-lib/
-  config/environment.dart     URL de la API según la plataforma
-  models/user.dart            modelo User (fromJson / toJson)
-  models/progress.dart        resumen, entrenamientos y estadísticas por ejercicio
-  models/workout.dart         modelos Exercise, WorkoutExercise, Workout y WorkoutTemplate
-  services/progress_service.dart  resumen, entrenamientos paginados y estadísticas por ejercicio
-  services/workout_service.dart  rutinas y ejercicios (rutas protegidas)
-  services/rest_timer.dart    temporizador de descanso entre series (cuenta atrás, pausa, tiempo guardado)
-  widgets/rest_timer_panel.dart  el panel del temporizador dentro del entrenamiento
-  widgets/line_chart.dart        gráfica de línea con tooltip
-  widgets/exercise_stats_panel.dart  panel de récords y evolución por ejercicio
-  utils/chart_math.dart          cálculos de ejes, punto más cercano y reparto de fechas
-  services/http_client.dart   función request() para llamar a la API (con token opcional)
-  services/auth_service.dart  login y registro
-  providers/auth_provider.dart  estado de la sesión (Provider)
-  screens/                    login, registro, recuperar contraseña, principal, perfil, editar perfil y cambiar contraseña
-  theme/app_colors.dart       colores
-  main.dart                   app, rutas (GetX) y AuthGate
-```
+Los tests de contrato están en el [backend](https://github.com/SpotterP/backend-spotter/tree/minim2_moha).
 
-`AuthGate` enseña el login si no hay sesión y la pantalla principal si la hay; cambia sola al hacer login o logout.
+## Prompts IA
 
-## Cómo arrancarlo
-
-Hace falta el backend arrancado (puerto 1337) y [Flutter](https://docs.flutter.dev/get-started/install) 3.x.
-
-```bash
-flutter pub get
-flutter run -d chrome   # en el navegador
-flutter run             # en emulador o móvil
-```
-
-Usuario de prueba del seed del backend: `user@example.com` / `seminari7`.
-
-Para otra URL de la API: `flutter run --dart-define=API_URL=http://192.168.1.10:1337`
-
-El build de release que arma GitHub toma la URL de la variable `API_URL` del repo (Settings → Secrets and variables → Actions → pestaña Variables), por ejemplo `https://api.tudominio.com`, y la pasa con el mismo `--dart-define`. Si la variable falta, el build se corta: un release sin ella apuntaría a `10.0.2.2` o a `localhost`.
-
-## Probar el recorrido completo
-
-`test/app_flow_test.dart` recorre la app entera como Marta: entra con su cuenta, empieza la rutina Pierna, apunta una serie de sentadilla, termina, cierra y vuelve a abrir la app, y ve su entreno en Progreso y en su detalle. También comprueba que una contraseña mala enseña el error. No hace falta móvil ni emulador:
-
-```bash
-flutter test test/app_flow_test.dart
-```
-
-Así corre con una API en memoria. Para probarlo contra el backend de verdad (arrancado con el seed, en el puerto 1337):
-
-```bash
-flutter test test/app_flow_test.dart --dart-define=E2E=true --dart-define=API_URL=http://localhost:1337
-```
-
-## Recordatorio de entreno
-
-En Perfil hay un interruptor "Recordatorio de entreno": al activarlo, el móvil avisa cada semana, a la hora elegida (18:00 por defecto), los días que hay alguna rutina en el Calendario, con el nombre de las rutinas. Son notificaciones locales (`flutter_local_notifications`), sin servidor. Si cambian los días en el Calendario, los avisos se reprograman al abrirlo.
-
-- Si el móvil no deja enviar avisos, la app lo dice y explica dónde darlos. En el navegador no se pueden programar, así que ahí sale un mensaje.
-- Los tests (`reminder_*_test.dart`) usan un móvil falso: comprueban qué avisos se programan, no que el sistema los enseñe. Eso solo se ve en un móvil o emulador.
-- Android lleva el desugaring y los permisos que pide el plugin (`android/app`). iOS no está configurado ni probado.
-
-## Linter y hook de Git
-
-El linter es el de Dart: `flutter analyze` (con las reglas de `flutter_lints`, en `analysis_options.yaml`).
-
-Hay un hook de Git (`.githooks/pre-commit`) que lo pasa antes de cada `git commit` y cancela el commit si encuentra problemas.
-Como esta app no usa npm, el hook se activa una sola vez en cada clon:
-
-```bash
-git config core.hooksPath .githooks
-```
-
-Se puede saltar una vez con `git commit --no-verify`, pero lo normal es arreglar el aviso.
-
-## Token
-
-El access token del backend dura 15 minutos. Las pantallas que llamen a rutas protegidas tienen que usar `AuthProvider.authorizedRequest()`: si la API responde 401, pide un token nuevo con `POST /auth/refresh` y repite la petición; si el refresh token también ha caducado, cierra la sesión y la app vuelve al login.
-
+- [IA_LOG.md](IA_LOG.md)
