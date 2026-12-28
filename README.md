@@ -65,6 +65,23 @@ Para otra URL de la API: `flutter run --dart-define=API_URL=http://192.168.1.10:
 
 El build de release que arma GitHub toma la URL de la variable `API_URL` del repo (Settings → Secrets and variables → Actions → pestaña Variables), por ejemplo `https://api.tudominio.com`, y la pasa con el mismo `--dart-define`. Si la variable falta, el build se corta: un release sin ella apuntaría a `10.0.2.2` o a `localhost`.
 
+## Entrar con Keycloak (Google y GitHub)
+
+El login enseña "Entrar con Keycloak" si se pasa `KEYCLOAK_URL` (opcionales: `KEYCLOAK_REALM`, `KEYCLOAK_CLIENT_ID`). Abre el navegador del sistema (Authorization Code + PKCE) y vuelve por `spotter://callback`.
+
+En local, con el Keycloak y la API de `backend-spotter` (ver su README) y `KEYCLOAK_URL=http://localhost:8080` en la API:
+
+```bash
+# En el emulador o móvil Android, para que "localhost" sea el ordenador
+adb reverse tcp:8080 tcp:8080
+adb reverse tcp:1337 tcp:1337
+flutter run --dart-define=API_URL=http://localhost:1337 --dart-define=KEYCLOAK_URL=http://localhost:8080
+```
+
+No uses `10.0.2.2` para Keycloak: el emisor del token no coincidiría con el que espera la API y respondería 401.
+
+"Cerrar sesión" cierra la de Spotter, no la de Keycloak del navegador: el siguiente acceso puede entrar sin pedir la contraseña.
+
 ## Probar el recorrido completo
 
 `test/app_flow_test.dart` recorre la app entera como Marta: entra con su cuenta, empieza la rutina Pierna, apunta una serie de sentadilla, termina, cierra y vuelve a abrir la app, y ve su entreno en Progreso y en su detalle. También comprueba que una contraseña mala enseña el error. No hace falta móvil ni emulador:
