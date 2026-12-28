@@ -11,6 +11,7 @@ import '../services/local_reminder_notifier.dart';
 import '../services/friend_service.dart';
 import '../services/progress_service.dart';
 import '../services/reminder_service.dart';
+import '../services/health_sync_service.dart';
 import '../services/strava_service.dart';
 import '../services/workout_service.dart';
 import '../utils/avatar_image.dart';
@@ -20,6 +21,7 @@ import '../widgets/profile_stats.dart';
 import '../widgets/recent_sessions_card.dart';
 import '../widgets/weekly_bars_card.dart';
 import '../widgets/reminder_card.dart';
+import '../widgets/health_card.dart';
 import '../widgets/strava_card.dart';
 import 'change_password_screen.dart';
 import 'delete_account_screen.dart';
@@ -40,11 +42,13 @@ class ProfileScreen extends StatefulWidget {
   final ImportPicker? pickImport;
   // Cómo se abre Strava al conectar la cuenta. Por defecto, el navegador del móvil; los tests ponen el suyo
   final StravaBrowser? stravaBrowser;
+  // El servicio de Health Connect / Apple Salud. Por defecto, el real; los tests ponen uno falso
+  final HealthSyncService? healthService;
 
   // Cambia cada vez que se vuelve a la pestaña, para pedir otra vez los últimos entrenos
   final int reload;
 
-  const ProfileScreen({super.key, this.reload = 0, this.pickAvatar, this.reminders, this.shareFile, this.pickImport, this.stravaBrowser});
+  const ProfileScreen({super.key, this.reload = 0, this.pickAvatar, this.reminders, this.shareFile, this.pickImport, this.stravaBrowser, this.healthService});
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -371,9 +375,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
           ),
           const SizedBox(height: 20),
-          // La conexión con Strava: los entrenamientos se mandan solos desde el servidor
+          // Las conexiones: Strava manda los entrenos desde el servidor; la app de salud los envía desde el móvil
           _sectionTitle('CONEXIONES'),
           StravaCard(browser: widget.stravaBrowser),
+          const SizedBox(height: 12),
+          HealthCard(service: widget.healthService),
           const SizedBox(height: 20),
           _sectionTitle('TUS DATOS'),
           Card(
