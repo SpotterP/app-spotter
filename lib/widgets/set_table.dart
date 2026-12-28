@@ -19,20 +19,23 @@ class _SetRow {
   final TextEditingController weight;
   final TextEditingController reps;
   String type;
+  int? rpe;
   ActiveSet? saved;
 
   _SetRow({this.saved})
       : weight = TextEditingController(text: saved == null ? '' : formatWeight(saved.weight)),
         reps = TextEditingController(text: saved?.reps.toString() ?? ''),
-        type = saved?.type ?? 'NORMAL';
+        type = saved?.type ?? 'NORMAL',
+        rpe = saved?.rpe;
 
   _SetRow.from(TableRowData data)
       : weight = TextEditingController(text: data.weight),
         reps = TextEditingController(text: data.reps),
         type = data.type,
+        rpe = data.rpe,
         saved = data.saved;
 
-  TableRowData get data => (weight: weight.text, reps: reps.text, type: type, saved: saved);
+  TableRowData get data => (weight: weight.text, reps: reps.text, type: type, rpe: rpe, saved: saved);
 
   void dispose() {
     weight.dispose();
@@ -143,7 +146,7 @@ class _SetTableState extends State<SetTable> with AutomaticKeepAliveClientMixin 
     final weight = row.weight.text.trim().isEmpty ? _weightHint(i) : _parseWeight(row.weight.text);
     final reps = row.reps.text.trim().isEmpty ? _repsHint(i) : _parseReps(row.reps.text);
     if (weight == null || reps == null) return null;
-    return ActiveSet(reps: reps, weight: weight, type: row.type);
+    return ActiveSet(reps: reps, weight: weight, type: row.type, rpe: row.rpe);
   }
 
   // Deja en el ejercicio las filas marcadas, en el orden de la tabla
@@ -199,7 +202,7 @@ class _SetTableState extends State<SetTable> with AutomaticKeepAliveClientMixin 
     if (changed != null) widget.onChanged();
   }
 
-  // El menú de la casilla de la serie: elegir su tipo o quitarla
+  // El menú de la casilla de la serie: elegir su tipo, su RPE o quitarla
   Future<void> _openSetMenu(int i) async {
     final row = _rows[i];
 
@@ -218,6 +221,26 @@ class _SetTableState extends State<SetTable> with AutomaticKeepAliveClientMixin 
                   trailing: row.type == type.key ? const Icon(Icons.check) : null,
                   onTap: () => Navigator.of(sheetContext).pop(type.key),
                 ),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: Align(alignment: Alignment.centerLeft, child: Text('Esfuerzo (RPE), de 1 a 10')),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Wrap(
+                  spacing: 6,
+                  children: [
+                    for (var rpe = 1; rpe <= 10; rpe++)
+                      ChoiceChip(
+                        key: ValueKey('rpe-$rpe'),
+                        label: Text('$rpe'),
+                        selected: row.rpe == rpe,
+                        // Pulsar el que ya está elegido lo quita
+                        onSelected: (_) => Navigator.of(sheetContext).pop(row.rpe == rpe ? 'RPE:' : 'RPE:$rpe'),
+                      ),
+                  ],
+                ),
+              ),
               ListTile(
                 leading: const Icon(Icons.delete_outline),
                 title: const Text('Quitar serie'),
@@ -236,10 +259,14 @@ class _SetTableState extends State<SetTable> with AutomaticKeepAliveClientMixin 
         _rows.remove(row);
         // Se liberan cuando la fila ya no está en pantalla
         WidgetsBinding.instance.addPostFrameCallback((_) => row.dispose());
+      } else if (choice.startsWith('RPE:')) {
+        row.rpe = int.tryParse(choice.substring(4));
+        final saved = row.saved;
+        if (saved != null) row.saved = ActiveSet(reps: saved.reps, weight: saved.weight, type: saved.type, rpe: row.rpe);
       } else {
         row.type = choice;
         final saved = row.saved;
-        if (saved != null) row.saved = ActiveSet(reps: saved.reps, weight: saved.weight, type: choice);
+        if (saved != null) row.saved = ActiveSet(reps: saved.reps, weight: saved.weight, type: choice, rpe: saved.rpe);
       }
       _error = null;
       _sync();
@@ -349,7 +376,14 @@ class _SetTableState extends State<SetTable> with AutomaticKeepAliveClientMixin 
               tooltip: 'Opciones de la serie',
               padding: EdgeInsets.zero,
               onPressed: () => _openSetMenu(i),
-              icon: Text(label, style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: row.type == 'NORMAL' ? scheme.onSurface : scheme.primary)),
+              icon: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(label, style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: row.type == 'NORMAL' ? scheme.onSurface : scheme.primary)),
+                  // Si tiene RPE, sale debajo del número de la serie
+                  if (row.rpe != null) Text('RPE ${row.rpe}', style: TextStyle(fontSize: 9, color: scheme.onSurfaceVariant)),
+                ],
+              ),
             ),
           ),
           Expanded(

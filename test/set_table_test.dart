@@ -151,4 +151,79 @@ void main() {
 
     expect(find.byTooltip('Serie hecha'), findsOneWidget);
   });
+
+  // Abre el menú de la serie y pulsa un RPE (o lo quita si ya estaba elegido)
+  Future<void> chooseRpe(WidgetTester tester, int row, int rpe) async {
+    await tester.tap(find.byTooltip('Opciones de la serie').at(row));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey('rpe-$rpe')));
+    await tester.pumpAndSettle();
+  }
+
+  group('RPE', () {
+    testWidgets('con RPE 8 la serie se guarda con RPE 8 y se ve debajo del número', (tester) async {
+      final exercise = squat();
+      await open(tester, exercise);
+
+      await chooseRpe(tester, 0, 8);
+      await tickSet(tester, weight: '60');
+
+      expect(exercise.sets.single.rpe, 8);
+      expect(find.text('RPE 8'), findsOneWidget);
+    });
+
+    testWidgets('sin elegir RPE la serie se guarda sin RPE', (tester) async {
+      final exercise = squat();
+      await open(tester, exercise);
+
+      await tickSet(tester, weight: '60');
+
+      expect(exercise.sets.single.rpe, isNull);
+      expect(find.textContaining('RPE '), findsNothing);
+    });
+
+    testWidgets('en una serie ya hecha se puede cambiar el RPE y quitarlo', (tester) async {
+      final exercise = squat();
+      await open(tester, exercise);
+      await tickSet(tester, weight: '60');
+      await chooseRpe(tester, 0, 8);
+      expect(exercise.sets.single.rpe, 8);
+
+      await chooseRpe(tester, 0, 9);
+      expect(exercise.sets.single.rpe, 9);
+
+      // Pulsar el que ya está elegido lo quita
+      await chooseRpe(tester, 0, 9);
+      expect(exercise.sets.single.rpe, isNull);
+      expect(find.textContaining('RPE '), findsNothing);
+      expect(changed, 3);
+    });
+
+    testWidgets('cambiar el tipo de la serie no pierde el RPE', (tester) async {
+      final exercise = squat();
+      await open(tester, exercise);
+      await tickSet(tester, weight: '60');
+      await chooseRpe(tester, 0, 7);
+
+      await chooseInSetMenu(tester, 0, 'Al fallo');
+
+      expect(exercise.sets.single.type, 'FAILURE');
+      expect(exercise.sets.single.rpe, 7);
+    });
+
+    testWidgets('al minimizar y volver, cada serie conserva su RPE o sigue sin él', (tester) async {
+      final exercise = squat();
+      await open(tester, exercise);
+      await chooseRpe(tester, 0, 8);
+      await tickSet(tester, weight: '60');
+      await tickSet(tester, weight: '60');
+
+      // Se quita la tabla (minimizar) y se vuelve a abrir con el mismo ejercicio
+      await tester.pumpWidget(const SizedBox());
+      await open(tester, exercise);
+
+      expect(find.text('RPE 8'), findsOneWidget);
+      expect(exercise.sets.map((s) => s.rpe), [8, null]);
+    });
+  });
 }

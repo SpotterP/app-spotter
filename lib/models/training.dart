@@ -8,18 +8,19 @@ const setTypes = {
   'DROPSET': 'Dropset',
 };
 
-// Una serie que el usuario ha apuntado durante el entrenamiento: repeticiones, peso en kg y tipo.
-// Sin elegir tipo es una serie normal
+// Una serie que el usuario ha apuntado durante el entrenamiento: repeticiones, peso en kg, tipo y RPE.
+// Sin elegir tipo es una serie normal. El RPE (esfuerzo, de 1 a 10) es opcional: sin apuntarlo es null
 class ActiveSet {
   final int reps;
   final double weight;
   final String type;
+  final int? rpe;
 
-  ActiveSet({required this.reps, required this.weight, this.type = 'NORMAL'});
+  ActiveSet({required this.reps, required this.weight, this.type = 'NORMAL', this.rpe});
 }
 
 // Una fila de la tabla de series tal como se ve: lo escrito, el tipo y la serie si tiene el tick
-typedef TableRowData = ({String weight, String reps, String type, ActiveSet? saved});
+typedef TableRowData = ({String weight, String reps, String type, int? rpe, ActiveSet? saved});
 
 // Un ejercicio del entrenamiento en curso, con las series que se van apuntando
 class ActiveExercise {
