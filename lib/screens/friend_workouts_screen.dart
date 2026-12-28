@@ -35,6 +35,8 @@ class _FriendWorkoutsScreenState extends State<FriendWorkoutsScreen> {
   Workout? _failed;
   // La API contesta 404 cuando ya no son amigas o la rutina ya no es suya
   bool _gone = false;
+  // La rutina que ya no está disponible al copiarla: se avisa, pero sigue viéndose la lista
+  String? _unavailable;
 
   @override
   void initState() {
@@ -42,8 +44,9 @@ class _FriendWorkoutsScreenState extends State<FriendWorkoutsScreen> {
     _load();
   }
 
-  // Pide las rutinas de la amiga a la API
-  Future<void> _load() async {
+  // Pide las rutinas de la amiga a la API. `missing` es la rutina cuya copia ha dado 404: si la lista
+  // carga, se avisa de que esa rutina ya no está disponible. Si la lista también da 404, ya no son amigas
+  Future<void> _load({Workout? missing}) async {
     final auth = context.read<AuthProvider>();
 
     try {
@@ -52,11 +55,20 @@ class _FriendWorkoutsScreenState extends State<FriendWorkoutsScreen> {
       setState(() {
         _workouts = workouts;
         _error = null;
+        _failed = null;
+        _unavailable = missing?.name;
       });
     } on ApiException catch (e) {
       if (!mounted) return;
       if (e.status == 404) {
-        setState(() => _gone = true);
+        setState(() {
+          _gone = true;
+          // Ya no son amigas: no se enseña ninguna rutina
+          _workouts = null;
+          _unavailable = null;
+          _error = null;
+          _failed = null;
+        });
       } else {
         setState(() {
           _error = e.message;
@@ -74,6 +86,7 @@ class _FriendWorkoutsScreenState extends State<FriendWorkoutsScreen> {
     setState(() {
       _copying = workout.id;
       _error = null;
+      _unavailable = null;
     });
 
     try {
@@ -88,7 +101,13 @@ class _FriendWorkoutsScreenState extends State<FriendWorkoutsScreen> {
     } on ApiException catch (e) {
       if (!mounted) return;
       if (e.status == 404) {
-        setState(() => _gone = true);
+        // El mismo 404 es "ya no sois amigas" o "esa rutina ya no existe": lo dice la lista.
+        // Se suelta la copia siempre, para que no se quede el botón en "Copiando…"
+        setState(() {
+          _copying = null;
+          _failed = null;
+        });
+        await _load(missing: workout);
       } else {
         setState(() {
           _copying = null;
@@ -101,39 +120,57 @@ class _FriendWorkoutsScreenState extends State<FriendWorkoutsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final workouts = _workouts;
+    // Mientras llegan las rutinas no hay nada que enseñar: la rueda de carga
+    final loading = workouts == null && _error == null && !_gone;
 
     return Scaffold(
       appBar: AppBar(title: Text('Rutinas de ${widget.friend.name}')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          if (_gone)
-            Text('Ya no puedes ver las rutinas de ${widget.friend.name}: no sois amigas.'),
-          if (_error != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(_error!, style: TextStyle(color: scheme.error)),
-                  TextButton(
-                    onPressed: _failed == null ? _load : () => _copy(_failed!),
-                    child: const Text('Reintentar'),
-                  ),
-                ],
-              ),
+      body: loading ? const Center(child: StateView.loading()) : _list(workouts),
+    );
+  }
+
+  // Las rutinas de la amiga, o lo que haya que decir en su lugar
+  Widget _list(List<Workout>? workouts) {
+    final scheme = Theme.of(context).colorScheme;
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        if (_gone)
+          Text('Ya no puedes ver las rutinas de ${widget.friend.name}: no sois amigas.'),
+        // La copia dio 404 pero la lista carga: esa rutina ya no está, las demás sí
+        if (_unavailable != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Text(
+              '«$_unavailable» ya no está disponible: no se puede copiar.',
+              style: TextStyle(color: scheme.onSurfaceVariant),
             ),
-          if (workouts != null && workouts.isEmpty && _error == null)
-            StateView.empty(
-              icon: Icons.fitness_center_outlined,
-              title: 'Todavía no hay rutinas',
-              message: '${widget.friend.name} no tiene ninguna rutina.',
+          ),
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(_error!, style: TextStyle(color: scheme.error)),
+                TextButton(
+                  onPressed: _failed == null ? _load : () => _copy(_failed!),
+                  child: const Text('Reintentar'),
+                ),
+              ],
             ),
-          for (final workout in workouts ?? const <Workout>[]) _workoutCard(workout),
-        ],
-      ),
+          ),
+        // Sin rutinas (y sin una que acabe de desaparecer): un mensaje en vez de una lista vacía
+        if (workouts != null && workouts.isEmpty && _error == null && _unavailable == null)
+          StateView.empty(
+            icon: Icons.fitness_center_outlined,
+            title: 'Todavía no hay rutinas',
+            message: '${widget.friend.name} no tiene ninguna rutina.',
+          ),
+        for (final workout in workouts ?? const <Workout>[]) _workoutCard(workout),
+      ],
     );
   }
 
