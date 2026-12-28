@@ -5,7 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:regex_ui/regex_ui.dart';
 
 import '../providers/auth_provider.dart';
-import '../widgets/google_sign_in_section.dart';
+import '../widgets/access_field.dart';
 import '../widgets/spotter_logo.dart';
 
 // Pantalla para crear una cuenta nueva. La API no devuelve token al registrar,
@@ -132,9 +132,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           : const Text('Crear cuenta'),
                     ),
                   ),
-                  // "o" y el botón de Google. Esta pantalla se abre encima del login: al entrar, el
-                  // AuthGate de debajo ya enseña la app, así que se cierra para dejarla ver
-                  GoogleSignInSection(onSignedIn: () => Navigator.of(context).pop()),
                   const SizedBox(height: 8),
                   Wrap(
                     alignment: WrapAlignment.center,

@@ -4,7 +4,8 @@ import 'package:get/get.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
-import '../widgets/google_sign_in_section.dart';
+import '../widgets/access_field.dart';
+import '../widgets/keycloak_sign_in_section.dart';
 import '../widgets/spotter_logo.dart';
 import 'forgot_password_screen.dart';
 
@@ -107,8 +108,8 @@ class _LoginScreenState extends State<LoginScreen> {
                           : const Text('Entrar'),
                     ),
                   ),
-                  // "o" y el botón de Google, bajo el formulario (si hay client ID)
-                  const GoogleSignInSection(),
+                  // «Entrar con Keycloak», bajo el formulario (solo si hay KEYCLOAK_URL)
+                  const KeycloakSignInSection(),
                   const SizedBox(height: 8),
                   Wrap(
                     alignment: WrapAlignment.center,
