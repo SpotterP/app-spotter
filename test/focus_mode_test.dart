@@ -31,7 +31,7 @@ void main() {
         ],
       );
 
-  Future<void> open(WidgetTester tester) async {
+  Future<void> open(WidgetTester tester, [Workout? workout]) async {
     SharedPreferences.setMockInitialValues({});
     tester.view.physicalSize = const Size(800, 2000);
     tester.view.devicePixelRatio = 1;
@@ -43,7 +43,7 @@ void main() {
     await tester.pumpWidget(
       ChangeNotifierProvider(
         create: (_) => AuthProvider(),
-        child: MaterialApp(home: TrainingSessionScreen(workout: pierna())),
+        child: MaterialApp(home: TrainingSessionScreen(workout: workout ?? pierna())),
       ),
     );
     await tester.pumpAndSettle();
@@ -106,6 +106,39 @@ void main() {
     expect(find.text('Peso muerto'), findsOneWidget);
     expect(find.text('Siguiente: Zancadas'), findsOneWidget);
     expect(dots(tester), (0, 3));
+  });
+
+  testWidgets('en una superserie el siguiente es el otro ejercicio del grupo, no el que ya toca', (tester) async {
+    // Sentadilla y peso muerto unidos: se van alternando serie a serie
+    final superserie = Workout(
+      id: 'w2',
+      name: 'Superserie',
+      days: [],
+      exercises: [
+        WorkoutExercise(exercise: Exercise(id: 'e1', name: 'Sentadilla', category: 'LEGS'), sets: 3, reps: 10, supersetGroup: 1),
+        WorkoutExercise(exercise: Exercise(id: 'e2', name: 'Peso muerto', category: 'BACK'), sets: 3, reps: 8, supersetGroup: 1),
+      ],
+    );
+
+    await open(tester, superserie);
+    await enterFocus(tester);
+
+    expect(find.descendant(of: currentCard(), matching: find.text('Sentadilla')), findsOneWidget);
+    expect(find.text('Siguiente: Peso muerto'), findsOneWidget);
+
+    await tickSet(tester, weight: '60', within: currentCard());
+    await tester.pumpAndSettle();
+
+    // Toca el peso muerto y detrás vuelve la sentadilla: el que ya toca no se repite
+    expect(find.descendant(of: currentCard(), matching: find.text('Peso muerto')), findsOneWidget);
+    expect(find.text('Siguiente: Peso muerto'), findsNothing);
+    expect(find.text('Siguiente: Sentadilla'), findsOneWidget);
+
+    await tickSet(tester, weight: '60', within: currentCard());
+    await tester.pumpAndSettle();
+
+    expect(find.descendant(of: currentCard(), matching: find.text('Sentadilla')), findsOneWidget);
+    expect(find.text('Siguiente: Peso muerto'), findsOneWidget);
   });
 
   testWidgets('volver a la rutina completa no pierde lo apuntado', (tester) async {

@@ -64,8 +64,7 @@ class FocusBody extends StatelessWidget {
       );
     }
 
-    final pending = progress.pending;
-    final next = pending.length > 1 ? pending[1] : null;
+    final next = progress.next;
     final total = current.targetSets;
 
     return Column(
