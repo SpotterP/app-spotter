@@ -344,7 +344,10 @@ void main() {
       expect(find.text('150 g · 240 kcal aprox.'), findsOneWidget);
       expect(find.text('Total aproximado del día: 390 kcal'), findsOneWidget);
 
-      await tester.ensureVisible(find.text('Guardar estimación'));
+      // La pantalla es una lista que se desplaza y el resumen de macros alarga el día:
+      // hay que bajar hasta el botón antes de pulsarlo
+      await tester.dragUntilVisible(find.text('Guardar estimación'), find.byType(ListView).first, const Offset(0, -200));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Guardar estimación'));
       await tester.pumpAndSettle();
 
@@ -366,7 +369,8 @@ void main() {
       await open(tester);
       await estimateFromPhoto(tester);
 
-      await tester.ensureVisible(find.text('Descartar'));
+      await tester.dragUntilVisible(find.text('Descartar'), find.byType(ListView).first, const Offset(0, -200));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Descartar'));
       await tester.pumpAndSettle();
 

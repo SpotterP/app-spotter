@@ -1,12 +1,24 @@
 import 'package:flutter/material.dart';
 
 import '../models/meal.dart';
+import '../utils/meal_math.dart';
 
 // Las cuatro franjas que enseña Comidas, en el orden del día. La API guarda la merienda como snack
 const slotOrder = ['desayuno', 'comida', 'snack', 'cena'];
 
 // El nombre de la franja tal y como lo ve el usuario
 String slotLabel(String time) => time == 'snack' ? 'Merienda' : mealTimeLabel(time);
+
+// Los macros de una comida en una línea ("P 46,5 · H 0 · G 5,4"), o null si no trae ninguno.
+// Así una comida apuntada antes de que existieran los macros sale igual que siempre.
+String? mealMacrosLabel(Meal meal) {
+  final parts = <String>[
+    if (meal.protein != null) 'P ${formatGrams(meal.protein!)}',
+    if (meal.carbs != null) 'H ${formatGrams(meal.carbs!)}',
+    if (meal.fat != null) 'G ${formatGrams(meal.fat!)}',
+  ];
+  return parts.isEmpty ? null : parts.join(' · ');
+}
 
 // Una franja de Comidas: su nombre, las kcal que suma, un + para apuntar en ella y sus comidas.
 // Vacía, dice "Sin apuntar todavía".
@@ -54,6 +66,8 @@ class MealSlotCard extends StatelessWidget {
                         children: [
                           Text(meal.food.name),
                           Text(meal.source == null ? '${meal.grams} g' : '${meal.grams} g · ${meal.source}', style: theme.textTheme.bodySmall),
+                          // Los macros de la comida, solo los que trae: las comidas de antes no inventan valores
+                          if (mealMacrosLabel(meal) != null) Text(mealMacrosLabel(meal)!, style: theme.textTheme.bodySmall),
                         ],
                       ),
                     ),
