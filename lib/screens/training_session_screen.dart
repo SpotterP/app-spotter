@@ -20,6 +20,7 @@ import '../services/workout_service.dart';
 import '../theme/app_colors.dart';
 import '../widgets/elapsed_time.dart';
 import '../widgets/current_exercise_card.dart';
+import '../widgets/focus_body.dart';
 import '../widgets/numeric_keypad.dart';
 import '../widgets/readiness_card.dart';
 import '../widgets/record_banner.dart';
@@ -62,6 +63,9 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
 
   bool _saving = false;
 
+  // Modo enfoque: solo el ejercicio que toca, sus series, el descanso y el siguiente. La rutina completa
+  // vuelve a un toque, con las series ya apuntadas intactas
+  bool _focus = false;
   // El servicio de Health Connect / Apple Salud: envía el entreno si la persona lo tiene conectado
   late final HealthSyncService _health = widget.healthService ?? HealthSyncService();
 
@@ -395,6 +399,11 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
             ],
           ),
           actions: [
+            IconButton(
+              icon: Icon(_focus ? Icons.view_list_outlined : Icons.center_focus_strong),
+              tooltip: _focus ? 'Rutina completa' : 'Modo enfoque',
+              onPressed: () => setState(() => _focus = !_focus),
+            ),
             Padding(
               padding: const EdgeInsets.only(right: 12),
               child: FilledButton(onPressed: _saving ? null : _finish, child: Text(_saving ? 'Guardando…' : 'Finalizar')),
@@ -405,7 +414,17 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
         body: Column(
           children: [
             Expanded(
-              child: ListView(
+              child: _focus
+                  ? SingleChildScrollView(
+                      padding: const EdgeInsets.all(16),
+                      child: FocusBody(
+                        progress: progress,
+                        dataFor: _tableData,
+                        onShowAll: () => setState(() => _focus = false),
+                        onFinish: _saving ? () {} : _finish,
+                      ),
+                    )
+                  : ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
                   // La readiness solo al empezar un entrenamiento nuevo, no al continuar un borrador

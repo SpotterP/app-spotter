@@ -84,6 +84,28 @@ class TrainingProgress {
   // Los que faltan por hacer, en orden (el que toca ahora también cuenta)
   List<ActiveExercise> get pending => exercises.where((e) => !e.isDone).toList();
 
+  // El próximo ejercicio distinto del que toca ahora: el que elegiría current sin él. En una superserie
+  // sigue otro del grupo mientras quede alguno pendiente; solo si no queda ninguno se sale fuera del grupo.
+  // Es null únicamente cuando no queda ningún otro pendiente
+  ActiveExercise? get next {
+    final now = current;
+    if (now == null) return null;
+
+    // Los demás del entrenamiento, o solo los de la misma superserie. Por identidad: una rutina puede repetir ejercicio
+    List<ActiveExercise> others({int? group}) => [
+          for (final e in exercises)
+            if (!identical(e, now) && (group == null || e.supersetGroup == group)) e,
+        ];
+
+    final group = now.supersetGroup;
+    if (group != null) {
+      final behind = TrainingProgress(others(group: group)).current;
+      if (behind != null) return behind;
+    }
+
+    return TrainingProgress(others()).current;
+  }
+
   int get doneExercises => exercises.length - pending.length;
 
   // Series apuntadas de cada grupo muscular (CHEST, LEGS...). Los grupos sin series no salen
