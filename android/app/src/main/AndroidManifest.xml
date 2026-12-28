@@ -6,6 +6,8 @@
     <!-- Recordatorio de entreno: avisos del móvil. Al reiniciar el móvil se vuelven a programar -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <!-- Health Connect: escribir los entrenamientos terminados en la app de salud del móvil -->
+    <uses-permission android:name="android.permission.health.WRITE_EXERCISE"/>
     <application
         android:usesCleartextTraffic="true"
         android:label="Backoffice Autores y Libros"
@@ -31,6 +33,10 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <!-- Health Connect: la pantalla de permisos que enseña por qué Spotter pide los entrenamientos -->
+            <intent-filter>
+                <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
             </intent-filter>
         </activity>
         <!-- "Entrar con Keycloak": el navegador vuelve a la app por spotter://callback -->
@@ -67,6 +73,11 @@
 
          In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
     <queries>
+        <!-- Health Connect: para saber si está instalada y si tiene la pantalla de permisos -->
+        <package android:name="com.google.android.apps.healthdata" />
+        <intent>
+            <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>

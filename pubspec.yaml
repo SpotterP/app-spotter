@@ -52,6 +52,7 @@ dependencies:
   record: ^7.2.0
   # path_provider: la carpeta temporal del móvil donde se guarda el audio grabado
   path_provider: ^2.1.6
+  health: 14.0.0
 
 dev_dependencies:
   flutter_test:

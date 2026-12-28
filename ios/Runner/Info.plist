@@ -55,6 +55,10 @@
 	<string>Spotter usa la cámara para que puedas hacer fotos de tus entrenos.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Spotter usa el micrófono para grabar un audio y estimar las calorías de tu comida.</string>
+	<key>NSHealthShareUsageDescription</key>
+	<string>Spotter necesita leer Apple Salud para mostrarte tus datos de entreno.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>Spotter envía tus entrenamientos de fuerza a Apple Salud cuando los guardas.</string>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>
