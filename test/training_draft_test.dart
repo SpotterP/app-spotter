@@ -34,6 +34,16 @@ void main() {
     expect(draft.doneSets, 2);
   });
 
+  test('el RPE de cada serie se guarda y se recupera, y un borrador antiguo sin RPE sale sin él', () async {
+    final draft = sample();
+    draft.exercises.first.sets.add(ActiveSet(reps: 6, weight: 70, rpe: 8));
+    await TrainingDraftStore.save(draft);
+
+    final loaded = await TrainingDraftStore.load('u1');
+
+    expect(loaded!.exercises.first.sets.map((s) => s.rpe), [null, null, 8]);
+  });
+
   test('el tipo de cada serie se guarda y se recupera, y un borrador antiguo sin tipo es normal', () async {
     final draft = sample();
     draft.exercises.first.sets.add(ActiveSet(reps: 12, weight: 30, type: 'WARMUP'));
