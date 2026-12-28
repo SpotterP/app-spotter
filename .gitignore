@@ -8,3 +8,8 @@ build/
 
 # Documentos personales (no se suben)
 SEMINARI9_*.md
+
+# Firma de release de Android (#210): nunca se sube
+*.jks
+*.keystore
+key.properties
