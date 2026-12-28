@@ -6,6 +6,8 @@
 // Nada toca un móvil de verdad: el adaptador es falso y las preferencias están en memoria.
 
 import 'package:app_spotter/models/body_muscles.dart';
+import 'package:app_spotter/models/pending_session.dart';
+import 'package:app_spotter/models/training.dart';
 import 'package:app_spotter/models/user.dart';
 import 'package:app_spotter/models/workout.dart';
 import 'package:app_spotter/providers/auth_provider.dart';
@@ -14,6 +16,8 @@ import 'package:app_spotter/screens/profile_screen.dart';
 import 'package:app_spotter/screens/training_session_screen.dart';
 import 'package:app_spotter/services/health_platform_adapter.dart';
 import 'package:app_spotter/services/health_sync_service.dart';
+import 'package:app_spotter/services/pending_session_store.dart';
+import 'package:app_spotter/services/pending_session_sync.dart';
 import 'package:app_spotter/widgets/body_figure.dart';
 import 'package:app_spotter/widgets/health_card.dart';
 import 'package:flutter/foundation.dart';
@@ -442,6 +446,113 @@ void main() {
       expect(find.text('Entrenamiento guardado'), findsOneWidget);
       expect(tester.takeException(), isNull);
       expect(adapter.writes, isEmpty);
+    });
+  });
+
+  group('entrenos pendientes que se suben sin red', () {
+    late FakeHealthAdapter adapter;
+
+    setUp(() {
+      adapter = FakeHealthAdapter();
+    });
+
+    // Un entreno guardado en el móvil sin red, con el mismo inicio y fin que el de arriba
+    PendingSession pendiente() {
+      final squat = ActiveExercise(exercise: Exercise(id: 'e1', name: 'Sentadilla', category: 'LEGS'), plannedSets: 4, plannedReps: 10);
+      squat.sets.add(ActiveSet(reps: 10, weight: 60));
+      return PendingSession(
+        userId: 'u1',
+        workoutId: 'w1',
+        workoutName: 'Pierna',
+        startedAt: _start,
+        finishedAt: _end,
+        exercises: [squat],
+      );
+    }
+
+    // Sesión con el servidor: los entrenos que ya tiene (enServidor) y las subidas aceptadas
+    AuthProvider session({List<DateTime> enServidor = const []}) {
+      final auth = AuthProvider(
+        httpRequest: (path, {method = 'GET', body, token}) async {
+          if (method == 'POST') return {'session': {}};
+          return {
+            'sessions': [
+              for (final s in enServidor) {'_id': 's-${s.millisecondsSinceEpoch}', 'startedAt': s.toUtc().toIso8601String(), 'exercises': <dynamic>[]},
+            ],
+            'pagination': {'page': 1, 'limit': 100, 'total': enServidor.length, 'totalPages': 1, 'hasNextPage': false},
+          };
+        },
+      );
+      auth.user = User(id: 'u1', name: 'Marta', email: 'marta@example.com', role: 'USER');
+      auth.token = 't';
+      auth.refreshToken = 'r';
+      return auth;
+    }
+
+    test('al subir el pendiente se envía a la app de salud con fecha y duración, una sola vez', () async {
+      final service = HealthSyncService(adapter: adapter);
+      await service.connect();
+      await PendingSessionStore.add(pendiente());
+
+      final result = await PendingSessionSync.syncAll(session(), health: service);
+
+      expect(result.uploaded, 1);
+      expect(adapter.writes, hasLength(1));
+      final written = adapter.writes.single;
+      expect(written.title, 'Pierna');
+      expect(written.start, _start);
+      expect(written.end, _end);
+    });
+
+    test('un entreno que ya se envió desde el entreno en línea no se duplica', () async {
+      final service = HealthSyncService(adapter: adapter);
+      await service.connect();
+      // Se envió al guardarlo en línea: mismo id (la hora en que empezó)
+      await service.syncWorkout(sessionId: pendiente().id, title: 'Pierna', startTime: _start, endTime: _end);
+      await PendingSessionStore.add(pendiente());
+
+      final result = await PendingSessionSync.syncAll(session(), health: service);
+
+      expect(result.uploaded, 1);
+      expect(adapter.writes, hasLength(1));
+    });
+
+    test('un entreno que ya estaba en el servidor también llega a la app de salud, una sola vez', () async {
+      final service = HealthSyncService(adapter: adapter);
+      await service.connect();
+      await PendingSessionStore.add(pendiente());
+
+      final result = await PendingSessionSync.syncAll(session(enServidor: [_start]), health: service);
+      // Una segunda pasada ya no lo ve pendiente
+      await PendingSessionSync.syncAll(session(enServidor: [_start]), health: service);
+
+      expect(result.uploaded, 1);
+      expect(adapter.writes, hasLength(1));
+    });
+
+    test('sin la app de salud conectada la subida sigue igual y no se envía nada', () async {
+      await PendingSessionStore.add(pendiente());
+      final service = HealthSyncService(adapter: adapter);
+
+      final result = await PendingSessionSync.syncAll(session(), health: service);
+
+      expect(result.uploaded, 1);
+      expect(adapter.writes, isEmpty);
+      expect(await PendingSessionStore.list('u1'), isEmpty);
+    });
+
+    test('si la app de salud falla, el entreno se sube igual y no queda pendiente', () async {
+      final service = HealthSyncService(adapter: adapter);
+      await service.connect();
+      adapter.writeError = StateError('Health Connect no responde');
+      await PendingSessionStore.add(pendiente());
+
+      final result = await PendingSessionSync.syncAll(session(), health: service);
+
+      expect(result.uploaded, 1);
+      expect(result.offline, isFalse);
+      expect(adapter.writes, isEmpty);
+      expect(await PendingSessionStore.list('u1'), isEmpty);
     });
   });
 }
