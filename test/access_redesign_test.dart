@@ -6,7 +6,7 @@ import 'package:app_spotter/screens/forgot_password_screen.dart';
 import 'package:app_spotter/screens/login_screen.dart';
 import 'package:app_spotter/screens/register_screen.dart';
 import 'package:app_spotter/screens/reset_password_screen.dart';
-import 'package:app_spotter/widgets/google_sign_in_section.dart';
+import 'package:app_spotter/widgets/access_field.dart';
 import 'package:app_spotter/widgets/spotter_logo.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -31,10 +31,10 @@ void main() {
   // La etiqueta va encima del cuadro: el campo se busca por ella
   Finder field(String label) => find.descendant(of: find.widgetWithText(AccessField, label), matching: find.byType(TextFormField));
 
-  tearDown(() => Environment.googleEnabledOverride = null);
+  tearDown(() => Environment.keycloakEnabledOverride = null);
 
   testWidgets('el login enseña los textos del mockup', (tester) async {
-    Environment.googleEnabledOverride = true;
+    Environment.keycloakEnabledOverride = true;
     await open(tester, const LoginScreen());
 
     expect(find.byType(SpotterLogo), findsOneWidget);
@@ -51,8 +51,7 @@ void main() {
     expect(find.text('Email'), findsOneWidget);
     expect(find.text('He olvidado mi contraseña'), findsOneWidget);
     expect(find.widgetWithText(FilledButton, 'Entrar'), findsOneWidget);
-    expect(find.text('o'), findsOneWidget);
-    expect(find.text('Entrar con Google'), findsOneWidget);
+    expect(find.text('Entrar con Keycloak'), findsOneWidget);
     expect(find.text('¿No tienes cuenta?'), findsOneWidget);
     expect(find.widgetWithText(TextButton, 'Crear cuenta'), findsOneWidget);
 
@@ -62,17 +61,15 @@ void main() {
     expect(find.text('¿No tienes cuenta? Regístrate'), findsNothing);
   });
 
-  testWidgets('sin Google el login no enseña la "o" ni el botón', (tester) async {
-    Environment.googleEnabledOverride = false;
+  testWidgets('sin Keycloak el login no enseña el botón social', (tester) async {
+    Environment.keycloakEnabledOverride = false;
     await open(tester, const LoginScreen());
 
-    expect(find.text('o'), findsNothing);
-    expect(find.text('Entrar con Google'), findsNothing);
+    expect(find.text('Entrar con Keycloak'), findsNothing);
     expect(find.widgetWithText(FilledButton, 'Entrar'), findsOneWidget);
   });
 
   testWidgets('"He olvidado mi contraseña" abre la recuperación', (tester) async {
-    Environment.googleEnabledOverride = false;
     await open(tester, const LoginScreen());
 
     await tester.tap(find.text('He olvidado mi contraseña'));
@@ -82,7 +79,6 @@ void main() {
   });
 
   testWidgets('el registro sigue el mismo aspecto: logo, título, campos y enlace a entrar', (tester) async {
-    Environment.googleEnabledOverride = false;
     await open(tester, const RegisterScreen());
 
     expect(find.byType(SpotterLogo), findsOneWidget);

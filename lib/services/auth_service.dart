@@ -47,10 +47,10 @@ class AuthService {
     );
   }
 
-  // POST /auth/google. Manda el ID token que da Google y devuelve lo mismo que el login (los dos tokens
-  // y el usuario). Si el token es falso o ha caducado, request() lanza un ApiException (401)
-  static Future<Session> googleLogin(String idToken, {ApiRequest? httpRequest}) async {
-    final data = await (httpRequest ?? request)('/auth/google', method: 'POST', body: {'idToken': idToken});
+  // POST /auth/keycloak. Manda el access token que da Keycloak y devuelve lo mismo que el login
+  // (los dos tokens y el usuario). Si el token es falso o ha caducado, request() lanza un ApiException (401)
+  static Future<Session> keycloakLogin(String accessToken, {ApiRequest? httpRequest}) async {
+    final data = await (httpRequest ?? request)('/auth/keycloak', method: 'POST', body: {'accessToken': accessToken});
 
     return Session(
       token: data['token'],
