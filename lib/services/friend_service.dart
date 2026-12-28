@@ -1,6 +1,7 @@
 import '../models/friend.dart';
 import '../models/friend_session.dart';
 import '../models/muscle_comparison.dart';
+import '../models/workout.dart';
 import '../providers/auth_provider.dart';
 
 // Llamadas a la API de los amigos del usuario.
@@ -50,6 +51,23 @@ class FriendService {
     final data = await auth.authorizedRequest('/users/me/friends/$friendId/sessions/$sessionId');
 
     return FriendSession.fromJson(data['session'] as Map<String, dynamic>);
+  }
+
+  // GET /users/me/friends/:friendId/workouts. Las rutinas de una amiga con sus ejercicios, series y repeticiones.
+  // 404 si no son amigas
+  static Future<List<Workout>> workouts(AuthProvider auth, String friendId) async {
+    final data = await auth.authorizedRequest('/users/me/friends/$friendId/workouts');
+
+    return (data['workouts'] as List).map((w) => Workout.fromJson(w)).toList();
+  }
+
+  // POST /users/me/friends/:friendId/workouts/:workoutId/copy. Copia una rutina de una amiga a las mías.
+  // La copia es mía y no lleva días; si ya tenía una con ese nombre la API la llama "nombre (2)".
+  // 404 si no son amigas o la rutina no es suya
+  static Future<Workout> copyWorkout(AuthProvider auth, String friendId, String workoutId) async {
+    final data = await auth.authorizedRequest('/users/me/friends/$friendId/workouts/$workoutId/copy', method: 'POST');
+
+    return Workout.fromJson(data['workout']);
   }
 
   // La imagen de una foto que ha compartido con sus amigas
