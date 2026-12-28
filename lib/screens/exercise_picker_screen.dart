@@ -8,6 +8,7 @@ import 'package:skeletonizer/skeletonizer.dart';
 import '../models/workout.dart';
 import '../providers/auth_provider.dart';
 import '../services/workout_service.dart';
+import 'exercise_photo_sheet.dart';
 import '../widgets/exercise_media.dart';
 
 // Ejercicio de mentira. Solo sirve para dibujar el esqueleto mientras llega la primera página
@@ -96,6 +97,15 @@ class _ExercisePickerScreenState extends State<ExercisePickerScreen> {
     _pagingController.refresh();
   }
 
+  // Abre la hoja de la foto: la cámara o la galería, las propuestas y, al confirmar, el ejercicio
+  // propio creado. Si se guarda, se cierra el selector y se devuelve, como si se hubiera elegido
+  // del catálogo. Si se cancela o falla, el selector sigue abierto y no se crea nada
+  Future<void> _createFromPhoto() async {
+    final created = await showExerciseFromPhoto(context);
+
+    if (created != null && mounted) Navigator.of(context).pop(created);
+  }
+
   // Busca cuando el usuario deja de escribir, para no llamar a la API con cada letra
   void _onSearchChanged(String text) {
     _debounce?.cancel();
@@ -125,6 +135,18 @@ class _ExercisePickerScreenState extends State<ExercisePickerScreen> {
                 hintText: 'Buscar ejercicio',
                 prefixIcon: Icon(Icons.search),
                 border: OutlineInputBorder(),
+              ),
+            ),
+          ),
+          // El botón claro para crear un ejercicio propio a partir de una foto
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: _createFromPhoto,
+                icon: const Icon(Icons.photo_camera),
+                label: const Text('Crear ejercicio con una foto'),
               ),
             ),
           ),
