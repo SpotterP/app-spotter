@@ -1,6 +1,15 @@
 # Pushing a tag such as v1.0.0 builds the app and leaves a DRAFT release with the
 # Android APK and the unsigned iOS build. Nothing is published by this workflow:
 # the draft waits for a human.
+#
+# Antes de cada tag: subir `version:` en pubspec.yaml (nombre+código, p. ej. 0.0.1+1 -> 0.0.2+2),
+# llevar ese commit a main y etiquetarlo. El número tras el + es el versionCode de Android y tiene
+# que crecer siempre: un APK con un código menor no se instala encima del anterior.
+#
+# Firma de Android: secretos del repo (Settings -> Secrets and variables -> Actions -> Secrets)
+# ANDROID_KEYSTORE_BASE64 (`base64 -w0 spotter.jks`), ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS
+# y ANDROID_KEY_PASSWORD. El keystore no se cambia nunca y conviene guardar una copia fuera de
+# GitHub: sin él no se pueden publicar actualizaciones.
 name: release
 
 on:
@@ -22,6 +31,34 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      # Antes de compilar nada: sin los cuatro datos, o si no abren el keystore, el job se corta.
+      - name: Prepare the release keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          falta=""
+          for nombre in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [ -z "${!nombre}" ]; then falta="$falta $nombre"; fi
+          done
+          if [ -n "$falta" ]; then
+            echo "::error::Faltan secretos para firmar el APK:$falta. Se crean en Settings -> Secrets and variables -> Actions -> Secrets."
+            exit 1
+          fi
+          if ! printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/spotter.jks"; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 no es un base64 válido."
+            exit 1
+          fi
+          # -certreq usa la clave privada: comprueba contraseña y alias. En un keystore PKCS12 keytool ignora
+          # ANDROID_KEY_PASSWORD (debe ser igual a la del keystore); si no lo es, falla el build al firmar.
+          if ! keytool -certreq -keystore "$RUNNER_TEMP/spotter.jks" -storepass:env ANDROID_KEYSTORE_PASSWORD \
+              -alias "$ANDROID_KEY_ALIAS" -keypass:env ANDROID_KEY_PASSWORD > /dev/null; then
+            echo "::error::El keystore no abre con esos datos: revisa ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS y ANDROID_KEY_PASSWORD."
+            exit 1
+          fi
+
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -36,14 +73,19 @@ jobs:
       - name: Build the APK against the production API
         env:
           API_URL: ${{ vars.API_URL }}
-          # Optional: without it the "Entrar con Google" button is not shown (empty define).
-          GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+          # Optional: without it the "Entrar con Keycloak" button is not shown.
+          KEYCLOAK_URL: ${{ vars.KEYCLOAK_URL }}
+          # Los lee android/app/build.gradle.kts.
+          SPOTTER_KEYSTORE_PATH: ${{ runner.temp }}/spotter.jks
+          SPOTTER_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          SPOTTER_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          SPOTTER_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           if [ -z "$API_URL" ]; then
             echo "::error::Falta la variable del repo API_URL, por ejemplo https://api.tudominio.com. Se crea en Settings -> Secrets and variables -> Actions -> Variables."
             exit 1
           fi
-          flutter build apk --release --dart-define=API_URL="$API_URL" --dart-define=GOOGLE_CLIENT_ID="$GOOGLE_CLIENT_ID"
+          flutter build apk --release --dart-define=API_URL="$API_URL" --dart-define=KEYCLOAK_URL="$KEYCLOAK_URL"
 
       - uses: actions/upload-artifact@v7
         with:
@@ -70,14 +112,14 @@ jobs:
       - name: Build iOS against the production API, unsigned
         env:
           API_URL: ${{ vars.API_URL }}
-          # Optional: without it the "Entrar con Google" button is not shown (empty define).
-          GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+          # Optional: without it the "Entrar con Keycloak" button is not shown.
+          KEYCLOAK_URL: ${{ vars.KEYCLOAK_URL }}
         run: |
           if [ -z "$API_URL" ]; then
             echo "::error::Falta la variable del repo API_URL, por ejemplo https://api.tudominio.com. Se crea en Settings -> Secrets and variables -> Actions -> Variables."
             exit 1
           fi
-          flutter build ios --release --no-codesign --dart-define=API_URL="$API_URL" --dart-define=GOOGLE_CLIENT_ID="$GOOGLE_CLIENT_ID"
+          flutter build ios --release --no-codesign --dart-define=API_URL="$API_URL" --dart-define=KEYCLOAK_URL="$KEYCLOAK_URL"
 
       # A folder with Runner.app inside Payload/ is what an .ipa is.
       - run: |

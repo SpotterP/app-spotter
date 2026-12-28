@@ -7,17 +7,15 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Backoffice Autores y Libros</string>
+	<string>Spotter</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
 	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
-	<key>CFBundleDisplayName</key>
-	<string>Backoffice Libros</string>
 	<key>CFBundleName</key>
-	<string>ea_seminari9_flutter</string>
+	<string>Spotter</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -55,6 +53,10 @@
 	<string>Spotter usa la cámara para que puedas hacer fotos de tus entrenos.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Spotter usa el micrófono para grabar un audio y estimar las calorías de tu comida.</string>
+	<key>NSHealthShareUsageDescription</key>
+	<string>Spotter necesita leer Apple Salud para mostrarte tus datos de entreno.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>Spotter envía tus entrenamientos de fuerza a Apple Salud cuando los guardas.</string>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>

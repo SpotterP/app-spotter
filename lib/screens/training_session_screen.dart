@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -9,6 +11,7 @@ import '../models/training.dart';
 import '../models/training_draft.dart';
 import '../models/workout.dart';
 import '../providers/auth_provider.dart';
+import '../services/health_sync_service.dart';
 import '../services/http_client.dart';
 import '../services/pending_session_store.dart';
 import '../services/rest_timer.dart';
@@ -38,8 +41,10 @@ class TrainingSessionScreen extends StatefulWidget {
   final Workout? workout;
   // Un entrenamiento a medias que se continúa. Si lo hay, manda sobre la rutina
   final TrainingDraft? draft;
+  // El servicio de Health Connect / Apple Salud. Por defecto, el real; los tests ponen uno falso
+  final HealthSyncService? healthService;
 
-  const TrainingSessionScreen({super.key, this.workout, this.draft});
+  const TrainingSessionScreen({super.key, this.workout, this.draft, this.healthService});
 
   @override
   State<TrainingSessionScreen> createState() => _TrainingSessionScreenState();
@@ -61,6 +66,8 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
   // Modo enfoque: solo el ejercicio que toca, sus series, el descanso y el siguiente. La rutina completa
   // vuelve a un toque, con las series ya apuntadas intactas
   bool _focus = false;
+  // El servicio de Health Connect / Apple Salud: envía el entreno si la persona lo tiene conectado
+  late final HealthSyncService _health = widget.healthService ?? HealthSyncService();
 
   // Temporizador de descanso entre series. Vive mientras dura el entrenamiento, también minimizado
   late final RestTimer _restTimer;
@@ -206,6 +213,17 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
     }
   }
 
+  // Manda el entreno a Health Connect o Apple Salud, si la persona lo tiene conectado.
+  // El id es la hora en que empezó (como en los entrenos pendientes), así no se envía dos veces
+  Future<void> _sendToHealth(DateTime finishedAt) async {
+    await _health.syncWorkout(
+      sessionId: _startedAt.toUtc().millisecondsSinceEpoch.toString(),
+      title: _workoutName ?? 'Entrenamiento de Spotter',
+      startTime: _startedAt,
+      endTime: finishedAt,
+    );
+  }
+
   // Guarda el entrenamiento (POST /users/me/sessions) y vuelve al inicio
   Future<void> _finish() async {
     // Si no se ha apuntado ninguna serie no hay nada que guardar
@@ -273,6 +291,8 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
 
     // Ya está en el servidor: el borrador sobra
     await TrainingDraftStore.clear();
+    // Se envía a la app de salud sin esperar: si falla allí, el entreno ya está guardado en Spotter
+    unawaited(_sendToHealth(finishedAt));
     messenger.showSnackBar(const SnackBar(content: Text('Entrenamiento guardado')));
     if (saved.records.isNotEmpty && mounted) await _showRecords(saved.records);
     if (saved.achievements.isNotEmpty && mounted) await _showAchievements(saved.achievements);
