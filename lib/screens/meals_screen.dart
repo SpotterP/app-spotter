@@ -984,7 +984,7 @@ class _MealsScreenState extends State<MealsScreen> {
         const SizedBox(height: 4),
         if (data.meals.isNotEmpty) Center(child: Text('Total del día: ${data.totalCalories} kcal', style: Theme.of(context).textTheme.bodySmall)),
         if (data.meals.isEmpty)
-          Center(child: StateView.empty(title: 'Todavía no has apuntado nada este día')),
+          const Center(child: StateView.empty(title: 'Todavía no has apuntado nada este día')),
         const SizedBox(height: 16),
         for (final time in slotOrder)
           MealSlotCard(

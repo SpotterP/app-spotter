@@ -203,9 +203,9 @@ class _ProgressPhotosScreenState extends State<ProgressPhotosScreen> {
     }
     if (photos == null) return const Center(child: StateView.loading());
     if (photos.isEmpty) {
-      return Center(
+      return const Center(
         child: Padding(
-          padding: const EdgeInsets.all(24),
+          padding: EdgeInsets.all(24),
           child: StateView.empty(
             title: 'Todavía no tienes fotos',
             message: '¡Sube la primera para ver cómo cambias!',

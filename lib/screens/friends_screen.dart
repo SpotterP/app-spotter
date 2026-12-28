@@ -196,15 +196,16 @@ class _FriendsScreenState extends State<FriendsScreen> {
 
   // Las solicitudes y las amigas. Sin nada de eso, un mensaje en vez de las listas vacías
   List<Widget> _lists(FriendsData data) {
-    if (data.isEmpty)
+    if (data.isEmpty) {
       return [
-        Center(
+        const Center(
           child: StateView.empty(
             title: 'Todavía no tienes amigos',
             message: 'Añade a alguien con su nombre de usuario',
           ),
         ),
       ];
+    }
 
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
