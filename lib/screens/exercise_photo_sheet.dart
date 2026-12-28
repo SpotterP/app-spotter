@@ -100,9 +100,15 @@ class _ExerciseFromPhotoSheetState extends State<_ExerciseFromPhotoSheet> {
   int? _chosen;
   // La foto elegida, para poder reintentar sin volver a abrir la cámara o la galería
   PickedMealPhoto? _photo;
+  // Si la última foto vino de la cámara (true) o de la galería (false), para volver a abrir
+  // el mismo origen al probar con otra foto
+  bool _lastFromCamera = true;
 
-  // La foto elegida se queda guardada aunque la propuesta falle, para poder reintentar
+  // Error de red o del servicio: se reenvía la misma foto que ya está guardada
   void _retry() => _analyze();
+
+  // La foto no se reconoce: se vuelve a abrir el selector (cámara o galería, lo último que se usó)
+  void _anotherPhoto() => _pick(camera: _lastFromCamera);
 
   // Abre la cámara o la galería, manda la foto al endpoint de propuestas y enseña lo que salga
   Future<void> _pick({required bool camera}) async {
@@ -110,7 +116,10 @@ class _ExerciseFromPhotoSheetState extends State<_ExerciseFromPhotoSheet> {
     // Cerró sin elegir foto: no pasa nada y no se crea nada
     if (photo == null || !mounted) return;
 
-    setState(() => _photo = photo);
+    setState(() {
+      _photo = photo;
+      _lastFromCamera = camera;
+    });
     await _analyze();
   }
 
@@ -240,8 +249,9 @@ class _ExerciseFromPhotoSheetState extends State<_ExerciseFromPhotoSheet> {
     );
   }
 
-  // El error con su salida: reintentar con la misma foto, probar con otra o,
-  // si la foto no se reconoce, volver al catálogo sin crear nada
+  // El error con su salida: si la foto no se reconoce (422), probar con otra foto (vuelve a abrir
+  // el selector) o volver al catálogo sin crear nada; si es un fallo de red o del servicio,
+  // reintentar con la misma foto
   Widget _buildError() {
     // La foto no tiene ejercicio reconocible: se puede probar con otra o volver al catálogo
     final unrecognized = _errorStatus == 422 && _photo != null;
@@ -252,7 +262,7 @@ class _ExerciseFromPhotoSheetState extends State<_ExerciseFromPhotoSheet> {
         Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
         const SizedBox(height: 8),
         if (unrecognized) ...[
-          FilledButton(onPressed: _retry, child: const Text('Probar con otra foto')),
+          FilledButton(onPressed: _anotherPhoto, child: const Text('Probar con otra foto')),
           const SizedBox(height: 8),
           OutlinedButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Volver al catálogo')),
         ] else ...[
@@ -322,7 +332,7 @@ class _ExerciseFromPhotoSheetState extends State<_ExerciseFromPhotoSheet> {
           child: const Text('Guardar y añadir'),
         ),
         const SizedBox(height: 8),
-        OutlinedButton(onPressed: () => _pick(camera: true), child: const Text('Probar con otra foto')),
+        OutlinedButton(onPressed: _anotherPhoto, child: const Text('Probar con otra foto')),
         const SizedBox(height: 8),
         OutlinedButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Buscar en el catálogo')),
         const SizedBox(height: 8),

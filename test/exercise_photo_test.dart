@@ -199,58 +199,6 @@ void main() {
       pickedCameras = [];
     });
 
-    testWidgets('dbg2: la hoja por pasos', (tester) async {
-      Exercise? seen;
-      final auth = session();
-      await tester.pumpWidget(
-        ChangeNotifierProvider<AuthProvider>.value(
-          value: auth,
-          child: MaterialApp(
-            home: Builder(
-              builder: (context) => TextButton(
-                onPressed: () async => seen = await showExerciseFromPhoto(context, pick: fakePick),
-                child: const Text('abrir'),
-              ),
-            ),
-          ),
-        ),
-      );
-      await tester.tap(find.text('abrir'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Hacer una foto'));
-      await tester.pumpAndSettle();
-      debugPrint('SHEETDBG TEST2 jalón=${find.text('Jalón al pecho').evaluate().length} calls=$calls');
-      await tester.tap(find.text('Guardar y añadir'));
-      await tester.pumpAndSettle();
-      debugPrint('SHEETDBG TEST2 seen=$seen calls=$calls');
-      expect(seen?.name, 'Jalón al pecho');
-    });
-
-    testWidgets('dbg: el resultado de la hoja llega', (tester) async {
-      Exercise? seen;
-      await tester.pumpWidget(
-        ChangeNotifierProvider<AuthProvider>.value(
-          value: session(),
-          child: MaterialApp(
-            home: Builder(
-              builder: (context) => TextButton(
-                onPressed: () async => seen = await showExerciseFromPhoto(context, pick: fakePick),
-                child: const Text('abrir'),
-              ),
-            ),
-          ),
-        ),
-      );
-      await tester.tap(find.text('abrir'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Hacer una foto'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Guardar y añadir'));
-      await tester.pumpAndSettle();
-      debugPrint('SHEETDBG TEST seen=$seen');
-      expect(seen?.name, 'Jalón al pecho');
-    });
-
     testWidgets('con una propuesta clara la confirma, se guarda y se añade a la rutina', (tester) async {
       // La hoja abre pidiendo la foto; se elige la de siempre y se ven las propuestas antes de guardar
       Exercise? saved;
@@ -367,17 +315,20 @@ void main() {
       expect(calls, ['POST /users/me/exercises/suggest-photo']);
     });
 
-    testWidgets('si la foto no se reconoce se puede reintentar con la misma foto', (tester) async {
+    testWidgets('si la foto no se reconoce, "Probar con otra foto" vuelve a abrir el selector de foto', (tester) async {
       uploadError = ApiException('No se ha reconocido ningún ejercicio en la foto', 422);
 
       await openSheet(tester, pick: fakePick);
       expect(find.textContaining('No se ha reconocido ningún ejercicio'), findsOneWidget);
+      expect(pickedCameras, [true]);
 
-      // Con la API ya buena, el reintento con la foto seguida saca las propuestas
+      // Con la API ya buena, pedir otra foto vuelve a abrir el selector (no reenvía la misma) y saca las propuestas
       uploadError = null;
       await tester.tap(find.text('Probar con otra foto'));
       await tester.pumpAndSettle();
 
+      expect(pickedCameras.length, 2);
+      expect(calls.where((c) => c == 'POST /users/me/exercises/suggest-photo').length, 2);
       expect(find.text('Jalón al pecho'), findsOneWidget);
 
       // Y se puede guardar sin volver a elegir foto
@@ -395,11 +346,12 @@ void main() {
       expect(find.text('Reintentar'), findsOneWidget);
       expect(saved, isNull);
 
-      // Al reintentar con la API ya buena, salen las propuestas
+      // Al reintentar con la API ya buena, salen las propuestas con la misma foto (no se vuelve a abrir el selector)
       uploadError = null;
       await tester.tap(find.text('Reintentar'));
       await tester.pumpAndSettle();
 
+      expect(pickedCameras.length, 1);
       expect(find.text('Jalón al pecho'), findsOneWidget);
     });
 
