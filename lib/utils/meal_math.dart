@@ -11,6 +11,43 @@ const maxBatchItems = 8;
 // Calorías de una comida: kcal por 100 g × gramos / 100, redondeado (igual que hace la API)
 int mealCalories(int caloriesPer100g, int grams) => (caloriesPer100g * grams / 100).round();
 
+// Una décima como mucho: media décima de gramo no le sirve a nadie y así no salen decimales raros
+double _round1(double value) => (value * 10).round() / 10;
+
+// Los gramos de proteína, hidratos y grasa de un día
+class MacroTotals {
+  final double protein;
+  final double carbs;
+  final double fat;
+
+  const MacroTotals({required this.protein, required this.carbs, required this.fat});
+}
+
+// Los macros del día: los totales de la API si vienen, y si no la suma de las comidas.
+// Las comidas sin macros (las de antes y las de alimentos sin ellos) suman 0: no se inventa un valor
+MacroTotals dayMacros(DayMeals day) {
+  double sum(double? Function(Meal meal) pick) => _round1(day.meals.fold<double>(0, (total, meal) => total + (pick(meal) ?? 0)));
+
+  return MacroTotals(
+    protein: day.totalProtein ?? sum((meal) => meal.protein),
+    carbs: day.totalCarbs ?? sum((meal) => meal.carbs),
+    fat: day.totalFat ?? sum((meal) => meal.fat),
+  );
+}
+
+// Qué parte del total de gramos del día es cada macro, entre 0 y 1. Es lo que llena su barra:
+// los tres gramos del día repartidos, sin inventar objetivos de nutrición
+double macroShare(double value, MacroTotals totals) {
+  final all = totals.protein + totals.carbs + totals.fat;
+  return all > 0 ? (value / all).clamp(0.0, 1.0) : 0;
+}
+
+// Los gramos con una décima como mucho y coma decimal, como se escriben en español: 46,5
+String formatGrams(double value) {
+  final rounded = _round1(value);
+  return rounded == rounded.roundToDouble() ? rounded.round().toString() : rounded.toStringAsFixed(1).replaceAll('.', ',');
+}
+
 // Lee los gramos que escribe el usuario. Devuelve null si no es un número entero
 int? parseGrams(String text) => int.tryParse(text.trim());
 
