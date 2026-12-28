@@ -364,12 +364,12 @@ class _AddMealScreenState extends State<AddMealScreen> {
       ),
       if (estimate != null) ...[
         const SizedBox(height: 16),
-        Row(
+        const Row(
           children: [
-            const Expanded(child: Text('Resultado', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
+            Expanded(child: Text('Resultado', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
             Chip(
               visualDensity: VisualDensity.compact,
-              label: const Text('Aproximado', style: TextStyle(fontSize: 12)),
+              label: Text('Aproximado', style: TextStyle(fontSize: 12)),
             ),
           ],
         ),

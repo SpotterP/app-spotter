@@ -88,7 +88,7 @@ class _MySessionsScreenState extends State<MySessionsScreen> {
           if (_error != null)
             Center(child: StateView.error(message: _error, onRetry: _loadMore)),
           if (!_loading && _error == null && sessions.isEmpty)
-            Center(
+            const Center(
               child: StateView.empty(
                 title: 'Todavía no has hecho ningún entrenamiento',
                 message: '¡Anímate a empezar uno!',
