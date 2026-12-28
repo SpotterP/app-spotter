@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../models/achievements.dart';
 import '../models/pending_session.dart';
 import '../models/progress.dart';
+import '../models/readiness.dart';
 import '../models/training.dart';
 import '../models/training_draft.dart';
 import '../models/workout.dart';
@@ -17,6 +18,7 @@ import '../theme/app_colors.dart';
 import '../widgets/elapsed_time.dart';
 import '../widgets/current_exercise_card.dart';
 import '../widgets/numeric_keypad.dart';
+import '../widgets/readiness_card.dart';
 import '../widgets/record_banner.dart';
 import '../widgets/rest_timer_panel.dart';
 import '../widgets/session_muscles_card.dart';
@@ -64,6 +66,23 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
 
   // Lo que hizo la última vez en cada ejercicio de la rutina (la clave es el id del ejercicio)
   final Map<String, List<SessionSet>> _lastTime = {};
+
+  // Sube cada vez que se aplica el ajuste de la readiness: cambia las claves de las tarjetas para que
+  // las tablas se vuelvan a montar con las series previstas nuevas
+  int _planVersion = 0;
+
+  // Aplica la propuesta de la readiness (bajar o subir una serie en cada ejercicio con series previstas).
+  // Lo ya apuntado no se toca
+  void _applyReadiness(String recommendation) {
+    setState(() {
+      for (final e in _exercises) {
+        e.plannedSets = adjustedPlannedSets(e.plannedSets, recommendation);
+        e.tableRows = null;
+      }
+      _planVersion++;
+    });
+    _saveDraft();
+  }
 
   // El aviso de récord que se ha cerrado (su texto): no vuelve a salir hasta que cambie el récord
   String? _closedRecord;
@@ -310,9 +329,9 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
       }
 
       if (group != null && end - i > 1) {
-        items.add(SupersetGroupCard(key: ValueKey('group-$group-${exercise.exercise.id}'), group: group, exercises: _exercises.sublist(i, end), current: current, dataFor: _tableData));
+        items.add(SupersetGroupCard(key: ValueKey('group-$group-${exercise.exercise.id}-$_planVersion'), group: group, exercises: _exercises.sublist(i, end), current: current, dataFor: _tableData));
       } else {
-        items.add(SessionExerciseItem(key: ValueKey(exercise.exercise.id), exercise: exercise, isCurrent: identical(exercise, current), data: _tableData(exercise)));
+        items.add(SessionExerciseItem(key: ValueKey('${exercise.exercise.id}-$_planVersion'), exercise: exercise, isCurrent: identical(exercise, current), data: _tableData(exercise)));
       }
       i = end;
     }
@@ -368,6 +387,9 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
+                  // La readiness solo al empezar un entrenamiento nuevo, no al continuar un borrador
+                  if (widget.draft == null)
+                    ReadinessCard(canAdjust: _exercises.any((e) => e.plannedSets != null), onApply: _applyReadiness),
                   // Sin ejercicios no hay nada que contar ni figura: solo el aviso
                   if (_exercises.isEmpty) const Text('Entrenamiento vacío. Añade el primer ejercicio.') else SessionProgressHeader(progress: progress),
                   if (record != null && RecordBanner.textFor(record) != _closedRecord)

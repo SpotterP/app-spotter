@@ -26,7 +26,8 @@ typedef TableRowData = ({String weight, String reps, String type, int? rpe, Acti
 class ActiveExercise {
   final Exercise exercise;
   // Lo que la rutina tenía previsto. Es null si el ejercicio se añadió sobre la marcha
-  final int? plannedSets;
+  // Se puede cambiar al empezar si Marta acepta el ajuste de la readiness
+  int? plannedSets;
   final int? plannedReps;
   // Número de la superserie, si la rutina lo une con otros
   final int? supersetGroup;
