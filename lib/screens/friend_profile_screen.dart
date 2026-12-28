@@ -10,6 +10,7 @@ import '../services/http_client.dart';
 import '../widgets/friend_tile.dart';
 import 'compare_screen.dart';
 import 'friend_session_screen.dart';
+import 'friend_workouts_screen.dart';
 
 // El perfil de una amiga: cabecera con nombre, @usuario, total de entrenos, botón Comparar conmigo
 // y Sus entrenos con fotos y mejores series. Solo se mira, no se cambia nada.
@@ -124,6 +125,15 @@ class _FriendProfileScreenState extends State<FriendProfileScreen> {
                         MaterialPageRoute(builder: (_) => CompareScreen(friend: widget.friend)),
                       ),
                       child: const Text('Comparar conmigo'),
+                    ),
+                    const SizedBox(height: 8),
+                    // Sus rutinas: verlas y copiarlas a las mías
+                    OutlinedButton.icon(
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => FriendWorkoutsScreen(friend: widget.friend)),
+                      ),
+                      icon: const Icon(Icons.fitness_center_outlined),
+                      label: const Text('Sus rutinas'),
                     ),
                   ],
                 ],
