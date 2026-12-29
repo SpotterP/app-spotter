@@ -18,14 +18,13 @@ import '../utils/avatar_image.dart';
 import '../utils/initials.dart';
 import '../widgets/profile_shortcuts.dart';
 import '../widgets/profile_stats.dart';
-import '../widgets/recent_sessions_card.dart';
-import '../widgets/weekly_bars_card.dart';
 import '../widgets/reminder_card.dart';
 import '../widgets/health_card.dart';
 import '../widgets/strava_card.dart';
 import 'change_password_screen.dart';
 import 'delete_account_screen.dart';
 import 'friends_screen.dart';
+import 'my_sessions_screen.dart';
 import 'profile_edit_screen.dart';
 
 // Pantalla de perfil: enseña el nombre y el email del usuario, deja editarlos y cambiar la contraseña, y cerrar la sesión.
@@ -45,7 +44,7 @@ class ProfileScreen extends StatefulWidget {
   // El servicio de Health Connect / Apple Salud. Por defecto, el real; los tests ponen uno falso
   final HealthSyncService? healthService;
 
-  // Cambia cada vez que se vuelve a la pestaña, para pedir otra vez los últimos entrenos
+  // Cambia cada vez que se vuelve a la pestaña, para pedir otra vez las cifras
   final int reload;
 
   const ProfileScreen({super.key, this.reload = 0, this.pickAvatar, this.reminders, this.shareFile, this.pickImport, this.stravaBrowser, this.healthService});
@@ -286,7 +285,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     child: IconButton.filled(
                       tooltip: 'Cambiar foto',
                       iconSize: 16,
-                      visualDensity: VisualDensity.compact,
                       onPressed: _savingPhoto ? null : _photoOptions,
                       icon: const Icon(Icons.photo_camera_outlined),
                     ),
@@ -316,12 +314,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
             requests: _requests,
             onFriends: () => _open(const FriendsScreen()),
           ),
-          const SizedBox(height: 24),
-          // Las horas y las barras por semana
-          WeeklyBarsCard(reload: widget.reload),
-          const SizedBox(height: 24),
-          // Los últimos entrenamientos, con acceso a todos
-          RecentSessionsCard(reload: widget.reload),
+          const SizedBox(height: 8),
+          // Las gráficas y el resumen viven en Progreso; aquí solo queda el acceso a la lista
+          Card(
+            margin: EdgeInsets.zero,
+            child: ListTile(
+              leading: const Icon(Icons.history),
+              title: const Text('Mis entrenos'),
+              subtitle: const Text('Todo tu historial'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => _open(const MySessionsScreen()),
+            ),
+          ),
           const SizedBox(height: 24),
           _sectionTitle('CUENTA'),
           Card(
@@ -338,8 +342,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ListTile(
                   leading: const Icon(Icons.lock_outline),
                   title: const Text('Cambiar contraseña'),
+                  subtitle: const Text('La que usas para entrar'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ChangePasswordScreen())),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: Icon(Icons.logout, color: scheme.error),
+                  title: Text('Cerrar sesión', style: TextStyle(color: scheme.error)),
+                  onTap: () => context.read<AuthProvider>().logout(),
                 ),
               ],
             ),
@@ -398,26 +409,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ListTile(
                   leading: const Icon(Icons.upload_outlined),
                   title: Text(_importing ? 'Importando…' : 'Importar mis datos'),
+                  subtitle: const Text('Desde un JSON descargado antes'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: _importing ? null : _importData,
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: Icon(Icons.logout, color: scheme.error),
-                  title: Text('Cerrar sesión', style: TextStyle(color: scheme.error)),
-                  onTap: () => context.read<AuthProvider>().logout(),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 32),
           _sectionTitle('ZONA PELIGROSA'),
           // Borrar la cuenta: pide la contraseña y una confirmación más
           Card(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: scheme.error)),
+            clipBehavior: Clip.antiAlias,
             child: ListTile(
               leading: Icon(Icons.delete_outline, color: scheme.error),
               title: Text('Borrar mi cuenta', style: TextStyle(color: scheme.error)),
               subtitle: const Text('Te pediremos la contraseña y una segunda confirmación.'),
+              trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DeleteAccountScreen())),
             ),
           ),
@@ -430,7 +439,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget _sectionTitle(String text) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
-      child: Text(text, style: TextStyle(fontSize: 12, letterSpacing: 0.5, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+      child: Semantics(
+        header: true,
+        child: Text(text, style: TextStyle(fontSize: 12, letterSpacing: 0.5, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+      ),
     );
   }
 }
