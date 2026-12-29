@@ -3,9 +3,12 @@ import 'package:app_spotter/models/training_draft.dart';
 import 'package:app_spotter/models/user.dart';
 import 'package:app_spotter/models/workout.dart';
 import 'package:app_spotter/providers/auth_provider.dart';
+import 'package:app_spotter/providers/theme_provider.dart';
+import 'package:app_spotter/screens/home_screen.dart';
 import 'package:app_spotter/screens/training_screen.dart';
 import 'package:app_spotter/services/training_draft_store.dart';
 import 'package:app_spotter/widgets/elapsed_time.dart';
+import 'package:app_spotter/theme/app_theme.dart';
 import 'package:app_spotter/widgets/training_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -75,6 +78,71 @@ void main() {
     expect(find.textContaining('5min'), findsOneWidget);
     expect(find.text('Sentadilla'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('la barra es un botón en vivo, con Volver a la vista y al menos 48 de alto', (tester) async {
+    final handle = tester.ensureSemantics();
+    await open(tester, saved: draft());
+
+    final node = find.bySemanticsLabel(RegExp('^Entrenamiento en curso'));
+    expect(node, findsOneWidget);
+    expect(
+      tester.getSemantics(node),
+      isSemantics(label: 'Entrenamiento en curso. Sentadilla. Volver al entrenamiento', isButton: true, isLiveRegion: true, hasTapAction: true),
+    );
+    expect(tester.getSize(node).height, greaterThanOrEqualTo(48));
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Volver'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Minimizar'), findsOneWidget);
+    handle.dispose();
+  });
+
+  testWidgets('en la pantalla principal la barra flota separada de las pestañas, que se anuncian, también con letra 1.5x', (tester) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    await tester.runAsync(() => TrainingDraftStore.save(draft()));
+    // Lo justo para que las cinco pestañas carguen sin datos
+    final auth = AuthProvider(httpRequest: (path, {method = 'GET', body, token}) async {
+      return switch (path.split('?').first) {
+        '/users/me' => {'user': {'_id': 'u1', 'name': 'Marta', 'email': 'marta@example.com', 'role': 'USER'}},
+        '/users/me/progress' => {'progress': {'totalSessions': 0, 'trainedDays': <dynamic>[], 'exercises': <dynamic>[]}},
+        '/users/me/progress/summary' => {'summary': {'streak': 0, 'records': <dynamic>[], 'weeks': <dynamic>[]}},
+        '/users/me/meals' => {'date': '2026-12-05', 'meals': <dynamic>[], 'totalCalories': 0},
+        _ => {'sessions': <dynamic>[], 'workouts': <dynamic>[]},
+      };
+    });
+    auth.user = User(id: 'u1', name: 'Marta', email: 'marta@example.com', role: 'USER');
+    auth.token = 't';
+    auth.refreshToken = 'r';
+
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider<AuthProvider>.value(value: auth),
+        ChangeNotifierProvider(create: (_) => ThemeProvider()),
+      ],
+      child: MaterialApp(theme: AppTheme.light(), home: const HomeScreen()),
+    ));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    final card = find.descendant(of: find.byType(TrainingBar), matching: find.byType(Material)).first;
+    final bar = find.byType(NavigationBar);
+    expect(tester.getRect(card).bottom, lessThanOrEqualTo(tester.getRect(bar).top - 8));
+    expect(tester.getRect(card).left, greaterThanOrEqualTo(12));
+    for (final tooltip in [
+      'Entrenar: lo que toca hoy',
+      'Plan: rutinas y calendario',
+      'Progreso: tu evolución y logros',
+      'Comidas: calorías y macros del día',
+      'Perfil: tu cuenta y ajustes',
+    ]) {
+      expect(find.byTooltip(tooltip), findsOneWidget, reason: tooltip);
+    }
   });
 
   testWidgets('sin entreno a medias, o si es de otra persona, no hay barra', (tester) async {

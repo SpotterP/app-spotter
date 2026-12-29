@@ -23,7 +23,7 @@ import 'training_session_screen.dart';
 // Rutinas de mentira para dibujar el esqueleto mientras llegan las de verdad
 final _fakeWorkouts = List.filled(2, Workout(id: '', name: 'Nombre de la rutina', days: [], exercises: []));
 
-// Pestaña "Plan". Con el selector en Semana: arriba los siete días con la rutina de cada uno (los hechos marcados
+// Pestaña "Plan": el calendario y las rutinas. Con el selector en Semana: arriba los siete días con la rutina de cada uno (los hechos marcados
 // y hoy destacado) y debajo cada rutina en su tarjeta, donde se asignan o quitan los días. Se guarda en el campo
 // days de la rutina. Con Mes enseña el calendario del mes (entrenados, planificados y hoy) y, al tocar un día,
 // la rutina de ese día con sus botones. Aquí también se crean, editan, borran las rutinas
@@ -47,6 +47,7 @@ class _PlanScreenState extends State<PlanScreen> {
   Set<String> _trainedDays = {};
   bool _monthView = false;
   bool _creating = false;
+  final _routinesKey = GlobalKey();
 
   // El mes que se enseña (el primer día), sus días entrenados y el día elegido. Si no se pueden cargar, _monthError lleva el mensaje
   late DateTime _month = DateTime(_today.year, _today.month);
@@ -265,8 +266,17 @@ class _PlanScreenState extends State<PlanScreen> {
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => TrainingSessionScreen(workout: workout)));
   }
 
+  void _jumpToRoutines() {
+    Scrollable.ensureVisible(
+      _routinesKey.currentContext!,
+      duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 300),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
     return SafeArea(
       bottom: false,
       child: Column(
@@ -276,7 +286,15 @@ class _PlanScreenState extends State<PlanScreen> {
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
             child: Row(
               children: [
-                const Expanded(child: Text('PLAN', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800))),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Semantics(header: true, child: const Text('PLAN', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800))),
+                      Text('Calendario y rutinas', style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant)),
+                    ],
+                  ),
+                ),
                 IconButton.filledTonal(tooltip: 'Plantillas', onPressed: _fromTemplate, icon: const Icon(Icons.description_outlined)),
               ],
             ),
@@ -315,17 +333,22 @@ class _PlanScreenState extends State<PlanScreen> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
         children: [
-          TrainedMonth(
-            month: _month,
-            trainedDays: _monthTrained,
-            workouts: workouts ?? [],
-            today: _today,
-            weeklyStreak: _weeklyStreak,
-            selected: dayKey(_selected),
-            error: _monthError,
-            onSelect: (date) => setState(() => _selected = date),
-            onPrevious: () => _changeMonth(-1),
-            onNext: () => _changeMonth(1),
+          // Las fichas de los días son cuadradas y en un móvil estrecho ya van justas: al ampliar el texto el número
+          // y la rutina no caben. El resto de Plan sí crece
+          MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1,
+            child: TrainedMonth(
+              month: _month,
+              trainedDays: _monthTrained,
+              workouts: workouts ?? [],
+              today: _today,
+              weeklyStreak: _weeklyStreak,
+              selected: dayKey(_selected),
+              error: _monthError,
+              onSelect: (date) => setState(() => _selected = date),
+              onPrevious: () => _changeMonth(-1),
+              onNext: () => _changeMonth(1),
+            ),
           ),
           const SizedBox(height: 12),
           PlanDayPanel(
@@ -359,26 +382,55 @@ class _PlanScreenState extends State<PlanScreen> {
 
     return Skeletonizer(
       enabled: workouts == null,
-      child: ListView(
+      // Sin lista perezosa: el atajo necesita que la sección de rutinas ya esté construida
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+        child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
             children: [
-              Expanded(child: Text('Semana del ${_monday.day} al ${sunday.day}', style: const TextStyle(fontWeight: FontWeight.bold))),
+              Semantics(header: true, child: Text('Semana del ${_monday.day} al ${sunday.day}', style: const TextStyle(fontWeight: FontWeight.bold))),
               Text('${trainedThisWeek.length} de $total hechos', style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant)),
             ],
           ),
           const SizedBox(height: 10),
           PlanWeekStrip(monday: _monday, workouts: workouts ?? [], trainedDays: _trainedDays, today: _today),
+          if (workouts != null && workouts.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: ActionChip(
+                avatar: const Icon(Icons.arrow_downward, size: 16),
+                label: Text('Ir a mis rutinas (${workouts.length})'),
+                materialTapTargetSize: MaterialTapTargetSize.padded,
+                onPressed: _jumpToRoutines,
+              ),
+            ),
+          ],
           const SizedBox(height: 24),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
+          Wrap(
+            key: _routinesKey,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 4,
             children: [
-              const Text('TUS RUTINAS', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-              const SizedBox(width: 8),
-              Expanded(child: Text('Toca un día para asignarla', textAlign: TextAlign.end, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant))),
+              Semantics(header: true, child: const Text('TUS RUTINAS', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
+              // Sin rutinas el estado vacío ya trae su botón Nueva rutina
+              if (workouts == null || workouts.isNotEmpty)
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
+                  onPressed: _creating ? null : _create,
+                  icon: const Icon(Icons.add),
+                  label: Text(_creating ? 'Creando…' : 'Nueva rutina'),
+                ),
             ],
           ),
+          Text('Toca un día para asignarla', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
           const SizedBox(height: 12),
           // Sin rutinas enseñamos un mensaje en vez de una lista vacía
           if (workouts != null && workouts.isEmpty)
@@ -402,10 +454,8 @@ class _PlanScreenState extends State<PlanScreen> {
               onDelete: () => _delete(workout),
               onToggleDay: (day) => _toggleDay(workout, day),
             ),
-          // Sin rutinas el estado vacío ya trae su botón Nueva rutina
-          if (workouts == null || workouts.isNotEmpty)
-            OutlinedButton.icon(onPressed: _creating ? null : _create, icon: const Icon(Icons.add), label: Text(_creating ? 'Creando…' : 'Nueva rutina')),
         ],
+        ),
       ),
     );
   }

@@ -107,16 +107,21 @@ class TrainedMonth extends StatelessWidget {
                   children: [
                     IconButton.filledTonal(icon: const Icon(Icons.chevron_left), tooltip: 'Mes anterior', onPressed: onPrevious),
                     Expanded(
-                      child: Column(
-                        children: [
-                          Text(
-                            _monthNames[month.month - 1].toUpperCase(),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: compact ? 20 : 28, fontWeight: FontWeight.w800),
-                          ),
-                          Text('${month.year}', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
-                        ],
+                      child: Semantics(
+                        header: true,
+                        child: Column(
+                          children: [
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                _monthNames[month.month - 1].toUpperCase(),
+                                maxLines: 1,
+                                style: TextStyle(fontSize: compact ? 20 : 28, fontWeight: FontWeight.w800),
+                              ),
+                            ),
+                            Text('${month.year}', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
+                          ],
+                        ),
                       ),
                     ),
                     IconButton.filledTonal(icon: const Icon(Icons.chevron_right), tooltip: 'Mes siguiente', onPressed: onNext),
@@ -164,7 +169,8 @@ class TrainedMonth extends StatelessWidget {
                   const SizedBox(height: 10),
                   Row(
                     children: [
-                      for (final letter in dayLetters) Expanded(child: Center(child: Text(letter, style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant)))),
+                      for (final letter in dayLetters)
+                        Expanded(child: Center(child: FittedBox(fit: BoxFit.scaleDown, child: Text(letter, style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant))))),
                     ],
                   ),
                   const SizedBox(height: 4),
@@ -194,7 +200,11 @@ class TrainedMonth extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10, color: scheme.onSurfaceVariant)),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(label, maxLines: 1, style: TextStyle(fontSize: 10, color: scheme.onSurfaceVariant)),
+          ),
           const SizedBox(height: 2),
           FittedBox(
             fit: BoxFit.scaleDown,
@@ -214,7 +224,10 @@ class TrainedMonth extends StatelessWidget {
     final inMonth = date.month == month.month;
 
     if (!inMonth) {
-      return AspectRatio(aspectRatio: 1, child: Center(child: Text('${date.day}', style: TextStyle(color: scheme.onSurfaceVariant.withValues(alpha: 0.5)))));
+      return AspectRatio(
+        aspectRatio: 1,
+        child: Center(child: FittedBox(fit: BoxFit.scaleDown, child: Text('${date.day}', style: TextStyle(color: scheme.onSurfaceVariant.withValues(alpha: 0.5))))),
+      );
     }
 
     final key = dayKey(date);
@@ -228,7 +241,8 @@ class TrainedMonth extends StatelessWidget {
 
     return Semantics(
       excludeSemantics: true,
-      button: true,
+      button: onSelect != null,
+      onTap: onSelect == null ? null : () => onSelect!(date),
       selected: isSelected,
       label: states.isEmpty ? 'Día ${date.day}' : 'Día ${date.day}, ${states.join(', ')}',
       child: GestureDetector(
@@ -248,12 +262,16 @@ class TrainedMonth extends StatelessWidget {
               key: planned ? Key('planned-$key') : null,
               painter: planned ? _DashedBorder(scheme.onSurfaceVariant) : null,
               child: Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text('${date.day}', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: textColor)),
-                    if (ofDay.isNotEmpty) Text(routineAbbreviation(ofDay.first.name), maxLines: 1, style: TextStyle(fontSize: 8, fontWeight: FontWeight.bold, color: textColor ?? scheme.onSurfaceVariant)),
-                  ],
+                // Con el texto grande, el contenido se encoge para caber en la ficha
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text('${date.day}', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: textColor)),
+                      if (ofDay.isNotEmpty) Text(routineAbbreviation(ofDay.first.name), maxLines: 1, style: TextStyle(fontSize: 8, fontWeight: FontWeight.bold, color: textColor ?? scheme.onSurfaceVariant)),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -268,7 +286,7 @@ class TrainedMonth extends StatelessWidget {
 
     Widget item(String label, Widget mark) => Row(
           mainAxisSize: MainAxisSize.min,
-          children: [mark, const SizedBox(width: 6), Text(label, style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant))],
+          children: [mark, const SizedBox(width: 6), Flexible(child: Text(label, style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)))],
         );
 
     Widget box({Color? fill, Color? border}) => Container(

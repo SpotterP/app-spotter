@@ -1,6 +1,7 @@
 import 'package:app_spotter/models/progress.dart';
 import 'package:app_spotter/services/http_client.dart';
 import 'package:app_spotter/widgets/line_chart.dart';
+import 'package:app_spotter/widgets/mascot_art.dart';
 import 'package:app_spotter/widgets/progress_summary_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -37,7 +38,7 @@ void main() {
   testWidgets('veo mi mascota con mi racha semanal arriba, sin los días seguidos', (tester) async {
     await pump(tester, () async => summary);
 
-    expect(find.text('Joven'), findsOneWidget);
+    expect(find.text('Novato'), findsOneWidget);
     expect(find.text('Llevas 3 semanas de racha'), findsOneWidget);
     expect(find.text('3 días seguidos'), findsNothing);
   });
@@ -65,7 +66,7 @@ void main() {
     await pump(tester, () async => ProgressSummary(streak: 0, records: [], weeks: []));
 
     expect(find.textContaining('Haz tu primer entreno'), findsOneWidget);
-    expect(find.text('🥚'), findsOneWidget);
+    expect(tester.widget<MascotIllustration>(find.byType(MascotIllustration)).stage.index, 0);
     expect(find.byType(LineChart), findsNothing);
   });
 
@@ -79,12 +80,12 @@ void main() {
     });
 
     expect(find.text('No se pudo cargar el progreso'), findsOneWidget);
-    expect(find.text('Joven'), findsNothing);
+    expect(find.text('Novato'), findsNothing);
 
     await tester.tap(find.text('Reintentar'));
     await tester.pumpAndSettle();
 
     expect(find.text('No se pudo cargar el progreso'), findsNothing);
-    expect(find.text('Joven'), findsOneWidget);
+    expect(find.text('Novato'), findsOneWidget);
   });
 }
