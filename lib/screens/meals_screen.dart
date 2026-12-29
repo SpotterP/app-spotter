@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:record/record.dart';
@@ -15,6 +16,7 @@ import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
 import '../services/meal_photo_picker.dart';
 import '../services/meal_service.dart';
+import '../utils/camera_permission.dart';
 import '../utils/meal_math.dart';
 import '../widgets/macros_card.dart';
 import '../widgets/meal_slot_card.dart';
@@ -484,7 +486,14 @@ class _MealsScreenState extends State<MealsScreen> {
   // Abre la cámara o la galería y guarda la foto como vista previa.
   // Si se cierra sin elegir, no pasa nada
   Future<void> _pickMealPhoto({required bool camera}) async {
-    final picked = await widget.pick(camera: camera);
+    final PickedMealPhoto? picked;
+    try {
+      picked = await widget.pick(camera: camera);
+    } on PlatformException catch (e) {
+      // Por ejemplo, si no ha dado permiso para la cámara
+      if (mounted) setState(() => _photoError = photoPickError(e));
+      return;
+    }
     if (picked == null) return;
 
     // La foto nueva sustituye a la que hubiera (y a su estimación anterior)

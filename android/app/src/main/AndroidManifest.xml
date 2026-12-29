@@ -3,6 +3,8 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- Micrófono: grabar un audio para estimar las calorías de una comida -->
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <!-- Cámara: medir las pulsaciones con el dedo y hacer fotos -->
+    <uses-permission android:name="android.permission.CAMERA"/>
     <!-- Recordatorio de entreno: avisos del móvil. Al reiniciar el móvil se vuelven a programar -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>

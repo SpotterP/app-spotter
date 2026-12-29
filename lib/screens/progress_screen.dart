@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:skeletonizer/skeletonizer.dart';
@@ -21,6 +22,7 @@ import '../widgets/state_view.dart';
 import '../widgets/trained_month.dart';
 import '../widgets/weekly_bars_card.dart';
 import 'achievements_screen.dart';
+import 'heart_rate_screen.dart';
 import 'progress_photos_screen.dart';
 import 'training_session_screen.dart';
 
@@ -267,6 +269,14 @@ class _ProgressScreenState extends State<ProgressScreen> {
                     const SizedBox(height: 16),
                     const BodyMeasurementsCard(),
                     const SizedBox(height: 16),
+                    // Hace falta la cámara y el flash del móvil: en el navegador no sale
+                    if (!kIsWeb)
+                      _shortcut(
+                        icon: Icons.favorite_border,
+                        title: 'Pulsaciones',
+                        subtitle: 'Mídelas con el dedo en la cámara',
+                        onTap: () => _push(const HeartRateScreen()),
+                      ),
                     _photosShortcut(),
                   ],
                   if (_section == ProgressSection.historial)

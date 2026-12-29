@@ -53,11 +53,15 @@ dependencies:
   # path_provider: la carpeta temporal del móvil donde se guarda el audio grabado
   path_provider: ^2.1.6
   health: 14.0.0
+  # camera: medir las pulsaciones con el dedo puesto en la cámara y el flash
+  camera: ^0.12.2
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^4.0.0
+  # camera_platform_interface: crear fotogramas falsos en los tests de las pulsaciones
+  camera_platform_interface: ^2.15.0
 
 flutter:
   uses-material-design: true

@@ -96,6 +96,14 @@ Así corre con una API en memoria. Para probarlo contra el backend de verdad (ar
 flutter test test/app_flow_test.dart --dart-define=E2E=true --dart-define=API_URL=http://localhost:1337
 ```
 
+## Medir las pulsaciones
+
+En Progreso > Medidas > Pulsaciones se miden con el dedo tapando la cámara de atrás y el flash durante 20 segundos. El resultado se puede guardar en el historial (`/users/me/heart-rate`). Es orientativo, no un dato médico.
+
+- El vídeo se analiza en el móvil (`camera`): de cada fotograma solo queda su color medio, y no se guarda ni se envía. Las cuentas están en `lib/utils/heart_rate_math.dart`.
+- Si la señal no es clara, la app lo dice y no da ningún número.
+- Hay que probarlo en un móvil de verdad: el emulador no tiene ni flash ni dedo. En el navegador no sale.
+
 ## Recordatorio de entreno
 
 En Perfil hay un interruptor "Recordatorio de entreno": al activarlo, el móvil avisa cada semana, a la hora elegida (18:00 por defecto), los días que hay alguna rutina en el Calendario, con el nombre de las rutinas. Son notificaciones locales (`flutter_local_notifications`), sin servidor. Si cambian los días en el Calendario, los avisos se reprograman al abrirlo.

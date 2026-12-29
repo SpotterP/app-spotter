@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../models/session_photo.dart';
@@ -8,6 +9,7 @@ import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
 import '../services/session_photo_picker.dart';
 import '../services/session_photo_service.dart';
+import '../utils/camera_permission.dart';
 
 // Las fotos de un entrenamiento, dentro de su detalle: añadir, elegir quién las ve y borrar
 class SessionPhotos extends StatefulWidget {
@@ -68,6 +70,16 @@ class _SessionPhotosState extends State<SessionPhotos> {
     setState(() => _busy = false);
   }
 
+  // Abre la cámara o la galería. Si no puede (por ejemplo, sin permiso para la cámara), dice por qué
+  Future<PickedPhoto?> _pick({required bool camera}) async {
+    try {
+      return await widget.pick(camera: camera);
+    } on PlatformException catch (e) {
+      if (mounted) setState(() => _error = photoPickError(e));
+      return null;
+    }
+  }
+
   Future<void> _add() async {
     if ((_photos?.length ?? 0) >= maxSessionPhotos) {
       setState(() => _error = 'El máximo son $maxSessionPhotos fotos por entrenamiento');
@@ -80,7 +92,7 @@ class _SessionPhotosState extends State<SessionPhotos> {
     );
     if (choice == null || !mounted) return;
 
-    final picked = await widget.pick(camera: choice.camera);
+    final picked = await _pick(camera: choice.camera);
     if (picked == null || !mounted) return;
 
     final type = sessionPhotoType(picked.name);

@@ -12,6 +12,7 @@ import 'package:app_spotter/services/exercise_service.dart';
 import 'package:app_spotter/services/http_client.dart';
 import 'package:app_spotter/services/meal_photo_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -197,6 +198,21 @@ void main() {
       calls = [];
       uploadError = null;
       pickedCameras = [];
+    });
+
+    testWidgets('sin permiso de cámara explica cómo darlo, y al reintentar vuelve a abrirla', (tester) async {
+      var denied = true;
+      await openSheet(tester, pick: ({required camera}) async {
+        if (denied) throw PlatformException(code: 'camera_access_denied');
+        return fakePick(camera: camera);
+      });
+      expect(find.textContaining('no tiene permiso para usar la cámara'), findsOneWidget);
+
+      denied = false;
+      await tester.tap(find.text('Reintentar'));
+      await tester.pumpAndSettle();
+      expect(pickedCameras, [true]);
+      expect(find.textContaining('no tiene permiso para usar la cámara'), findsNothing);
     });
 
     testWidgets('con una propuesta clara la confirma, se guarda y se añade a la rutina', (tester) async {
