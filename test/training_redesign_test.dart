@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:app_spotter/models/recovery.dart';
 import 'package:app_spotter/screens/training_screen.dart';
+import 'package:app_spotter/theme/app_colors.dart';
+import 'package:app_spotter/theme/app_theme.dart';
 import 'package:app_spotter/widgets/week_goal_card.dart';
 
 Widget host(Widget child) =>
@@ -41,6 +43,35 @@ void main() {
       expect(find.text('RECUPERACIÓN'), findsOneWidget);
       expect(find.text('Sin entrenos esta semana'), findsOneWidget);
     });
+  });
+
+  group('RecoveryTodayCard colores', () {
+    for (final (theme, ready, almost) in [
+      (AppTheme.light(), AppColors.lightSuccess, AppColors.lightSpotText),
+      (AppTheme.dark(), AppColors.darkSuccess, AppColors.darkFigureRecovery[1]),
+    ]) {
+      testWidgets('los puntos usan colores del tema ${theme.brightness.name}', (tester) async {
+        await tester.pumpWidget(MaterialApp(
+          theme: theme,
+          home: Scaffold(
+            body: RecoveryTodayCard(groups: [
+              GroupRecovery(category: 'LEGS', state: RecoveryState.recovered, lastDate: DateTime(2026, 12, 7), hoursLeft: 0),
+              GroupRecovery(category: 'BACK', state: RecoveryState.almost, lastDate: DateTime(2026, 12, 9), hoursLeft: 5),
+            ]),
+          ),
+        ));
+        await tester.pumpAndSettle();
+
+        final dots = tester
+            .widgetList<Container>(find.byType(Container))
+            .map((c) => c.decoration)
+            .whereType<BoxDecoration>()
+            .where((d) => d.shape == BoxShape.circle)
+            .map((d) => d.color)
+            .toList();
+        expect(dots, [ready, almost]);
+      });
+    }
   });
 
   group('WeekGoalCard', () {

@@ -17,7 +17,9 @@ import '../services/pending_session_sync.dart';
 import '../services/progress_service.dart';
 import '../services/training_draft_store.dart';
 import '../services/workout_service.dart';
+import '../theme/app_colors.dart';
 import '../widgets/plan_week_strip.dart';
+import '../widgets/readiness_card.dart';
 import '../widgets/routine_dialogs.dart';
 import '../widgets/state_view.dart';
 import '../widgets/today_card.dart';
@@ -29,15 +31,15 @@ import 'profile_edit_screen.dart';
 import 'template_picker_screen.dart';
 import 'training_session_screen.dart';
 
-// Pestaña "Entrenar": la tarjeta "Hoy toca" con la rutina asignada a hoy (o el entrenamiento vacío si no hay),
-// el objetivo de la semana y los próximos entrenos. Las rutinas se gestionan en Plan.
+// Pestaña "Entrenar": qué hacer hoy. Arriba la rutina asignada a hoy (o el entrenamiento vacío), luego la semana,
+// cómo está Marta y los accesos rápidos. El calendario y las rutinas se organizan en Plan.
 // Si hay un entrenamiento a medias sale en la barra de abajo (TrainingBar), y antes de empezar otro se avisa.
 // También enseña los entrenamientos terminados sin red que aún no están en el servidor, y los va subiendo solos:
 // al abrir la pestaña, al volver a la app y cada medio minuto mientras haya alguno esperando.
 class TrainingScreen extends StatefulWidget {
   // Cuántas veces se ha vuelto a la pestaña: al cambiar se piden de nuevo las rutinas
   final int reload;
-  // Se llama al pulsar "Ver plan" (la barra de abajo pasa a Plan)
+  // Se llama al pulsar "Mis rutinas" o el próximo entreno (la barra de abajo pasa a Plan)
   final VoidCallback? onOpenPlan;
 
   const TrainingScreen({super.key, this.reload = 0, this.onOpenPlan});
@@ -301,6 +303,66 @@ class _TrainingScreenState extends State<TrainingScreen> with WidgetsBindingObse
     await _loadPlan();
   }
 
+  // Elegir cualquier rutina para empezarla hoy, aunque no toque
+  Future<void> _pickRoutine() async {
+    final chosen = await showModalBottomSheet<Workout>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            for (final w in _workouts ?? const <Workout>[])
+              ListTile(
+                title: Text(w.name),
+                subtitle: Text(w.exercises.isEmpty ? 'Sin ejercicios todavía' : _exerciseCount(w)),
+                enabled: w.exercises.isNotEmpty,
+                onTap: () => Navigator.of(context).pop(w),
+              ),
+          ],
+        ),
+      ),
+    );
+
+    if (chosen != null && mounted) await _start(chosen);
+  }
+
+  static String _exerciseCount(Workout w) => '${w.exercises.length} ${w.exercises.length == 1 ? 'ejercicio' : 'ejercicios'}';
+
+  Widget _section(String title) => Padding(
+        padding: const EdgeInsets.only(top: 24, bottom: 10),
+        child: Semantics(
+          header: true,
+          child: Text(title, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+        ),
+      );
+
+  Widget _quickAction({required IconData icon, required String label, required String tooltip, required VoidCallback? onPressed}) => Tooltip(
+        message: tooltip,
+        child: OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
+          onPressed: onPressed,
+          icon: Icon(icon, size: 18),
+          label: Text(label),
+        ),
+      );
+
+  // Una sola línea con lo siguiente que toca: el calendario entero está en Plan
+  Widget _nextWorkout(List<Workout> workouts) {
+    final upcoming = upcomingWorkouts(workouts, _today);
+    final next = upcoming.isEmpty ? null : upcoming.first;
+
+    return Card(
+      margin: const EdgeInsets.only(top: 8),
+      child: ListTile(
+        leading: const Icon(Icons.event_outlined),
+        title: Text(next == null ? 'Aún no tienes entrenos asignados. Asígnalos en Plan.' : 'Próximo: ${next.workout.name}'),
+        subtitle: next == null ? null : Text('${weekDays[next.date.weekday - 1].$2} ${next.date.day} · ${_exerciseCount(next.workout)}'),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: widget.onOpenPlan,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = context.watch<AuthProvider>().user;
@@ -316,6 +378,7 @@ class _TrainingScreenState extends State<TrainingScreen> with WidgetsBindingObse
             TrainingHeader(name: user?.name ?? '', avatarUrl: user?.avatarUrl, today: _today),
             const SizedBox(height: 16),
             for (final session in _pending) _buildPending(session),
+            _section('Hoy'),
             // Mientras no se sepa qué toca hoy no se dice que no toca nada: carga, o el error con Reintentar
             if (workouts == null) _planStatus(),
             if (workouts != null && workouts.isEmpty)
@@ -331,14 +394,17 @@ class _TrainingScreenState extends State<TrainingScreen> with WidgetsBindingObse
             // Sin rutinas el entrenamiento vacío sigue a mano, bajo el estado vacío
             if (workouts != null && workouts.isEmpty) Center(child: TextButton(onPressed: () => _start(null), child: const Text('Empezar entrenamiento vacío'))),
             if (workouts != null && workouts.isNotEmpty) TodayCard(workout: todays.isEmpty ? null : todays.first, onStart: _start),
-            const SizedBox(height: 16),
+            _section('Tu semana'),
             WeekGoalCard(
               done: _trainedDays.where((d) => d.compareTo(dayKey(_monday)) >= 0 && d.compareTo(dayKey(DateTime(_monday.year, _monday.month, _monday.day + 6))) <= 0).length,
               goal: user?.weeklyGoal ?? 3,
               weeklyStreak: _summary?.weeklyStreak ?? 0,
               onChange: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProfileEditScreen())),
             ),
-            const SizedBox(height: 16),
+            _section('¿Cómo te encuentras hoy?'),
+            // Aquí no hay series que ajustar: la propuesta de intensidad sale al entrenar.
+            // Con un fallo o una subida pendiente a la vista se oculta, para no juntar dos botones Reintentar
+            if (_error == null && _pending.isEmpty) ReadinessCard(key: ValueKey(widget.reload), canAdjust: false, onApply: (_) {}),
             IntrinsicHeight(
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -349,10 +415,18 @@ class _TrainingScreenState extends State<TrainingScreen> with WidgetsBindingObse
                 ],
               ),
             ),
-            if (workouts != null && workouts.isNotEmpty) ...[
-              const SizedBox(height: 16),
-              UpcomingWorkoutsCard(upcoming: upcomingWorkouts(workouts, _today), onOpenPlan: widget.onOpenPlan),
-            ],
+            _section('Accesos rápidos'),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                if (workouts != null && workouts.isNotEmpty)
+                  _quickAction(icon: Icons.play_arrow_outlined, label: 'Desde una rutina', tooltip: 'Empezar cualquiera de tus rutinas', onPressed: _pickRoutine),
+                _quickAction(icon: Icons.description_outlined, label: 'Ver plantillas', tooltip: 'Copiar una rutina ya hecha', onPressed: _fromTemplate),
+                _quickAction(icon: Icons.calendar_month_outlined, label: 'Mis rutinas', tooltip: 'Organizar rutinas y calendario en Plan', onPressed: widget.onOpenPlan),
+              ],
+            ),
+            if (workouts != null && workouts.isNotEmpty) _nextWorkout(workouts),
           ],
         ),
       ),
@@ -423,12 +497,16 @@ class RecoveryTodayCard extends StatelessWidget {
     return '$name: $status';
   }
 
-  static Color _dotColor(RecoveryState state, ColorScheme scheme) => switch (state) {
-        RecoveryState.recovered => Colors.green,
-        RecoveryState.loaded => scheme.error,
-        RecoveryState.almost => Colors.orange,
-        RecoveryState.noData => scheme.outlineVariant,
-      };
+  static Color _dotColor(RecoveryState state, ThemeData theme) {
+    final dark = theme.brightness == Brightness.dark;
+    return switch (state) {
+      RecoveryState.recovered => dark ? AppColors.darkSuccess : AppColors.lightSuccess,
+      RecoveryState.loaded => theme.colorScheme.error,
+      // En claro el naranja de la figura no contrasta sobre blanco: va el dorado oscuro
+      RecoveryState.almost => dark ? AppColors.darkFigureRecovery[1] : AppColors.lightSpotText,
+      RecoveryState.noData => theme.colorScheme.outlineVariant,
+    };
+  }
 
   // Saca hasta dos grupos con datos: primero uno listo y uno cargado si existen, o los dos primeros activos
   List<GroupRecovery> _highlights() {
@@ -473,7 +551,7 @@ class RecoveryTodayCard extends StatelessWidget {
                     Container(
                       width: 8,
                       height: 8,
-                      decoration: BoxDecoration(color: _dotColor(items[i].state, scheme), shape: BoxShape.circle),
+                      decoration: BoxDecoration(color: _dotColor(items[i].state, Theme.of(context)), shape: BoxShape.circle),
                     ),
                     const SizedBox(width: 6),
                     Expanded(
