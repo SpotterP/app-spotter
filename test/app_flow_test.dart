@@ -230,8 +230,11 @@ void main() {
   }
 
   // Cierra la app: se quitan las pantallas, y con ellas sus conexiones y temporizadores
-  Future<void> closeApp(WidgetTester tester) =>
-      tester.pumpWidget(const SizedBox());
+  Future<void> closeApp(WidgetTester tester) async {
+    await tester.pumpWidget(const SizedBox());
+    // El socket de la API de verdad tarda hasta 5 segundos en cerrarse
+    if (_e2e) await tester.pump(const Duration(seconds: 6));
+  }
 
   Future<void> logIn(WidgetTester tester, String password) async {
     await waitFor(tester, find.widgetWithText(FilledButton, 'Entrar'));
@@ -288,8 +291,10 @@ void main() {
 
     // En Progreso sale su entreno de Pierna
     await goToTab(tester, 'Progreso');
-    final entreno = find.widgetWithText(ListTile, 'Pierna');
-    await waitFor(tester, entreno);
+    final entrenos = find.widgetWithText(ListTile, 'Pierna');
+    await waitFor(tester, entrenos);
+    // El más reciente: contra la API de verdad puede haber otros de antes
+    final entreno = entrenos.first;
 
     // Y abre su detalle: el ejercicio y la serie que apuntó
     await tester.ensureVisible(entreno);
