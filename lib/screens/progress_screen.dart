@@ -19,6 +19,7 @@ import '../widgets/session_tile.dart';
 import '../widgets/soreness_card.dart';
 import '../widgets/state_view.dart';
 import '../widgets/trained_month.dart';
+import '../widgets/weekly_bars_card.dart';
 import 'achievements_screen.dart';
 import 'progress_photos_screen.dart';
 import 'training_session_screen.dart';
@@ -71,6 +72,8 @@ class _ProgressScreenState extends State<ProgressScreen> {
   // Calendario compacto de días entrenados en Progreso > Historial
   late DateTime _calendarMonth = DateTime(DateTime.now().year, DateTime.now().month);
   Set<String> _calendarDays = {};
+  // Cambia en cada carga para que la gráfica de semanas vuelva a pedirse
+  int _loads = 0;
 
   // Historial paginado: pide las páginas al backend y las junta sin repetir ni perder sesiones
   SessionsPager? _pager;
@@ -126,6 +129,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
 
       setState(() {
         _progress = results[0] as Progress;
+        _loads++;
         _pager = pager;
         _sessions = pager.sessions;
         _workoutNames = results[2] as Map<String, String>;
@@ -263,15 +267,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
                     const SizedBox(height: 16),
                     const BodyMeasurementsCard(),
                     const SizedBox(height: 16),
-                    Card(
-                      child: ListTile(
-                        leading: const Icon(Icons.photo_library_outlined),
-                        title: const Text('Fotos de progreso'),
-                        subtitle: const Text('Sube tus fotos y mira cómo cambias'),
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProgressPhotosScreen())),
-                      ),
-                    ),
+                    _photosShortcut(),
                   ],
                   if (_section == ProgressSection.historial)
                     ..._buildHistory(context, loading: loading, sessions: sessions, filterKeys: filterKeys, filter: filter, shown: shown),
@@ -346,23 +342,48 @@ class _ProgressScreenState extends State<ProgressScreen> {
     final recent = sessions.take(3).toList();
     return [
       if (progress != null) ...[
+        _groupTitle('Resumen y mascota'),
         ProgressSummaryCard(
           key: ValueKey(userGoal),
           refreshKey: progress,
           userId: context.read<AuthProvider>().user?.id,
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 24),
       ],
-      Row(
+      _groupTitle('Cuerpo y músculos'),
+      _shortcut(
+        icon: Icons.accessibility_new,
+        title: 'Recuperación y músculos',
+        subtitle: 'Qué está descansado y qué duele',
+        onTap: () => setState(() => _section = ProgressSection.cuerpo),
+      ),
+      _shortcut(
+        icon: Icons.straighten,
+        title: 'Peso y medidas',
+        subtitle: 'Apunta tu peso corporal y tus contornos',
+        onTap: () => setState(() => _section = ProgressSection.medidas),
+      ),
+      const SizedBox(height: 24),
+      _groupTitle('Logros y fotos'),
+      _shortcut(
+        icon: Icons.military_tech,
+        title: 'Logros',
+        subtitle: 'Tus medallas por pesos clave en cada ejercicio',
+        onTap: () => _push(const AchievementsScreen()),
+      ),
+      _photosShortcut(),
+      const SizedBox(height: 24),
+      Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          const Expanded(child: Text('Últimos entrenos', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
+          _groupTitle('Últimos entrenos'),
           TextButton(
             onPressed: () => setState(() => _section = ProgressSection.historial),
             child: const Text('Ver historial'),
           ),
         ],
       ),
-      const SizedBox(height: 8),
       if (sessions.isEmpty)
         StateView.empty(
           icon: Icons.calendar_today_outlined,
@@ -373,20 +394,36 @@ class _ProgressScreenState extends State<ProgressScreen> {
         )
       else
         for (final session in recent) SessionTile(session: session, workoutNames: _workoutNames, allSessions: _sessions),
-      if (progress != null) ...[
-        const SizedBox(height: 16),
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.military_tech),
-            title: const Text('Logros'),
-            subtitle: const Text('Tus medallas por pesos clave en cada ejercicio'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AchievementsScreen())),
-          ),
-        ),
-      ],
     ];
   }
+
+  Widget _groupTitle(String text) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Semantics(header: true, child: Text(text, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
+    );
+  }
+
+  void _push(Widget screen) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
+
+  Widget _shortcut({required IconData icon, required String title, required String subtitle, required VoidCallback onTap}) {
+    return Card(
+      child: ListTile(
+        leading: Icon(icon),
+        title: Text(title),
+        subtitle: Text(subtitle),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: onTap,
+      ),
+    );
+  }
+
+  Widget _photosShortcut() => _shortcut(
+        icon: Icons.photo_library_outlined,
+        title: 'Fotos de progreso',
+        subtitle: 'Sube tus fotos y mira cómo cambias',
+        onTap: () => _push(const ProgressPhotosScreen()),
+      );
 
   List<Widget> _buildHistory(
     BuildContext context, {
@@ -406,8 +443,19 @@ class _ProgressScreenState extends State<ProgressScreen> {
         onNext: () => _changeCalendarMonth(1),
       ),
       const SizedBox(height: 16),
-      const Text('Entrenamientos', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-      const SizedBox(height: 8),
+      if (!loading) ...[
+        Card(
+          clipBehavior: Clip.antiAlias,
+          child: ExpansionTile(
+            leading: const Icon(Icons.bar_chart),
+            title: const Text('Horas y volumen por semana'),
+            shape: const Border(),
+            children: [WeeklyBarsCard(reload: _loads)],
+          ),
+        ),
+        const SizedBox(height: 16),
+      ],
+      _groupTitle('Entrenamientos'),
       if (sessions.isEmpty)
         StateView.empty(
           icon: Icons.calendar_today_outlined,
