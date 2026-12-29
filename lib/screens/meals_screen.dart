@@ -591,25 +591,22 @@ class _MealsScreenState extends State<MealsScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          // El día: flechas para ir al anterior y al siguiente
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              IconButton(onPressed: () => _changeDay(-1), icon: const Icon(Icons.chevron_left), tooltip: 'Día anterior'),
-              Text(isToday ? 'Hoy ($_date)' : _date, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-              IconButton(onPressed: () => _changeDay(1), icon: const Icon(Icons.chevron_right), tooltip: 'Día siguiente'),
-            ],
-          ),
+          _dateBar(isToday),
           ..._summary(),
           if (_adding) ..._addSection(),
           ..._photoSection(),
           const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
+              onPressed: _adding ? null : () => _openAdd(),
+              child: const Text('Apuntar comida'),
+            ),
+          ),
+          const SizedBox(height: 8),
           Row(
             children: [
-              Expanded(
-                child: FilledButton(onPressed: _adding ? null : () => _openAdd(), child: const Text('Apuntar comida')),
-              ),
-              const SizedBox(width: 8),
               // La foto del plato: elegirla de la galería y pedir la estimación
               Expanded(
                 child: OutlinedButton.icon(
@@ -677,7 +674,7 @@ class _MealsScreenState extends State<MealsScreen> {
       ],
       if (_photoError != null) ...[
         const SizedBox(height: 8),
-        Text(_photoError!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+        Semantics(liveRegion: true, child: Text(_photoError!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
       ],
     ];
   }
@@ -970,7 +967,92 @@ class _MealsScreenState extends State<MealsScreen> {
     );
   }
 
-  // El resumen del día: anillo de kcal, las cuatro franjas y Repetir de ayer
+  // El selector de día: flechas para ir al anterior y al siguiente
+  Widget _dateBar(bool isToday) {
+    final theme = Theme.of(context);
+    const target = BoxConstraints(minWidth: 48, minHeight: 48);
+
+    return Material(
+      color: theme.colorScheme.surfaceContainerLow,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999), side: BorderSide(color: theme.colorScheme.outlineVariant)),
+      child: Padding(
+        padding: const EdgeInsets.all(4),
+        child: Row(
+          children: [
+            IconButton(constraints: target, onPressed: () => _changeDay(-1), icon: const Icon(Icons.chevron_left), tooltip: 'Día anterior'),
+            Expanded(
+              child: Semantics(
+                liveRegion: true,
+                child: Text(isToday ? 'Hoy ($_date)' : _date, textAlign: TextAlign.center, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+              ),
+            ),
+            IconButton(constraints: target, onPressed: () => _changeDay(1), icon: const Icon(Icons.chevron_right), tooltip: 'Día siguiente'),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _sectionTitle(String title, {String? semanticsLabel}) {
+    return Semantics(
+      container: true,
+      header: true,
+      excludeSemantics: true,
+      label: semanticsLabel ?? title,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
+        child: Text(title, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+      ),
+    );
+  }
+
+  // Lo que oye el lector de pantalla al llegar al resumen: las cifras del día de una vez
+  String _summaryLabel(DayMeals data, int? goal) {
+    final macros = dayMacros(data);
+    final kcal = '${formatKcal(data.totalCalories)} kcal${goal == null ? '' : ' de ${formatKcal(goal)}'}';
+    return 'Resumen del día: $kcal. Proteína ${formatGrams(macros.protein)} gramos, '
+        'Hidratos ${formatGrams(macros.carbs)} gramos, Grasas ${formatGrams(macros.fat)} gramos';
+  }
+
+  // La tarjeta principal: anillo de kcal y, dentro, las barras de macros
+  Widget _summaryCard(DayMeals data, int? goal) {
+    final theme = Theme.of(context);
+
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.only(top: 16),
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: MealsRing(eaten: data.totalCalories, goal: goal),
+            ),
+            if (data.meals.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text('Total del día: ${data.totalCalories} kcal', style: theme.textTheme.bodySmall),
+            ],
+            // Compacto, para que las franjas y los botones de apuntar queden a mano
+            if (data.meals.isEmpty)
+              const ListTile(
+                leading: Icon(Icons.restaurant_outlined),
+                title: Text('Todavía no has apuntado nada este día'),
+                subtitle: Text('Apunta tu primera comida con el + de una franja o con Apuntar comida.'),
+              ),
+            const Divider(height: 24),
+            // Sin borde ni fondo propios, para que no haya una tarjeta dentro de otra.
+            // Un día sin comidas sale a 0 g, y las comidas sin macros no inventan valores
+            Theme(
+              data: theme.copyWith(cardTheme: const CardThemeData(color: Colors.transparent, elevation: 0, margin: EdgeInsets.zero)),
+              child: MacrosCard(macros: dayMacros(data)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // El resumen del día, las cuatro franjas y Repetir de ayer
   List<Widget> _summary() {
     final goal = context.read<AuthProvider>().user?.calorieGoal;
     final data = _data;
@@ -981,16 +1063,10 @@ class _MealsScreenState extends State<MealsScreen> {
       if (_loadingDay)
         const Center(child: StateView.loading())
       else if (data != null) ...[
-        Center(child: MealsRing(eaten: data.totalCalories, goal: goal)),
-        const SizedBox(height: 4),
-        if (data.meals.isNotEmpty) Center(child: Text('Total del día: ${data.totalCalories} kcal', style: Theme.of(context).textTheme.bodySmall)),
-        if (data.meals.isEmpty)
-          const Center(child: StateView.empty(title: 'Todavía no has apuntado nada este día')),
-        const SizedBox(height: 12),
-        // Los macros del día junto al anillo. Un día sin comidas sale a 0 g, y las comidas sin
-        // macros no inventan valores
-        MacrosCard(macros: dayMacros(data)),
+        _sectionTitle('Resumen del día', semanticsLabel: _summaryLabel(data, goal)),
+        _summaryCard(data, goal),
         const SizedBox(height: 16),
+        _sectionTitle('Comidas del día'),
         for (final time in slotOrder)
           MealSlotCard(
             time: time,
@@ -1005,8 +1081,8 @@ class _MealsScreenState extends State<MealsScreen> {
         icon: const Icon(Icons.replay),
         label: Text(isToday ? 'Repetir de ayer' : 'Repetir del día anterior'),
       ),
-      if (_info != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_info!)),
-      if (_error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
+      if (_info != null) Padding(padding: const EdgeInsets.only(top: 8), child: Semantics(liveRegion: true, child: Text(_info!))),
+      if (_error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Semantics(liveRegion: true, child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)))),
       const SizedBox(height: 8),
       Text('Las kcal son aproximadas.', style: Theme.of(context).textTheme.bodySmall),
     ];
