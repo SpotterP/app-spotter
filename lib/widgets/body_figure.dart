@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:path_drawing/path_drawing.dart';
 
@@ -197,6 +198,26 @@ class _BodySide extends StatelessWidget {
   final String? selectedId;
   final ValueChanged<String>? onMuscleTap;
 
+  // Lo que dice el lector de pantalla de esta vista: qué músculos hay en cada estado
+  String _summary(BodyShapes shapes) {
+    final title = view == BodyView.front ? 'Figura del cuerpo de frente' : 'Figura del cuerpo de espalda';
+    List<String> names(bool Function(int level) test) =>
+        [for (final m in bodyMuscles.values) if (shapes.muscles.containsKey(m.id) && test(levels[m.id] ?? 0)) m.name];
+
+    if (mode == BodyFigureMode.trained) {
+      final marked = names((l) => l > 0);
+      return marked.isEmpty ? '$title. Ningún músculo marcado.' : '$title. Músculos marcados: ${marked.join(', ')}.';
+    }
+
+    final groups = [
+      ('Cargados', names((l) => l == 1)),
+      ('Casi recuperados', names((l) => l == 2)),
+      ('Recuperados', names((l) => l >= 3)),
+    ];
+    final parts = [for (final (label, list) in groups) if (list.isNotEmpty) '$label: ${list.join(', ')}.'];
+    return parts.isEmpty ? '$title. Sin datos de recuperación.' : '$title. ${parts.join(' ')}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = BodyFigureColors.of(context);
@@ -216,16 +237,21 @@ class _BodySide extends StatelessWidget {
               final scale = box.maxWidth / bodyViewBox.width;
 
               return Semantics(
-                label: view == BodyView.front ? 'Figura del cuerpo de frente' : 'Figura del cuerpo de espalda',
+                container: true,
+                explicitChildNodes: true,
+                label: _summary(shapes),
+                hint: onMuscleTap == null ? null : 'Toca un músculo para ver sus detalles',
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
+                  // El lector de pantalla no tiene coordenadas: activa los nodos por músculo del pintor
+                  excludeFromSemantics: true,
                   onTapUp: (details) {
                     final id = shapes.muscleAt(details.localPosition / scale);
                     if (id != null) onMuscleTap?.call(id);
                   },
                   child: CustomPaint(
                     size: Size.infinite,
-                    painter: _BodyPainter(shapes: shapes, levels: levels, selectedId: selectedId, colors: colors, mode: mode),
+                    painter: _BodyPainter(shapes: shapes, levels: levels, selectedId: selectedId, colors: colors, mode: mode, onMuscleTap: onMuscleTap),
                   ),
                 ),
               );
@@ -238,7 +264,9 @@ class _BodySide extends StatelessWidget {
 }
 
 class _BodyPainter extends CustomPainter {
-  _BodyPainter({required this.shapes, required this.levels, required this.selectedId, required this.colors, required this.mode});
+  _BodyPainter({required this.shapes, required this.levels, required this.selectedId, required this.colors, required this.mode, required this.onMuscleTap});
+
+  final ValueChanged<String>? onMuscleTap;
 
   final BodyShapes shapes;
   final Map<String, int> levels;
@@ -285,6 +313,40 @@ class _BodyPainter extends CustomPainter {
 
     canvas.drawPath(shapes.detail, _stroke(colors.edge, 0.8));
   }
+
+  String _muscleState(int level) {
+    if (mode == BodyFigureMode.trained) return level > 0 ? 'marcado' : 'sin marcar';
+    return switch (level) { <= 0 => 'sin datos', 1 => 'cargado', 2 => 'casi recuperado', _ => 'recuperado' };
+  }
+
+  // Un nodo activable por músculo, solo si la figura se puede tocar
+  @override
+  SemanticsBuilderCallback? get semanticsBuilder {
+    final onTap = onMuscleTap;
+    if (onTap == null) return null;
+
+    return (size) {
+      final scale = size.width / bodyViewBox.width;
+      return [
+        for (final entry in shapes.muscles.entries)
+          if (bodyMuscles[entry.key] case final muscle?)
+            CustomPainterSemantics(
+              key: ValueKey(entry.key),
+              rect: Rect.fromPoints(entry.value.getBounds().topLeft * scale, entry.value.getBounds().bottomRight * scale),
+              properties: SemanticsProperties(
+                label: '${muscle.name}, ${_muscleState(levels[entry.key] ?? 0)}',
+                textDirection: TextDirection.ltr,
+                button: true,
+                selected: entry.key == selectedId,
+                onTap: () => onTap(entry.key),
+              ),
+            ),
+      ];
+    };
+  }
+
+  @override
+  bool shouldRebuildSemantics(_BodyPainter old) => true;
 
   @override
   bool shouldRepaint(_BodyPainter old) =>

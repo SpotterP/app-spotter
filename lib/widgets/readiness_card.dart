@@ -143,6 +143,8 @@ class _ReadinessCardState extends State<ReadinessCard> {
     final color = _levelColor(context, r.level);
     final proposal = r.recommendation;
     final canPropose = r.level != null && proposal != null && proposal != 'MAINTAIN';
+    // El ánimo ya apuntado hoy vuelve de la API como una de las señales
+    final savedMood = r.signals.where((s) => s.key == 'mood').firstOrNull?.value.toInt();
 
     return [
       Row(
@@ -183,7 +185,22 @@ class _ReadinessCardState extends State<ReadinessCard> {
         spacing: 6,
         children: [
           for (var mood = 1; mood <= 5; mood++)
-            ActionChip(key: ValueKey('mood-$mood'), label: Text('$mood'), tooltip: 'Ánimo $mood de 5', onPressed: () => _save(mood: mood)),
+            Semantics(
+              container: true,
+              excludeSemantics: true,
+              button: true,
+              selected: mood == savedMood,
+              label: 'Ánimo $mood de 5',
+              onTap: () => _save(mood: mood),
+              child: ActionChip(
+                key: ValueKey('mood-$mood'),
+                label: Text('$mood'),
+                tooltip: 'Ánimo $mood de 5',
+                materialTapTargetSize: MaterialTapTargetSize.padded,
+                visualDensity: VisualDensity.standard,
+                onPressed: () => _save(mood: mood),
+              ),
+            ),
         ],
       ),
       const SizedBox(height: 4),
