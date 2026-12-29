@@ -22,6 +22,7 @@ import '../widgets/macros_card.dart';
 import '../widgets/meal_slot_card.dart';
 import '../widgets/meals_ring.dart';
 import '../widgets/state_view.dart';
+import '../widgets/voice_dot_waveform.dart';
 import 'add_meal_screen.dart';
 
 // Los estados de la grabación por audio: parado, grabando, subiendo el archivo y con la estimación lista
@@ -757,8 +758,13 @@ class _MealsScreenState extends State<MealsScreen> {
                 padding: const EdgeInsets.all(12),
                 child: Row(
                   children: [
-                    Icon(Icons.mic, color: Theme.of(context).colorScheme.error),
-                    const SizedBox(width: 8),
+                    VoiceDotWaveform(
+                      active: true,
+                      width: 44,
+                      height: 22,
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                    const SizedBox(width: 10),
                     const Expanded(child: Text('Grabando… cuando termines, toca el botón de parar')),
                     TextButton(onPressed: _cancelAudio, child: const Text('Cancelar')),
                   ],
