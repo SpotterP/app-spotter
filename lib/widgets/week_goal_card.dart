@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
 import '../utils/streak_pet.dart';
 import 'mascot_art.dart';
+import 'tick_ring_gauge.dart';
 
 // "Esta semana: 2 de 4": los entrenos de la semana frente al objetivo, con la mascota y la racha,
 // una barra de segmentos (un trozo por entreno del objetivo, amarillo los hechos) y el enlace "Cambiar".
@@ -79,28 +80,51 @@ class _WeekGoalCardState extends State<WeekGoalCard> {
               ],
             ),
             const SizedBox(height: 8),
-            ExcludeSemantics(
-              child: Row(
-                children: [
-                  for (var i = 0; i < widget.goal; i++) ...[
-                    if (i > 0) const SizedBox(width: 6),
-                    Expanded(
-                      child: Container(
-                        key: Key('goal-segment-$i'),
-                        height: 8,
-                        decoration: BoxDecoration(color: i < widget.done ? scheme.primary : scheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(4)),
+            Row(
+              children: [
+                ExcludeSemantics(
+                  child: TickRingGauge(
+                    value: widget.goal > 0 ? widget.done / widget.goal : 0.0,
+                    valueText: '${widget.done}/${widget.goal}',
+                    size: 56,
+                    strokeWidth: 5,
+                    tickCount: 24,
+                    tickLength: 3,
+                    progressColor: scheme.primary,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      ExcludeSemantics(
+                        child: Row(
+                          children: [
+                            for (var i = 0; i < widget.goal; i++) ...[
+                              if (i > 0) const SizedBox(width: 6),
+                              Expanded(
+                                child: Container(
+                                  key: Key('goal-segment-$i'),
+                                  height: 8,
+                                  decoration: BoxDecoration(color: i < widget.done ? scheme.primary : scheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(4)),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              widget.weeklyStreak == 0
-                  ? 'Cumple tu objetivo esta semana para que nazca tu mascota'
-                  : 'Racha de ${widget.weeklyStreak} ${widget.weeklyStreak == 1 ? 'semana' : 'semanas'} · tu mascota es una monada: ${petSpeciesNames[species]}, ${petNames[stage]}',
-              style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+                      const SizedBox(height: 8),
+                      Text(
+                        widget.weeklyStreak == 0
+                            ? 'Cumple tu objetivo esta semana para que nazca tu mascota'
+                            : 'Racha de ${widget.weeklyStreak} ${widget.weeklyStreak == 1 ? 'semana' : 'semanas'} · tu mascota es una monada: ${petSpeciesNames[species]}, ${petNames[stage]}',
+                        style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ],
         ),
