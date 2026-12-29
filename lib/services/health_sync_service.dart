@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'health_platform_adapter.dart';
@@ -124,14 +123,13 @@ class HealthSyncService {
     }
   }
 
-  // Si se puede leer el descanso. De momento solo en Android (Health Connect)
+  // Si se puede leer el descanso
   Future<RestAccess> restAccess() => _restAccess(() => _adapter.hasRestPermission());
 
   // Pide permiso para leer el sueño y el HRV
   Future<RestAccess> requestRest() => _restAccess(() => _adapter.requestRestPermission());
 
   Future<RestAccess> _restAccess(Future<bool> Function() allowed) async {
-    if (defaultTargetPlatform != TargetPlatform.android) return RestAccess.unavailable;
     if (await _availability() != HealthAvailability.available) return RestAccess.unavailable;
     try {
       return await allowed() ? RestAccess.allowed : RestAccess.notAllowed;
@@ -156,18 +154,19 @@ class HealthSyncService {
   // Las horas dormidas, sin los ratos despierto. Si dos apps guardan la misma noche (reloj y móvil)
   // no se suman: se queda la que más horas tiene
   double? _hoursSlept(List<SleepPiece> pieces) {
-    final minutes = <String, int>{};
+    // En segundos: Apple Salud guarda muchos trozos cortos y redondear cada uno a minutos quitaría sueño
+    final seconds = <String, int>{};
     for (final p in pieces.where((p) => !p.awake)) {
-      minutes[p.app] = (minutes[p.app] ?? 0) + p.end.difference(p.start).inMinutes;
+      seconds[p.app] = (seconds[p.app] ?? 0) + p.end.difference(p.start).inSeconds;
     }
-    for (final p in pieces.where((p) => p.awake && minutes.containsKey(p.app))) {
-      minutes[p.app] = minutes[p.app]! - p.end.difference(p.start).inMinutes;
+    for (final p in pieces.where((p) => p.awake && seconds.containsKey(p.app))) {
+      seconds[p.app] = seconds[p.app]! - p.end.difference(p.start).inSeconds;
     }
 
-    final best = minutes.values.fold(0, (a, b) => a > b ? a : b);
+    final best = seconds.values.fold(0, (a, b) => a > b ? a : b);
     if (best == 0) return null;
     // Con un decimal, que es como se enseña
-    return (best / 6).round() / 10;
+    return (best / 360).round() / 10;
   }
 }
 
