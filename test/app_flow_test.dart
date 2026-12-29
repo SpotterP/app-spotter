@@ -2,8 +2,10 @@
 // tiene el resto de la app). Se silencia aquí para que este test no sume incidencias nuevas.
 // ignore_for_file: deprecated_member_use
 
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:app_spotter/config/environment.dart';
 import 'package:app_spotter/main.dart';
 import 'package:app_spotter/models/workout.dart';
 import 'package:app_spotter/providers/auth_provider.dart';
@@ -160,6 +162,44 @@ void main() {
   // Una sesión nueva, como cuando se abre la app: con la API en memoria o con la de verdad
   AuthProvider newAuth() =>
       _e2e ? AuthProvider() : AuthProvider(httpRequest: fakeApi);
+
+  // Con la API de verdad, Pierna solo sale en "Hoy toca" los días que dice el seed: se añade el de hoy
+  Future<void> setPiernaToday() async {
+    final client = HttpClient();
+
+    Future<dynamic> send(String method, String path, {Object? body, String? token}) async {
+      final request = await client.openUrl(method, Uri.parse('${Environment.apiUrl}$path'));
+      request.headers.contentType = ContentType.json;
+      request.headers.set('X-Client', 'mobile');
+      if (token != null) request.headers.set('Authorization', 'Bearer $token');
+      if (body != null) request.write(jsonEncode(body));
+      final response = await request.close();
+      final text = await utf8.decodeStream(response);
+      if (response.statusCode >= 400) throw StateError('$method $path: ${response.statusCode} $text');
+      return jsonDecode(text);
+    }
+
+    final token = (await send('POST', '/auth/login', body: {'email': 'user@example.com', 'password': 'seminari7'}))['token'] as String;
+    final today = weekDays[DateTime.now().weekday - 1].$1;
+    final workouts = (await send('GET', '/users/me/workouts', token: token))['workouts'] as List;
+
+    for (final workout in workouts) {
+      // Hoy solo tiene que tocar Pierna
+      final days = [
+        for (final day in workout['days'] as List)
+          if (day != today) day,
+        if (workout['name'] == 'Pierna') today,
+      ];
+      await send('PUT', '/users/me/workouts/${workout['_id']}', token: token, body: {'name': workout['name'], 'days': days});
+    }
+    client.close();
+  }
+
+  setUpAll(() async {
+    if (!_e2e) return;
+    HttpOverrides.global = null;
+    await setPiernaToday();
+  });
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
