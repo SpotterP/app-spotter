@@ -11,17 +11,19 @@ class ReadinessService {
     return Readiness.fromJson(Map<String, dynamic>.from(data['readiness'] as Map));
   }
 
-  // POST /users/me/readiness/signals. Guarda el ánimo (1 a 5) y/o las horas de sueño de un día, con fuente manual.
+  // POST /users/me/readiness/signals. Guarda el ánimo (1 a 5), las horas de sueño y/o el HRV de un día.
+  // source dice de dónde vienen: MANUAL o HEALTH_CONNECT.
   // Si ya había datos de ese día se actualizan solo los que se mandan
-  static Future<void> saveSignals(AuthProvider auth, String date, {int? mood, double? sleepHours}) async {
+  static Future<void> saveSignals(AuthProvider auth, String date, {int? mood, double? sleepHours, int? hrvMs, String source = 'MANUAL'}) async {
     await auth.authorizedRequest(
       '/users/me/readiness/signals',
       method: 'POST',
       body: {
         'date': date,
-        'source': 'MANUAL',
+        'source': source,
         if (mood != null) 'mood': mood,
         if (sleepHours != null) 'sleepHours': sleepHours,
+        if (hrvMs != null) 'hrvMs': hrvMs,
       },
     );
   }

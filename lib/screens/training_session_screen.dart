@@ -429,7 +429,7 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
                 children: [
                   // La readiness solo al empezar un entrenamiento nuevo, no al continuar un borrador
                   if (widget.draft == null)
-                    ReadinessCard(canAdjust: _exercises.any((e) => e.plannedSets != null), onApply: _applyReadiness),
+                    ReadinessCard(canAdjust: _exercises.any((e) => e.plannedSets != null), onApply: _applyReadiness, healthService: _health),
                   // Sin ejercicios no hay nada que contar ni figura: solo el aviso
                   if (_exercises.isEmpty) const Text('Entrenamiento vacío. Añade el primer ejercicio.') else SessionProgressHeader(progress: progress),
                   if (record != null && RecordBanner.textFor(record) != _closedRecord)

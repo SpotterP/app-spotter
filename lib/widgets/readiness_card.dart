@@ -4,20 +4,25 @@ import 'package:provider/provider.dart';
 import '../models/progress.dart';
 import '../models/readiness.dart';
 import '../providers/auth_provider.dart';
+import '../services/health_sync_service.dart';
 import '../services/readiness_service.dart';
 import '../theme/app_colors.dart';
+import '../utils/meal_math.dart';
 
 // La tarjeta de "Readiness" al empezar a entrenar: una señal verde, amarilla o roja con una explicación
 // breve, los datos que la han provocado y una propuesta de intensidad que Marta acepta o no.
 // Si faltan datos, o la API no responde, lo dice y no bloquea nada: puede entrenar igualmente.
 // Marta puede apuntar aquí cómo se siente (ánimo de 1 a 5) y las horas que ha dormido.
+// En Android, si da permiso, el sueño y el HRV de anoche se leen de Health Connect.
 class ReadinessCard extends StatefulWidget {
   // Si el entrenamiento tiene series previstas que se puedan ajustar. Sin ellas solo se informa
   final bool canAdjust;
   // Se llama al aceptar la propuesta (REDUCE o INCREASE_MODERATE)
   final ValueChanged<String> onApply;
+  // El servicio que lee la app de salud. Por defecto, el real; los tests ponen uno falso
+  final HealthSyncService? healthService;
 
-  const ReadinessCard({super.key, required this.canAdjust, required this.onApply});
+  const ReadinessCard({super.key, required this.canAdjust, required this.onApply, this.healthService});
 
   @override
   State<ReadinessCard> createState() => _ReadinessCardState();
@@ -30,6 +35,10 @@ class _ReadinessCardState extends State<ReadinessCard> {
   // 'applied' al aceptar la propuesta y 'kept' al elegir seguir con el plan. null si aún no ha decidido
   String? _decision;
   String? _saveError;
+  late final HealthSyncService _health = widget.healthService ?? HealthSyncService();
+  // Si se puede leer el sueño y el HRV del móvil, y lo que ha pasado al importarlos
+  RestAccess _access = RestAccess.unavailable;
+  String? _importNotice;
   final _sleep = TextEditingController();
 
   String get _today => localDay(DateTime.now());
@@ -37,7 +46,57 @@ class _ReadinessCardState extends State<ReadinessCard> {
   @override
   void initState() {
     super.initState();
-    _load();
+    _start();
+  }
+
+  Future<void> _start() async {
+    await _load();
+    final access = await _health.restAccess();
+    if (!mounted) return;
+    setState(() => _access = access);
+    if (access == RestAccess.allowed) await _import();
+  }
+
+  // Marta pulsa el botón: se le pide el permiso y, si lo da, se importa la última noche
+  Future<void> _askPermission() async {
+    final access = await _health.requestRest();
+    if (!mounted) return;
+    setState(() {
+      _access = access;
+      _importNotice = access == RestAccess.allowed ? null : 'No has dado permiso para leer tu descanso. Puedes apuntar tus horas a mano.';
+    });
+    if (access == RestAccess.allowed) await _import();
+  }
+
+  bool get _needsSleep => _readiness?.missing.contains('sleep') ?? false;
+  bool get _needsHrv => _readiness?.missing.contains('hrv') ?? false;
+
+  // Trae de Health Connect el sueño y el HRV de anoche. Solo lo que falte hoy, para no cambiar
+  // lo que Marta haya apuntado a mano
+  Future<void> _import() async {
+    if (!_needsSleep && !_needsHrv) return;
+    final auth = context.read<AuthProvider>();
+
+    try {
+      final night = await _health.lastNight(DateTime.now());
+      final sleep = _needsSleep ? night.sleepHours : null;
+      final hrv = _needsHrv ? night.hrvMs : null;
+      final found = [if (sleep != null) '${formatGrams(sleep)} h de sueño', if (hrv != null) 'HRV de $hrv ms'];
+      final notFound = [if (_needsSleep && sleep == null) 'sueño', if (_needsHrv && hrv == null) 'HRV'];
+
+      if (found.isNotEmpty) await ReadinessService.saveSignals(auth, _today, sleepHours: sleep, hrvMs: hrv, source: 'HEALTH_CONNECT');
+      if (!mounted) return;
+      setState(() {
+        _importNotice = [
+          if (found.isNotEmpty) 'Importado de Health Connect: ${found.join(' y ')}.',
+          if (notFound.isNotEmpty) 'Health Connect no tiene ${notFound.join(' ni ')} de anoche.',
+        ].join(' ');
+      });
+      if (found.isNotEmpty) await _load();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _importNotice = 'No se ha podido importar tu descanso de Health Connect. Puedes apuntar tus horas a mano.');
+    }
   }
 
   @override
@@ -130,7 +189,7 @@ class _ReadinessCardState extends State<ReadinessCard> {
               const Row(children: [SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)), SizedBox(width: 12), Expanded(child: Text('Calculando tu readiness…'))])
             else if (_failed || _readiness == null) ...[
               const Text('No se pudo calcular tu readiness. Puedes empezar igualmente.'),
-              TextButton(onPressed: _load, child: const Text('Reintentar')),
+              TextButton(onPressed: _start, child: const Text('Reintentar')),
             ] else
               ..._content(context, _readiness!, scheme),
           ],
@@ -202,6 +261,13 @@ class _ReadinessCardState extends State<ReadinessCard> {
           OutlinedButton(onPressed: _saveSleep, child: const Text('Guardar')),
         ],
       ),
+      if (_access == RestAccess.notAllowed && (_needsSleep || _needsHrv))
+        TextButton.icon(
+          onPressed: _askPermission,
+          icon: const Icon(Icons.bedtime_outlined),
+          label: const Text('Importar sueño y HRV de Health Connect'),
+        ),
+      if (_importNotice != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(_importNotice!, style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant))),
       if (_saveError != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(_saveError!, style: TextStyle(color: scheme.error, fontSize: 13))),
       if (canPropose && widget.canAdjust) ...[
         const Divider(height: 24),

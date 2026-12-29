@@ -68,6 +68,19 @@ class FakeHealthAdapter implements HealthPlatformAdapter {
     writes.add((title: title, start: start, end: end));
     return true;
   }
+
+  // El descanso se prueba en health_rest_test.dart
+  @override
+  Future<bool> hasRestPermission() async => false;
+
+  @override
+  Future<bool> requestRestPermission() async => false;
+
+  @override
+  Future<List<SleepPiece>> readSleep(DateTime from, DateTime to) async => [];
+
+  @override
+  Future<List<double>> readHrv(DateTime from, DateTime to) async => [];
 }
 
 // Un entreno de 65 minutos, el 28 de diciembre por la tarde

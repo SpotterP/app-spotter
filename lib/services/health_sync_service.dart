@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'health_platform_adapter.dart';
@@ -32,6 +33,17 @@ class HealthStatus {
   final bool connected;
 
   const HealthStatus({required this.availability, required this.connected});
+}
+
+// Si Spotter puede leer el sueño y el HRV de este móvil
+enum RestAccess { unavailable, notAllowed, allowed }
+
+// El descanso de la última noche. Lo que no hay se queda a null: no se inventa ningún valor
+class NightRest {
+  final double? sleepHours;
+  final int? hrvMs;
+
+  const NightRest({this.sleepHours, this.hrvMs});
 }
 
 // Conecta Spotter con Health Connect (Android) o Apple Salud (iPhone).
@@ -110,6 +122,52 @@ class HealthSyncService {
     } catch (_) {
       return HealthSyncResult.failed;
     }
+  }
+
+  // Si se puede leer el descanso. De momento solo en Android (Health Connect)
+  Future<RestAccess> restAccess() => _restAccess(() => _adapter.hasRestPermission());
+
+  // Pide permiso para leer el sueño y el HRV
+  Future<RestAccess> requestRest() => _restAccess(() => _adapter.requestRestPermission());
+
+  Future<RestAccess> _restAccess(Future<bool> Function() allowed) async {
+    if (defaultTargetPlatform != TargetPlatform.android) return RestAccess.unavailable;
+    if (await _availability() != HealthAvailability.available) return RestAccess.unavailable;
+    try {
+      return await allowed() ? RestAccess.allowed : RestAccess.notAllowed;
+    } catch (_) {
+      return RestAccess.notAllowed;
+    }
+  }
+
+  // Lee solo la última noche: desde ayer a las 18:00 hasta hoy a las 12:00, para no contar las siestas
+  Future<NightRest> lastNight(DateTime now) async {
+    final from = DateTime(now.year, now.month, now.day - 1, 18);
+    final noon = DateTime(now.year, now.month, now.day, 12);
+    final to = now.isBefore(noon) ? now : noon;
+
+    final hrv = await _adapter.readHrv(from, to);
+    return NightRest(
+      sleepHours: _hoursSlept(await _adapter.readSleep(from, to)),
+      hrvMs: hrv.isEmpty ? null : (hrv.reduce((a, b) => a + b) / hrv.length).round(),
+    );
+  }
+
+  // Las horas dormidas, sin los ratos despierto. Si dos apps guardan la misma noche (reloj y móvil)
+  // no se suman: se queda la que más horas tiene
+  double? _hoursSlept(List<SleepPiece> pieces) {
+    final minutes = <String, int>{};
+    for (final p in pieces.where((p) => !p.awake)) {
+      minutes[p.app] = (minutes[p.app] ?? 0) + p.end.difference(p.start).inMinutes;
+    }
+    for (final p in pieces.where((p) => p.awake && minutes.containsKey(p.app))) {
+      minutes[p.app] = minutes[p.app]! - p.end.difference(p.start).inMinutes;
+    }
+
+    final best = minutes.values.fold(0, (a, b) => a > b ? a : b);
+    if (best == 0) return null;
+    // Con un decimal, que es como se enseña
+    return (best / 6).round() / 10;
   }
 }
 
