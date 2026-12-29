@@ -143,6 +143,7 @@ void main() {
 
     expect(find.byType(BodyWeightCard), findsOneWidget);
     expect(find.byType(BodyMeasurementsCard), findsOneWidget);
+    expect(find.text('Pulsaciones'), findsOneWidget);
     expect(find.text('Fotos de progreso'), findsOneWidget);
   });
 

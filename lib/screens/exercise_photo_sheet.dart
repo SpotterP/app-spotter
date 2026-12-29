@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
@@ -8,6 +9,7 @@ import '../providers/auth_provider.dart';
 import '../services/exercise_service.dart';
 import '../services/http_client.dart';
 import '../services/meal_photo_picker.dart';
+import '../utils/camera_permission.dart';
 
 // Cómo se elige la foto (con la cámara o de la galería). Los tests ponen la suya, igual que el
 // picker de la comida
@@ -104,15 +106,29 @@ class _ExerciseFromPhotoSheetState extends State<_ExerciseFromPhotoSheet> {
   // el mismo origen al probar con otra foto
   bool _lastFromCamera = true;
 
-  // Error de red o del servicio: se reenvía la misma foto que ya está guardada
-  void _retry() => _analyze();
+  // Error de red o del servicio: se reenvía la misma foto que ya está guardada.
+  // Si no hay foto (no se pudo abrir la cámara), se vuelve a intentar abrir
+  void _retry() => _photo == null ? _pick(camera: _lastFromCamera) : _analyze();
 
   // La foto no se reconoce: se vuelve a abrir el selector (cámara o galería, lo último que se usó)
   void _anotherPhoto() => _pick(camera: _lastFromCamera);
 
   // Abre la cámara o la galería, manda la foto al endpoint de propuestas y enseña lo que salga
   Future<void> _pick({required bool camera}) async {
-    final photo = await widget.pick(camera: camera);
+    final PickedMealPhoto? photo;
+    try {
+      photo = await widget.pick(camera: camera);
+    } on PlatformException catch (e) {
+      // Por ejemplo, si no ha dado permiso para la cámara
+      if (!mounted) return;
+      setState(() {
+        _error = photoPickError(e);
+        _errorStatus = null;
+        _photo = null;
+        _lastFromCamera = camera;
+      });
+      return;
+    }
     // Cerró sin elegir foto: no pasa nada y no se crea nada
     if (photo == null || !mounted) return;
 
