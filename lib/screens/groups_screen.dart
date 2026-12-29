@@ -25,7 +25,6 @@ class _GroupsScreenState extends State<GroupsScreen> {
 
   GroupsData? _data;
   DateTime? _date;
-  // Mis rutinas, para elegir la del grupo (opcional)
   List<Workout> _workouts = [];
   String? _workoutId;
   bool _loading = true;
@@ -52,7 +51,8 @@ class _GroupsScreenState extends State<GroupsScreen> {
     super.dispose();
   }
 
-  String _message(Object e, String fallback) => e is ApiException ? e.message : fallback;
+  String _message(Object e, String fallback) =>
+      e is ApiException ? e.message : fallback;
 
   Future<void> _load() async {
     final auth = context.read<AuthProvider>();
@@ -100,7 +100,6 @@ class _GroupsScreenState extends State<GroupsScreen> {
 
   Future<void> _create() async {
     final name = _nameController.text.trim();
-    // Sin nombre no se crea, pero se avisa (antes no pasaba nada)
     if (name.isEmpty) {
       setState(() => _error = 'Escribe un nombre para el grupo');
       return;
@@ -139,7 +138,8 @@ class _GroupsScreenState extends State<GroupsScreen> {
       await _load();
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = _message(e, 'No se ha podido aceptar la invitación'));
+      setState(
+          () => _error = _message(e, 'No se ha podido aceptar la invitación'));
     }
   }
 
@@ -151,13 +151,15 @@ class _GroupsScreenState extends State<GroupsScreen> {
       await _load();
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = _message(e, 'No se ha podido rechazar la invitación'));
+      setState(
+          () => _error = _message(e, 'No se ha podido rechazar la invitación'));
     }
   }
 
-  // al volver del grupo se refresca la lista por si lo han borrado o mehan echado
+  // al volver del grupo se refresca la lista por si lo han borrado o me han echado
   Future<void> _open(Group group) async {
-    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => GroupScreen(groupId: group.id)));
+    await Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => GroupScreen(groupId: group.id)));
     if (mounted) await _load();
   }
 
@@ -183,9 +185,12 @@ class _GroupsScreenState extends State<GroupsScreen> {
             isExpanded: true,
             hint: const Text('Rutina del grupo (opcional)'),
             items: [
-              const DropdownMenuItem<String?>(value: null, child: Text('Rutina del grupo: sin rutina')),
+              const DropdownMenuItem<String?>(
+                  value: null, child: Text('Rutina del grupo: sin rutina')),
               for (final workout in _workouts)
-                DropdownMenuItem<String?>(value: workout.id, child: Text('Rutina del grupo: ${workout.name}')),
+                DropdownMenuItem<String?>(
+                    value: workout.id,
+                    child: Text('Rutina del grupo: ${workout.name}')),
             ],
             onChanged: (value) => setState(() => _workoutId = value),
           ),
@@ -196,7 +201,9 @@ class _GroupsScreenState extends State<GroupsScreen> {
                 child: OutlinedButton.icon(
                   onPressed: _pickDate,
                   icon: const Icon(Icons.calendar_today_outlined),
-                  label: Text(_date == null ? 'Día (opcional)' : DateFormat('dd/MM/yyyy').format(_date!)),
+                  label: Text(_date == null
+                      ? 'Día (opcional)'
+                      : DateFormat('dd/MM/yyyy').format(_date!)),
                 ),
               ),
               const SizedBox(width: 8),
@@ -213,7 +220,8 @@ class _GroupsScreenState extends State<GroupsScreen> {
           const SizedBox(height: 24),
           if (_loading)
             const Center(child: StateView.loading())
-          else if (data != null) ..._lists(data),
+          else if (data != null)
+            ..._lists(data),
         ],
       ),
     );
@@ -234,13 +242,20 @@ class _GroupsScreenState extends State<GroupsScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(group.name, style: theme.textTheme.titleSmall),
-                  Text('de ${group.owner.name}', style: theme.textTheme.bodySmall),
+                  Text('de ${group.owner.name}',
+                      style: theme.textTheme.bodySmall),
                   const SizedBox(height: 8),
                   Row(
                     children: [
-                      Expanded(child: OutlinedButton(onPressed: () => _reject(group), child: const Text('Rechazar'))),
+                      Expanded(
+                          child: OutlinedButton(
+                              onPressed: () => _reject(group),
+                              child: const Text('Rechazar'))),
                       const SizedBox(width: 8),
-                      Expanded(child: FilledButton(onPressed: () => _accept(group), child: const Text('Aceptar'))),
+                      Expanded(
+                          child: FilledButton(
+                              onPressed: () => _accept(group),
+                              child: const Text('Aceptar'))),
                     ],
                   ),
                 ],

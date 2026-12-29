@@ -57,7 +57,8 @@ class _GroupScreenState extends State<GroupScreen> {
     super.dispose();
   }
 
-  String _message(Object e, String fallback) => e is ApiException ? e.message : fallback;
+  String _message(Object e, String fallback) =>
+      e is ApiException ? e.message : fallback;
 
   // añade un mensaje si no estaba ya (puede llegar por el socket y por la respuesta del POST)
   void _addMessage(GroupMessage message) {
@@ -99,7 +100,8 @@ class _GroupScreenState extends State<GroupScreen> {
   }
 
   Future<void> _invite() async {
-    final username = _inviteController.text.trim().replaceFirst('@', '').toLowerCase();
+    final username =
+        _inviteController.text.trim().replaceFirst('@', '').toLowerCase();
     if (username.isEmpty) return;
 
     final auth = context.read<AuthProvider>();
@@ -127,7 +129,8 @@ class _GroupScreenState extends State<GroupScreen> {
     final auth = context.read<AuthProvider>();
 
     try {
-      final message = await GroupService.sendMessage(auth, widget.groupId, text);
+      final message =
+          await GroupService.sendMessage(auth, widget.groupId, text);
       if (!mounted) return;
       _messageController.clear();
       _addMessage(message);
@@ -136,7 +139,6 @@ class _GroupScreenState extends State<GroupScreen> {
       setState(() => _error = _message(e, 'No se ha podido enviar el mensaje'));
     }
   }
-
 
   Future<void> _removeMember(String memberId) async {
     final auth = context.read<AuthProvider>();
@@ -156,10 +158,15 @@ class _GroupScreenState extends State<GroupScreen> {
       context: context,
       builder: (_) => AlertDialog(
         title: const Text('Borrar grupo'),
-        content: const Text('¿Quieres borrar el grupo? También se borra el chat.'),
+        content:
+            const Text('¿Quieres borrar el grupo? También se borra el chat.'),
         actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancelar')),
-          TextButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Borrar')),
+          TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Cancelar')),
+          TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Borrar')),
         ],
       ),
     );
@@ -177,10 +184,6 @@ class _GroupScreenState extends State<GroupScreen> {
     }
   }
 
-
-
-
-
   @override
   Widget build(BuildContext context) {
     final group = _group;
@@ -192,7 +195,11 @@ class _GroupScreenState extends State<GroupScreen> {
       appBar: AppBar(
         title: Text(group?.name ?? 'Grupo'),
         actions: [
-          if (isOwner) IconButton(onPressed: _delete, icon: const Icon(Icons.delete_outline), tooltip: 'Borrar grupo'),
+          if (isOwner)
+            IconButton(
+                onPressed: _delete,
+                icon: const Icon(Icons.delete_outline),
+                tooltip: 'Borrar grupo'),
         ],
       ),
       body: _loading
@@ -208,11 +215,10 @@ class _GroupScreenState extends State<GroupScreen> {
                     ),
                     if (_error != null) ...[
                       const SizedBox(height: 8),
-                      Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
+                      Text(_error!,
+                          style: TextStyle(color: theme.colorScheme.error)),
                     ],
                     const SizedBox(height: 16),
-
-                    // TODO: mas adelante poner boton para copiar esta rutina a mis rutinas
                     if (group.workout != null) ...[
                       Card(
                         margin: EdgeInsets.zero,
@@ -221,17 +227,18 @@ class _GroupScreenState extends State<GroupScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('Rutina del grupo: ${group.workout!.name}', style: theme.textTheme.titleMedium),
+                              Text('Rutina del grupo: ${group.workout!.name}',
+                                  style: theme.textTheme.titleMedium),
                               const SizedBox(height: 8),
                               for (final exercise in group.workout!.exercises)
-                                Text('${exercise.name} · ${exercise.sets} × ${exercise.reps}'),
+                                Text(
+                                    '${exercise.name} · ${exercise.sets} × ${exercise.reps}'),
                             ],
                           ),
                         ),
                       ),
                       const SizedBox(height: 16),
                     ],
-
                     Text('Miembros', style: theme.textTheme.titleLarge),
                     const SizedBox(height: 8),
                     Card(
@@ -242,11 +249,14 @@ class _GroupScreenState extends State<GroupScreen> {
                             ListTile(
                               leading: FriendAvatar(name: member.name),
                               title: Text(member.name),
-                              subtitle: member.username != null ? Text('@${member.username}') : null,
+                              subtitle: member.username != null
+                                  ? Text('@${member.username}')
+                                  : null,
                               trailing: isOwner && member.id != group.owner.id
                                   ? IconButton(
                                       onPressed: () => _removeMember(member.id),
-                                      icon: const Icon(Icons.person_remove_outlined),
+                                      icon: const Icon(
+                                          Icons.person_remove_outlined),
                                       tooltip: 'Quitar',
                                     )
                                   : null,
@@ -260,7 +270,6 @@ class _GroupScreenState extends State<GroupScreen> {
                         ],
                       ),
                     ),
-
                     if (isOwner) ...[
                       const SizedBox(height: 12),
                       Row(
@@ -270,7 +279,8 @@ class _GroupScreenState extends State<GroupScreen> {
                               controller: _inviteController,
                               autocorrect: false,
                               onSubmitted: (_) => _invite(),
-                              decoration: const InputDecoration(hintText: 'Invitar por @usuario'),
+                              decoration: const InputDecoration(
+                                  hintText: 'Invitar por @usuario'),
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -283,11 +293,12 @@ class _GroupScreenState extends State<GroupScreen> {
                       ),
                     ],
                     const SizedBox(height: 24),
-
                     Row(
                       children: [
-                        Expanded(child: Text('Chat', style: theme.textTheme.titleLarge)),
-                        // Recarga los miembros, el chat y tambien las graficas (por si ha entrado alguien nuevo)
+                        Expanded(
+                            child: Text('Chat',
+                                style: theme.textTheme.titleLarge)),
+                        // tambien recarga las graficas, por si ha entrado alguien nuevo
                         IconButton(
                           onPressed: () {
                             _load();
@@ -305,7 +316,8 @@ class _GroupScreenState extends State<GroupScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            if (_messages.isEmpty) const Text('Todavía no hay mensajes'),
+                            if (_messages.isEmpty)
+                              const Text('Todavía no hay mensajes'),
                             for (final message in _messages)
                               Padding(
                                 padding: const EdgeInsets.only(bottom: 8),
@@ -327,10 +339,15 @@ class _GroupScreenState extends State<GroupScreen> {
                                     controller: _messageController,
                                     maxLength: 500,
                                     onSubmitted: (_) => _send(),
-                                    decoration: const InputDecoration(hintText: 'Escribe un mensaje', counterText: ''),
+                                    decoration: const InputDecoration(
+                                        hintText: 'Escribe un mensaje',
+                                        counterText: ''),
                                   ),
                                 ),
-                                IconButton(onPressed: _send, icon: const Icon(Icons.send_outlined), tooltip: 'Enviar'),
+                                IconButton(
+                                    onPressed: _send,
+                                    icon: const Icon(Icons.send_outlined),
+                                    tooltip: 'Enviar'),
                               ],
                             ),
                           ],
@@ -338,8 +355,8 @@ class _GroupScreenState extends State<GroupScreen> {
                       ),
                     ),
                     const SizedBox(height: 24),
-
-                    Text('Gráficas del grupo', style: theme.textTheme.titleLarge),
+                    Text('Gráficas del grupo',
+                        style: theme.textTheme.titleLarge),
                     const SizedBox(height: 8),
                     SegmentedButton<int>(
                       showSelectedIcon: false,
@@ -355,14 +372,17 @@ class _GroupScreenState extends State<GroupScreen> {
                     ),
                     const SizedBox(height: 16),
                     if (_stats != null) ...[
-                      Text('Volumen del grupo por músculo', style: theme.textTheme.titleSmall),
+                      Text('Volumen del grupo por músculo',
+                          style: theme.textTheme.titleSmall),
                       const SizedBox(height: 8),
                       ..._bars(_stats!.muscles, true),
                       const SizedBox(height: 16),
-                      Text('Volumen de cada miembro', style: theme.textTheme.titleSmall),
+                      Text('Volumen de cada miembro',
+                          style: theme.textTheme.titleSmall),
                       const SizedBox(height: 8),
                       ..._bars(_stats!.members, false),
-                      Text('Volumen en kg (repeticiones × peso)', style: theme.textTheme.bodySmall),
+                      Text('Volumen en kg (repeticiones × peso)',
+                          style: theme.textTheme.bodySmall),
                     ],
                   ],
                 ),
@@ -386,7 +406,9 @@ class _GroupScreenState extends State<GroupScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(muscles ? (categoryNames[item.label] ?? item.label) : item.label),
+                  Text(muscles
+                      ? (categoryNames[item.label] ?? item.label)
+                      : item.label),
                   Text('${item.volume.round()} kg'),
                 ],
               ),
@@ -397,7 +419,8 @@ class _GroupScreenState extends State<GroupScreen> {
                   widthFactor: (item.volume / maxVal).clamp(0.0, 1.0),
                   child: Container(
                     height: 10,
-                    decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(6)),
+                    decoration: BoxDecoration(
+                        color: color, borderRadius: BorderRadius.circular(6)),
                   ),
                 ),
               ),
