@@ -8,6 +8,9 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <!-- Health Connect: escribir los entrenamientos terminados en la app de salud del móvil -->
     <uses-permission android:name="android.permission.health.WRITE_EXERCISE"/>
+    <!-- Health Connect: leer el sueño y el HRV de la última noche para la readiness -->
+    <uses-permission android:name="android.permission.health.READ_SLEEP"/>
+    <uses-permission android:name="android.permission.health.READ_HEART_RATE_VARIABILITY"/>
     <application
         android:usesCleartextTraffic="true"
         android:label="Spotter"
@@ -34,7 +37,7 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
-            <!-- Health Connect: la pantalla de permisos que enseña por qué Spotter pide los entrenamientos -->
+            <!-- Health Connect: la pantalla de permisos que enseña por qué Spotter pide estos permisos -->
             <intent-filter>
                 <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
             </intent-filter>

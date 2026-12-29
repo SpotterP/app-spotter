@@ -12,7 +12,18 @@ enum HealthAvailability {
   unsupported,
 }
 
-// Lo que Spotter necesita del móvil para enviar entrenamientos a la app de salud.
+// Un trozo de la noche que ha guardado una app: una sesión de sueño entera o un rato despierto dentro de ella
+class SleepPiece {
+  // La app que lo guardó (la del reloj, la del móvil...)
+  final String app;
+  final DateTime start;
+  final DateTime end;
+  final bool awake;
+
+  const SleepPiece({required this.app, required this.start, required this.end, this.awake = false});
+}
+
+// Lo que Spotter necesita del móvil para enviar entrenamientos a la app de salud y leer el descanso.
 // La app usa la versión de verdad (HealthPackageAdapter); los tests usan una falsa.
 abstract class HealthPlatformAdapter {
   // Dice si la app de salud está lista en este móvil
@@ -23,6 +34,18 @@ abstract class HealthPlatformAdapter {
 
   // Guarda un entrenamiento de fuerza con su título, hora de inicio y hora de fin. true si se guardó
   Future<bool> writeStrengthWorkout({required String title, required DateTime start, required DateTime end});
+
+  // Dice si hay permiso para leer el sueño o el HRV (basta con uno de los dos). No pregunta nada
+  Future<bool> hasRestPermission();
+
+  // Pide permiso para leer el sueño y el HRV. true si la persona da alguno
+  Future<bool> requestRestPermission();
+
+  // El sueño que empieza entre esas dos horas
+  Future<List<SleepPiece>> readSleep(DateTime from, DateTime to);
+
+  // Las mediciones de HRV (en milisegundos) entre esas dos horas
+  Future<List<double>> readHrv(DateTime from, DateTime to);
 }
 
 // La versión de verdad: habla con Health Connect en Android y con HealthKit (Apple Salud) en iPhone
@@ -73,5 +96,41 @@ class HealthPackageAdapter implements HealthPlatformAdapter {
       end: end,
       title: title,
     );
+  }
+
+  // Los ratos despierto que Health Connect guarda dentro de una noche
+  static const _awakeTypes = [HealthDataType.SLEEP_AWAKE, HealthDataType.SLEEP_AWAKE_IN_BED, HealthDataType.SLEEP_OUT_OF_BED];
+
+  @override
+  Future<bool> hasRestPermission() async {
+    await _configure();
+    return await _health.hasPermissions([HealthDataType.SLEEP_SESSION]) == true ||
+        await _health.hasPermissions([HealthDataType.HEART_RATE_VARIABILITY_RMSSD]) == true;
+  }
+
+  @override
+  Future<bool> requestRestPermission() async {
+    await _configure();
+    await _health.requestAuthorization([HealthDataType.SLEEP_SESSION, HealthDataType.HEART_RATE_VARIABILITY_RMSSD]);
+    return hasRestPermission();
+  }
+
+  @override
+  Future<List<SleepPiece>> readSleep(DateTime from, DateTime to) async {
+    await _configure();
+    final points = await _health.getHealthDataFromTypes(types: [HealthDataType.SLEEP_SESSION, ..._awakeTypes], startTime: from, endTime: to);
+    return [
+      for (final p in points) SleepPiece(app: p.sourceName, start: p.dateFrom, end: p.dateTo, awake: _awakeTypes.contains(p.type)),
+    ];
+  }
+
+  @override
+  Future<List<double>> readHrv(DateTime from, DateTime to) async {
+    await _configure();
+    final points = await _health.getHealthDataFromTypes(types: [HealthDataType.HEART_RATE_VARIABILITY_RMSSD], startTime: from, endTime: to);
+    return [
+      for (final p in points)
+        if (p.value case NumericHealthValue(:final numericValue)) numericValue.toDouble(),
+    ];
   }
 }
