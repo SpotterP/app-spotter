@@ -20,7 +20,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 // la API es una falsa que recuerda si la cuenta está conectada.
 
 const _authorizeUrl =
-    'https://www.strava.com/oauth/authorize?client_id=123456&redirect_uri=https%3A%2F%2Fspotter.example&response_type=code&scope=activity%3Awrite%2Cprofile%3Aread_all&approval_prompt=auto';
+    'https://www.strava.com/oauth/authorize?client_id=123456&redirect_uri=https%3A%2F%2Fspotter.example&response_type=code&scope=activity%3Awrite%2Cactivity%3Aread&approval_prompt=auto';
 
 // La API de Strava que ve la app: GET, POST (conectar) y DELETE (desconectar) en /users/me/strava
 class FakeStravaApi {
@@ -56,13 +56,13 @@ class FakeStravaApi {
 // Un navegador falso que vuelve a Spotter con el código, como haría Strava
 Future<String> stravaAccepts(String url, String scheme) async {
   final state = Uri.parse(url).queryParameters['state'];
-  return 'spotter://strava-callback?state=$state&code=codigo-marta';
+  return 'spotter://localhost/strava-callback?state=$state&code=codigo-marta';
 }
 
 // Un navegador falso en el que la persona cancela el permiso: Strava vuelve con access_denied
 Future<String> stravaDenies(String url, String scheme) async {
   final state = Uri.parse(url).queryParameters['state'];
-  return 'spotter://strava-callback?error=access_denied&state=$state';
+  return 'spotter://localhost/strava-callback?error=access_denied&state=$state';
 }
 
 // Un navegador falso que se cierra sin volver a Spotter
@@ -137,14 +137,14 @@ void main() {
   });
 
   group('la vuelta por Strava', () {
-    test('la url de Strava vuelve a la app (spotter://strava-callback) y lleva un state nuevo', () {
+    test('la url de Strava vuelve a la app (spotter://localhost/strava-callback) y lleva un state nuevo', () {
       final url = Uri.parse(StravaService.buildAuthorizeUrl(_authorizeUrl, 'estado-1'));
 
-      expect(url.queryParameters['redirect_uri'], 'spotter://strava-callback');
+      expect(url.queryParameters['redirect_uri'], 'spotter://localhost/strava-callback');
       expect(url.queryParameters['state'], 'estado-1');
       // El resto de la url (cliente y permisos) se queda igual
       expect(url.queryParameters['client_id'], '123456');
-      expect(url.queryParameters['scope'], 'activity:write,profile:read_all');
+      expect(url.queryParameters['scope'], 'activity:write,activity:read');
       expect(url.host, 'www.strava.com');
     });
 
@@ -157,7 +157,7 @@ void main() {
       });
 
       expect(code, 'codigo-marta');
-      expect(opened.queryParameters['redirect_uri'], 'spotter://strava-callback');
+      expect(opened.queryParameters['redirect_uri'], 'spotter://localhost/strava-callback');
     });
 
     test('cerrar el navegador sin volver devuelve null (cancelado, sin error)', () async {
@@ -171,7 +171,7 @@ void main() {
     test('si el state no es el que salió de Spotter, falla (no es de esta conexión)', () async {
       await expectLater(
         StravaService.askForCode(_authorizeUrl,
-            browser: (url, scheme) async => 'spotter://strava-callback?code=abc&state=otro'),
+            browser: (url, scheme) async => 'spotter://localhost/strava-callback?code=abc&state=otro'),
         throwsA(isA<FormatException>()),
       );
     });
@@ -180,7 +180,7 @@ void main() {
       await expectLater(
         StravaService.askForCode(_authorizeUrl, browser: (url, scheme) async {
           final state = Uri.parse(url).queryParameters['state'];
-          return 'spotter://strava-callback?state=$state';
+          return 'spotter://localhost/strava-callback?state=$state';
         }),
         throwsA(isA<FormatException>()),
       );

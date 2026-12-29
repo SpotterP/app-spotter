@@ -11,9 +11,10 @@ import '../providers/auth_provider.dart';
 // Los tests lo cambian por uno falso
 typedef StravaBrowser = Future<String> Function(String url, String callbackScheme);
 
-// La app se llama spotter:// (igual que en Keycloak) y la vuelta de Strava es spotter://strava-callback
+// La app se llama spotter:// (igual que en Keycloak). Strava solo deja un dominio de vuelta por aplicación,
+// el de la web, pero localhost está siempre permitido: por eso la vuelta es spotter://localhost/...
 const stravaCallbackScheme = 'spotter';
-const stravaRedirectUri = 'spotter://strava-callback';
+const stravaRedirectUri = 'spotter://localhost/strava-callback';
 
 Future<String> _openBrowser(String url, String callbackScheme) =>
     FlutterWebAuth2.authenticate(url: url, callbackUrlScheme: callbackScheme);
