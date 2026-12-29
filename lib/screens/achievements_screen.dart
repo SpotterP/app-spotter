@@ -6,7 +6,7 @@ import '../models/progress.dart';
 import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
 import '../services/progress_service.dart';
-import '../theme/app_colors.dart';
+import '../widgets/medal_badge.dart';
 
 // Pantalla "Logros": por cada ejercicio que ha hecho, las medallas de peso conseguidas con su fecha
 // y cuánto falta para la siguiente (GET /users/me/achievements)
@@ -94,21 +94,43 @@ class _AchievementsScreenState extends State<AchievementsScreen> {
             else
               for (final milestone in item.unlocked)
                 Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  padding: const EdgeInsets.symmetric(vertical: 4),
                   child: Row(
                     children: [
-                      const Icon(Icons.emoji_events, color: AppColors.spot, size: 20),
-                      const SizedBox(width: 8),
+                      MedalBadge(
+                        tier: MedalBadge.tierForWeight(milestone.weight),
+                        shape: MedalBadge.shapeForTier(MedalBadge.tierForWeight(milestone.weight)),
+                        size: 32,
+                        semanticLabel: 'Medalla desbloqueada de ${formatWeight(milestone.weight)} kg',
+                      ),
+                      const SizedBox(width: 10),
                       Expanded(child: Text('${formatWeight(milestone.weight)} kg')),
                       Text(formatDate(milestone.date), style: TextStyle(color: scheme.onSurfaceVariant)),
                     ],
                   ),
                 ),
             const SizedBox(height: 8),
-            Text(
-              item.next == null ? 'Los tienes todos' : 'Siguiente: ${formatWeight(item.next!)} kg',
-              style: const TextStyle(fontWeight: FontWeight.w600),
-            ),
+            if (item.next == null)
+              const Text('Los tienes todos', style: TextStyle(fontWeight: FontWeight.w600))
+            else
+              Row(
+                children: [
+                  MedalBadge(
+                    tier: MedalBadge.tierForWeight(item.next!),
+                    shape: MedalBadge.shapeForTier(MedalBadge.tierForWeight(item.next!)),
+                    locked: true,
+                    size: 24,
+                    semanticLabel: 'Medalla bloqueada de ${formatWeight(item.next!)} kg',
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Siguiente: ${formatWeight(item.next!)} kg',
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ],
+              ),
           ],
         ),
       ),
