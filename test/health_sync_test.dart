@@ -306,13 +306,15 @@ void main() {
 
     testWidgets('en iPhone se llama Apple Salud; si no está disponible, lo dice', (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-      addTearDown(() => debugDefaultTargetPlatformOverride = null);
       adapter.deviceAvailability = HealthAvailability.unsupported;
       await pumpCard(tester);
 
       expect(find.text('Apple Salud'), findsOneWidget);
       expect(find.textContaining('no está disponible'), findsOneWidget);
       expect(find.text('Conectar'), findsNothing);
+
+      // Se restablece aquí y no en addTearDown, que corre cuando Flutter ya lo ha comprobado
+      debugDefaultTargetPlatformOverride = null;
     });
   });
 
