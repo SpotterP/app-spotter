@@ -141,7 +141,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with: { channel: stable, cache: true }
       - run: flutter pub get
-      - run: flutter build ios --simulator --debug --dart-define=API_URL="${{ vars.API_URL }}"
+      - run: flutter build ios --simulator --debug --dart-define=API_URL="${{ vars.API_URL }}" --dart-define=KEYCLOAK_URL="${{ vars.KEYCLOAK_URL }}"
       - run: cd build/ios/iphonesimulator && zip -qry ../../../app-simulator.zip Runner.app
       - uses: actions/upload-artifact@v7
         with:
