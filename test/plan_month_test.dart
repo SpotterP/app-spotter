@@ -76,8 +76,8 @@ void main() {
     phone = FakeNotifier();
   });
 
-  Future<void> openMonth(WidgetTester tester) async {
-    tester.view.physicalSize = const Size(390, 2400);
+  Future<void> openPlan(WidgetTester tester, {Size size = const Size(390, 2400)}) async {
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
@@ -92,7 +92,7 @@ void main() {
         puts.add(List<String>.from(body!['days'] as List));
         workouts.first['days'] = puts.last;
       }
-      return {'workouts': workouts, 'workout': workouts.first};
+      return {'workouts': workouts, 'workout': workouts.isEmpty ? null : workouts.first};
     });
     auth.user = User(id: 'u1', name: 'Marta', email: 'marta@example.com', role: 'USER');
     auth.token = 't';
@@ -103,6 +103,10 @@ void main() {
       child: MaterialApp(theme: AppTheme.dark(), home: Scaffold(body: PlanScreen(reminders: ReminderService(phone)))),
     ));
     await tester.pumpAndSettle();
+  }
+
+  Future<void> openMonth(WidgetTester tester, {Size size = const Size(390, 2400)}) async {
+    await openPlan(tester, size: size);
     await tester.tap(find.text('Mes'));
     await tester.pumpAndSettle();
   }
@@ -256,4 +260,56 @@ void main() {
     // El panel y las rutinas siguen ahí
     expect(find.text('Asignar rutina'), findsOneWidget);
   });
+
+  testWidgets('Plan dice que es calendario y rutinas, y sus secciones son cabeceras', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await openPlan(tester);
+
+    expect(find.text('Calendario y rutinas'), findsOneWidget);
+    for (final title in [find.text('PLAN'), find.textContaining('Semana del'), find.text('TUS RUTINAS')]) {
+      expect(tester.getSemantics(title), containsSemantics(isHeader: true));
+    }
+    semantics.dispose();
+  });
+
+  testWidgets('Nueva rutina está en la cabecera de la sección, antes de las tarjetas', (tester) async {
+    await openPlan(tester);
+
+    final button = find.ancestor(of: find.text('Nueva rutina'), matching: find.bySubtype<OutlinedButton>());
+    expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
+    expect(tester.getTopLeft(button).dy, lessThan(tester.getTopLeft(find.text('PIERNA')).dy));
+  });
+
+  testWidgets('el atajo Ir a mis rutinas baja hasta la sección de rutinas', (tester) async {
+    await openPlan(tester, size: const Size(390, 500));
+    final before = tester.getTopLeft(find.text('TUS RUTINAS')).dy;
+
+    await tester.tap(find.text('Ir a mis rutinas (1)'));
+    await tester.pumpAndSettle();
+
+    expect(tester.getTopLeft(find.text('TUS RUTINAS')).dy, lessThan(before - 50));
+  });
+
+  testWidgets('sin rutinas no hay atajo a las rutinas', (tester) async {
+    workouts = [];
+    await openPlan(tester);
+
+    expect(find.textContaining('Ir a mis rutinas'), findsNothing);
+  });
+
+  for (final month in [false, true]) {
+    testWidgets('con el texto a 1.5x Plan no desborda en ${month ? 'Mes' : 'Semana'}', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      workouts = [pierna(days: [weekdayKey(today.weekday)])..['name'] = 'Día de hombro y brazos'];
+
+      if (month) {
+        await openMonth(tester, size: const Size(360, 2400));
+      } else {
+        await openPlan(tester, size: const Size(360, 2400));
+      }
+
+      expect(tester.takeException(), isNull);
+    });
+  }
 }
