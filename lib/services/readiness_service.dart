@@ -12,7 +12,7 @@ class ReadinessService {
   }
 
   // POST /users/me/readiness/signals. Guarda el ánimo (1 a 5), las horas de sueño y/o el HRV de un día.
-  // source dice de dónde vienen: MANUAL o HEALTH_CONNECT.
+  // source dice de dónde vienen: MANUAL, HEALTH_CONNECT o APPLE_HEALTH.
   // Si ya había datos de ese día se actualizan solo los que se mandan
   static Future<void> saveSignals(AuthProvider auth, String date, {int? mood, double? sleepHours, int? hrvMs, String source = 'MANUAL'}) async {
     await auth.authorizedRequest(
