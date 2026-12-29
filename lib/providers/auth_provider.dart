@@ -107,6 +107,8 @@ class AuthProvider extends ChangeNotifier {
     } on FormatException catch (e) {
       // La API ha contestado sin algún campo del usuario: se avisa con el campo por su nombre
       error = e.message.toString();
+    } catch (_) {
+      error = 'No se ha podido iniciar sesión';
     }
 
     loading = false;
@@ -149,6 +151,8 @@ class AuthProvider extends ChangeNotifier {
       error = e.message;
     } on FormatException catch (e) {
       error = e.message.toString();
+    } catch (_) {
+      error = 'No se ha podido entrar con Keycloak';
     }
 
     loading = false;
@@ -186,7 +190,11 @@ class AuthProvider extends ChangeNotifier {
 
     final prefs = await SharedPreferences.getInstance();
     await _storage.write(key: 'token', value: session.token);
-    await _storage.write(key: 'refreshToken', value: session.refreshToken);
+    if (session.refreshToken != null) {
+      await _storage.write(key: 'refreshToken', value: session.refreshToken);
+    } else {
+      await _storage.delete(key: 'refreshToken');
+    }
     await prefs.setString('user', jsonEncode(session.user.toJson()));
 
     loading = false;

@@ -151,5 +151,50 @@ void main() {
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getString('user'), isNull);
     });
+
+    test('un login sin refreshToken (como en web) entra igual y limpia el estado de carga', () async {
+      SharedPreferences.setMockInitialValues({});
+      FlutterSecureStorage.setMockInitialValues({'refreshToken': 'viejo'});
+
+      final auth = AuthProvider(
+        httpRequest: (path, {method = 'GET', body, token}) async {
+          if (path == '/auth/login') {
+            return {
+              'token': 'token-web',
+              'user': {'_id': 'u1', 'name': 'Ana', 'email': 'ana@example.com', 'role': 'USER'},
+            };
+          }
+          return null;
+        },
+      );
+
+      final entro = await auth.login('ana@example.com', 'secreta');
+
+      expect(entro, isTrue);
+      expect(auth.isLoggedIn, isTrue);
+      expect(auth.loading, isFalse);
+      expect(auth.error, isNull);
+      expect(auth.token, 'token-web');
+      expect(auth.refreshToken, isNull);
+      expect(await storage.read(key: 'token'), 'token-web');
+      expect(await storage.read(key: 'refreshToken'), isNull);
+    });
+
+    test('un error inesperado al iniciar sesión no deja el botón cargando', () async {
+      SharedPreferences.setMockInitialValues({});
+      FlutterSecureStorage.setMockInitialValues({});
+
+      final auth = AuthProvider(
+        httpRequest: (path, {method = 'GET', body, token}) async {
+          throw StateError('fallo inesperado');
+        },
+      );
+
+      final entro = await auth.login('ana@example.com', 'secreta');
+
+      expect(entro, isFalse);
+      expect(auth.loading, isFalse);
+      expect(auth.error, isNotNull);
+    });
   });
 }
