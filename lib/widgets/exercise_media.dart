@@ -55,7 +55,10 @@ class ExerciseMedia extends StatelessWidget {
           // así la ficha no se queda en blanco con un GIF pesado
           frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
             if (wasSynchronouslyLoaded || frame != null) return child;
-            return _frame(context, child: const CircularProgressIndicator());
+            return Semantics(
+              container: true,
+              child: _frame(context, child: CircularProgressIndicator(semanticsLabel: 'Cargando imagen de ${exercise.displayName()}')),
+            );
           },
           errorBuilder: (context, error, stackTrace) => _placeholder(context),
         ),
@@ -65,17 +68,22 @@ class ExerciseMedia extends StatelessWidget {
 
   // El hueco: el nombre del ejercicio sobre un fondo suave
   Widget _placeholder(BuildContext context) {
-    return SizedBox(
-      height: height,
-      width: double.infinity,
-      child: _frame(
-        context,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Text(
-            exercise.displayName(),
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.titleMedium,
+    return Semantics(
+      container: true,
+      excludeSemantics: true,
+      label: 'Sin imagen de ${exercise.displayName()}',
+      child: SizedBox(
+        height: height,
+        width: double.infinity,
+        child: _frame(
+          context,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(
+              exercise.displayName(),
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
           ),
         ),
       ),
@@ -171,21 +179,29 @@ class _ExerciseThumbnailState extends State<ExerciseThumbnail> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final frame = _firstFrame;
+    // Fondo claro en los dos temas, para que los dibujos con fondo transparente se sigan viendo
+    final backdrop = Theme.of(context).brightness == Brightness.dark ? scheme.onSurface : scheme.surface;
+    final name = widget.exercise.displayName();
 
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(8),
-      child: Container(
-        width: widget.size,
-        height: widget.size,
-        color: frame != null ? Colors.white : scheme.surfaceContainerHighest,
-        alignment: Alignment.center,
-        child: frame != null
-            ? RawImage(image: frame.image, width: widget.size, height: widget.size, fit: BoxFit.cover)
-            : Icon(
-                Icons.fitness_center,
-                size: widget.size * 0.48,
-                color: _failed ? scheme.onSurfaceVariant : scheme.onSurfaceVariant.withValues(alpha: 0.7),
-              ),
+    return Semantics(
+      container: true,
+      image: true,
+      label: frame != null ? 'Imagen de $name' : 'Sin imagen de $name',
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          width: widget.size,
+          height: widget.size,
+          color: frame != null ? backdrop : scheme.surfaceContainerHighest,
+          alignment: Alignment.center,
+          child: frame != null
+              ? RawImage(image: frame.image, width: widget.size, height: widget.size, fit: BoxFit.cover)
+              : Icon(
+                  Icons.fitness_center,
+                  size: widget.size * 0.48,
+                  color: _failed ? scheme.onSurfaceVariant : scheme.onSurfaceVariant.withValues(alpha: 0.7),
+                ),
+        ),
       ),
     );
   }

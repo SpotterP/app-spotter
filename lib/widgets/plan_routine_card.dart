@@ -64,59 +64,62 @@ class PlanRoutineCard extends StatelessWidget {
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.symmetric(vertical: 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox(
-                  width: 100,
-                  child: BodyFigure(levels: muscleLevels({for (final g in groups) g: 3}), maxWidth: 48, showLabels: false),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: 100,
+                    child: BodyFigure(levels: muscleLevels({for (final g in groups) g: 3}), maxWidth: 48, showLabels: false),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(workout.name.toUpperCase(), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
+                        Text(summary, style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [for (final m in muscles) Chip(visualDensity: VisualDensity.compact, label: Text(m, style: const TextStyle(fontSize: 12)))],
+                        ),
+                      ],
+                    ),
+                  ),
+                  Column(
                     children: [
-                      Text(workout.name.toUpperCase(), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
-                      Text(summary, style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [for (final m in muscles) Chip(visualDensity: VisualDensity.compact, label: Text(m, style: const TextStyle(fontSize: 12)))],
+                      IconButton.filledTonal(
+                        tooltip: 'Empezar rutina',
+                        onPressed: workout.exercises.isEmpty ? null : onStart,
+                        icon: const Icon(Icons.play_arrow_outlined),
+                        style: IconButton.styleFrom(backgroundColor: scheme.primary.withValues(alpha: 0.16), foregroundColor: scheme.primary),
+                      ),
+                      // El lápiz abre un menú con Editar y Borrar
+                      PopupMenuButton<String>(
+                        tooltip: 'Opciones de la rutina',
+                        icon: const Icon(Icons.edit_outlined, size: 20),
+                        onSelected: (choice) => choice == 'edit' ? onEdit() : onDelete(),
+                        itemBuilder: (_) => const [
+                          PopupMenuItem(value: 'edit', child: Text('Editar')),
+                          PopupMenuItem(value: 'delete', child: Text('Borrar')),
+                        ],
                       ),
                     ],
                   ),
-                ),
-                Column(
-                  children: [
-                    IconButton.filledTonal(
-                      tooltip: 'Empezar rutina',
-                      onPressed: workout.exercises.isEmpty ? null : onStart,
-                      icon: const Icon(Icons.play_arrow_outlined),
-                      style: IconButton.styleFrom(backgroundColor: scheme.primary.withValues(alpha: 0.16), foregroundColor: scheme.primary),
-                    ),
-                    // El lápiz abre un menú con Editar y Borrar
-                    PopupMenuButton<String>(
-                      tooltip: 'Opciones de la rutina',
-                      icon: const Icon(Icons.edit_outlined, size: 20),
-                      onSelected: (choice) => choice == 'edit' ? onEdit() : onDelete(),
-                      itemBuilder: (_) => const [
-                        PopupMenuItem(value: 'edit', child: Text('Editar')),
-                        PopupMenuItem(value: 'delete', child: Text('Borrar')),
-                      ],
-                    ),
-                  ],
-                ),
-              ],
+                ],
+              ),
             ),
-            const SizedBox(height: 12),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [for (var i = 0; i < 7; i++) _dayCircle(context, i)],
+            const SizedBox(height: 6),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Row(children: [for (var i = 0; i < 7; i++) Expanded(child: _dayCircle(context, i))]),
             ),
           ],
         ),
@@ -131,22 +134,33 @@ class PlanRoutineCard extends StatelessWidget {
     final on = workout.days.contains(key);
 
     return Semantics(
+      container: true,
+      excludeSemantics: true,
       button: true,
       selected: on,
       label: weekDays[i].$2,
+      onTap: () => onToggleDay(key),
       child: InkResponse(
         key: Key('${workout.name}-$key'),
         onTap: () => onToggleDay(key),
-        radius: 22,
-        child: Container(
-          width: 36,
-          height: 36,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(color: on ? scheme.primary : scheme.outlineVariant, width: on ? 2 : 1),
+        radius: 24,
+        child: SizedBox(
+          height: 48,
+          child: Center(
+            child: Container(
+              width: 36,
+              height: 36,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: on ? scheme.primary : scheme.outlineVariant, width: on ? 2 : 1),
+              ),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(dayLetters[i], style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: on ? scheme.primary : scheme.onSurfaceVariant)),
+              ),
+            ),
           ),
-          child: Text(dayLetters[i], style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: on ? scheme.primary : scheme.onSurfaceVariant)),
         ),
       ),
     );
