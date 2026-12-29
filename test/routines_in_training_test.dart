@@ -235,7 +235,7 @@ void main() {
 
     var previous = 0.0;
     for (final title in ['Hoy', 'Tu semana', '¿Cómo te encuentras hoy?', 'Accesos rápidos']) {
-      expect(tester.getSemantics(find.text(title)), containsSemantics(isHeader: true), reason: title);
+      expect(tester.getSemantics(find.text(title)), isSemantics(isHeader: true), reason: title);
       final top = tester.getTopLeft(find.text(title)).dy;
       expect(top, greaterThan(previous), reason: title);
       previous = top;

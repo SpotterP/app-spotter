@@ -110,7 +110,6 @@ void main() {
     testWidgets('los botones -15 s y +15 s ajustan el descanso en marcha', (tester) async {
       final timer = RestTimer()..select(const Duration(seconds: 90));
       timer.start();
-      addTearDown(timer.dispose);
 
       await tester.pumpWidget(MaterialApp(home: Scaffold(body: RestTimerPanel(timer: timer))));
 
@@ -121,6 +120,10 @@ void main() {
       await tester.tap(find.text('+15 s'));
       await tester.pump();
       expect(timer.remaining.inSeconds, inInclusiveRange(89, 90));
+
+      // Se libera aquí y no en addTearDown, que corre cuando ya se han comprobado los timers
+      await tester.pumpWidget(const SizedBox());
+      timer.dispose();
     });
   });
 }
