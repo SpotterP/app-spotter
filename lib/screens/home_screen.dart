@@ -121,16 +121,37 @@ class _HomeScreenState extends State<HomeScreen> {
               child: const TrainingBar(key: ValueKey<bool>(true)),
             ),
           ),
-          NavigationBar(
-            selectedIndex: _index,
-            onDestinationSelected: (i) => setState(() => _index = i),
-            destinations: const [
-              NavigationDestination(icon: Icon(Icons.fitness_center_outlined), selectedIcon: Icon(Icons.fitness_center), label: 'Entrenar', tooltip: 'Entrenar: lo que toca hoy'),
-              NavigationDestination(icon: Icon(Icons.calendar_month_outlined), selectedIcon: Icon(Icons.calendar_month), label: 'Plan', tooltip: 'Plan: rutinas y calendario'),
-              NavigationDestination(icon: Icon(Icons.bar_chart_outlined), selectedIcon: Icon(Icons.bar_chart), label: 'Progreso', tooltip: 'Progreso: tu evolución y logros'),
-              NavigationDestination(icon: Icon(Icons.restaurant_outlined), selectedIcon: Icon(Icons.restaurant), label: 'Comidas', tooltip: 'Comidas: calorías y macros del día'),
-              NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Perfil', tooltip: 'Perfil: tu cuenta y ajustes'),
-            ],
+          // Barra de navegación compacta (62 pt de contenido): la barra Material por
+          // defecto mide 80 y además sumaba el SafeArea inferior (34 pt en los iPhone
+          // con indicador de inicio), dejando una banda gris vacía de más de 110 pt.
+          // El padding inferior de abajo deja solo 12 pt de holgura sobre el indicador
+          // de inicio (clamp 0..24), y el ColoredBox pinta el fondo de la barra hasta
+          // el borde inferior de la pantalla para que no quede ninguna franja negra.
+          // removeTop y removeBottom neutralizan el SafeArea interno de la
+          // NavigationBar, que sino también consume el inset superior (59 pt) y
+          // vuelve a hinchar la barra.
+          ColoredBox(
+            color: Theme.of(context).navigationBarTheme.backgroundColor ?? Theme.of(context).colorScheme.surfaceContainerLow,
+            child: Padding(
+              padding: EdgeInsets.only(bottom: (MediaQuery.paddingOf(context).bottom - 12).clamp(0.0, 24.0)),
+              child: MediaQuery.removePadding(
+                context: context,
+                removeTop: true,
+                removeBottom: true,
+                child: NavigationBar(
+                  height: 62,
+                  selectedIndex: _index,
+                  onDestinationSelected: (i) => setState(() => _index = i),
+                  destinations: const [
+                    NavigationDestination(icon: Icon(Icons.fitness_center_outlined), selectedIcon: Icon(Icons.fitness_center), label: 'Entrenar', tooltip: 'Entrenar: lo que toca hoy'),
+                    NavigationDestination(icon: Icon(Icons.calendar_month_outlined), selectedIcon: Icon(Icons.calendar_month), label: 'Plan', tooltip: 'Plan: rutinas y calendario'),
+                    NavigationDestination(icon: Icon(Icons.bar_chart_outlined), selectedIcon: Icon(Icons.bar_chart), label: 'Progreso', tooltip: 'Progreso: tu evolución y logros'),
+                    NavigationDestination(icon: Icon(Icons.restaurant_outlined), selectedIcon: Icon(Icons.restaurant), label: 'Comidas', tooltip: 'Comidas: calorías y macros del día'),
+                    NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Perfil', tooltip: 'Perfil: tu cuenta y ajustes'),
+                  ],
+                ),
+              ),
+            ),
           ),
         ],
       ),

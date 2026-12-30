@@ -296,13 +296,16 @@ class _PlanScreenState extends State<PlanScreen> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
 
-    return SafeArea(
-      bottom: false,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+    // Sin SafeArea exterior: en los iPhone con notch (padding.top 59) dejaba una
+    // banda muerta arriba. El inset superior va al padding del encabezado, y el
+    // borde inferior ya lo gestiona la barra de navegación de HomeScreen.
+    final topInset = MediaQuery.paddingOf(context).top;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: EdgeInsets.fromLTRB(16, topInset + 12, 16, 0),
             child: Row(
               children: [
                 Expanded(
@@ -349,8 +352,7 @@ class _PlanScreenState extends State<PlanScreen> {
               ),
             ),
           ),
-        ],
-      ),
+      ],
     );
   }
 
