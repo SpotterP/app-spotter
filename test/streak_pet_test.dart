@@ -62,7 +62,7 @@ void main() {
 
     test('por defecto es Osi, también con un valor desconocido', () async {
       expect(await loadPetSpecies('u1'), PetSpecies.osi);
-      SharedPreferences.setMockInitialValues({'petSpecies.u1': 'dragon'});
+      SharedPreferences.setMockInitialValues({'petSpecies.u1': 'unicornio'});
       expect(await loadPetSpecies('u1'), PetSpecies.osi);
     });
 
@@ -114,7 +114,7 @@ void main() {
       expect(find.text('Te falta 1 semana para evolucionar a Cachorro'), findsOneWidget);
     });
 
-    testWidgets('las 5 etapas de las 3 especies se dibujan sin desbordar, con texto a 2x', (tester) async {
+    testWidgets('las 5 etapas de las 11 especies se dibujan sin desbordar, con texto a 2x', (tester) async {
       tester.view.physicalSize = const Size(320, 800);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
