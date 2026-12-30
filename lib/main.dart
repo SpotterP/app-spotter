@@ -18,6 +18,56 @@ void main() {
   runApp(const MyApp());
 }
 
+// Ajuste responsive de toda la app (app-spotter#264 / S4), sin tocar lib/theme:
+//
+// 1. La escala de texto del sistema se recorta a un rango seguro. Con la letra del
+//    móvil muy grande las pantallas se rompían (textos que desbordaban filas y
+//    tarjetas); con la letra muy pequeña se hacía ilegible. El recorte se aplica en
+//    el builder de la app, así que alcanza a todas las pantallas y diálogos.
+// 2. En pantallas anchas (tabletas y landscape en web) el contenido no se estira a
+//    todo el ancho: se limita y se centra. Los móviles (<= 640 px) siguen a ancho
+//    completo. El resto de MediaQuery (padding, viewPadding, tamaño) se conserva tal
+//    cual, así los SafeArea siguen respetando el notch y el indicador de inicio.
+class SpotterResponsiveLayout extends StatelessWidget {
+  final Widget child;
+
+  const SpotterResponsiveLayout({super.key, required this.child});
+
+  // A partir de este ancho el contenido se limita y se centra en vez de Ocupar todo
+  static const double maxContentWidth = 640;
+  // La escala de texto del sistema se recorta a este rango para toda la app
+  static const double minTextScale = 0.85;
+  static const double maxTextScale = 1.25;
+
+  @override
+  Widget build(BuildContext context) {
+    // MediaQuery.withClampedTextScaling solo toca el textScaler: el resto de datos
+    // (padding, viewPadding, size) pasa intacto a las pantallas
+    final content = MediaQuery.withClampedTextScaling(
+      minScaleFactor: minTextScale,
+      maxScaleFactor: maxTextScale,
+      child: child,
+    );
+
+    final width = MediaQuery.of(context).size.width;
+    if (width <= maxContentWidth) return content;
+
+    // Pantalla ancha: el contenido vive en una franja centrada de como mucho 640 px.
+    // El fondo sigue ocupando la pantalla entera, con el mismo color de superficie
+    // que usa el tema, para que no se vea un borde de otro color a los lados
+    return ColoredBox(
+      color: Theme.of(context).colorScheme.surface,
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: maxContentWidth),
+          child: content,
+        ),
+      ),
+    );
+  }
+}
+
 class MyApp extends StatelessWidget {
   // La sesión con la que arranca la app. Normalmente no se pasa y se crea la de verdad; los tests de recorrido
   // le pasan una con su propia API (o la de verdad apuntando a un backend de pruebas)
@@ -57,7 +107,7 @@ class MyApp extends StatelessWidget {
                 ThemeMode.system => null,
               },
             ),
-            child: child!,
+            child: SpotterResponsiveLayout(child: child!),
           ),
           // Pantalla de inicio: depende de si hay sesión o no
           home: const AuthGate(),
