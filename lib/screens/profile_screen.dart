@@ -45,7 +45,8 @@ class ProfileScreen extends StatefulWidget {
   // El servicio de Health Connect / Apple Salud. Por defecto, el real; los tests ponen uno falso
   final HealthSyncService? healthService;
 
-  // Cambia cada vez que se vuelve a la pestaña, para pedir otra vez las cifras
+  // Sube cuando hay un cambio de datos que afecta a esta pestaña (entrenos terminados
+  // o comidas apuntadas en otras pestañas): al cambiar se piden otra vez las cifras
   final int reload;
 
   const ProfileScreen({super.key, this.reload = 0, this.pickAvatar, this.reminders, this.shareFile, this.pickImport, this.stravaBrowser, this.healthService});

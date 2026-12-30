@@ -31,10 +31,14 @@ final _fakeWorkouts = List.filled(2, Workout(id: '', name: 'Nombre de la rutina'
 class PlanScreen extends StatefulWidget {
   // El recordatorio de entreno, para que siga los días que cambien aquí. Por defecto usa los avisos del móvil
   final ReminderService? reminders;
-  // Al cambiar este número se vuelven a pedir las rutinas (por ejemplo, al volver a la pestaña)
+  // Sube cuando hay un cambio de datos que afecta a esta pestaña: al cambiar se vuelven a pedir las rutinas
   final int reload;
+  // Se avisa cuando aquí se crean, cambian o borran rutinas (Entrenar se refresca en silencio)
+  final VoidCallback? onWorkoutsChanged;
+  // Se avisa cuando se termina un entrenamiento: cambian los días entrenados y las cifras
+  final VoidCallback? onSessionCompleted;
 
-  const PlanScreen({super.key, this.reminders, this.reload = 0});
+  const PlanScreen({super.key, this.reminders, this.reload = 0, this.onWorkoutsChanged, this.onSessionCompleted});
 
   @override
   State<PlanScreen> createState() => _PlanScreenState();
@@ -185,6 +189,7 @@ class _PlanScreenState extends State<PlanScreen> {
     }
 
     await _load();
+    widget.onWorkoutsChanged?.call();
   }
 
   // Pide el nombre, crea la rutina (POST /users/me/workouts) y recarga
@@ -198,6 +203,7 @@ class _PlanScreenState extends State<PlanScreen> {
     try {
       await WorkoutService.createMyWorkout(auth, name);
       await _load();
+      widget.onWorkoutsChanged?.call();
     } on ApiException catch (e) {
       if (!mounted) return;
       _showError(e.message);
@@ -214,12 +220,14 @@ class _PlanScreenState extends State<PlanScreen> {
 
     _showError('«${workout.name}» copiada a tus rutinas');
     await _load();
+    widget.onWorkoutsChanged?.call();
   }
 
   // Abre la pantalla de edición y, al volver, recarga por si se ha cambiado algo
   Future<void> _edit(Workout workout) async {
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => RoutineEditScreen(workoutId: workout.id)));
     _load();
+    widget.onWorkoutsChanged?.call();
   }
 
   Future<void> _delete(Workout workout) async {
@@ -230,6 +238,7 @@ class _PlanScreenState extends State<PlanScreen> {
     try {
       await WorkoutService.deleteMyWorkout(auth, workout.id);
       await _load();
+      widget.onWorkoutsChanged?.call();
     } on ApiException catch (e) {
       if (!mounted) return;
       _showError(e.message);
@@ -257,6 +266,11 @@ class _PlanScreenState extends State<PlanScreen> {
       if (!mounted) return;
       if (choice == 'continue') {
         await Navigator.of(context).push(MaterialPageRoute(builder: (_) => TrainingSessionScreen(draft: draft)));
+        // El entreno puede haber terminado: cambian los días entrenados y las cifras
+        if (mounted) {
+          await _loadTrained();
+          widget.onSessionCompleted?.call();
+        }
       }
       if (choice != 'discard') return;
       await TrainingDraftStore.clear();
@@ -264,6 +278,11 @@ class _PlanScreenState extends State<PlanScreen> {
     }
 
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => TrainingSessionScreen(workout: workout)));
+    // El entreno puede haber terminado: cambian los días entrenados y las cifras
+    if (mounted) {
+      await _loadTrained();
+      widget.onSessionCompleted?.call();
+    }
   }
 
   void _jumpToRoutines() {
