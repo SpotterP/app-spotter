@@ -92,6 +92,10 @@ class _ProgressScreenState extends State<ProgressScreen> {
   double _sectionBarWidth = 0;
   List<double> _sectionAnchors = const [];
 
+  // Buscador de sesiones por fecha o rutina en Progreso > Historial
+  final _historySearchController = TextEditingController();
+  String _historySearch = '';
+
   // Conexión en tiempo real: avisa cuando se guarda un entrenamiento nuevo
   final _socket = SocketService();
 
@@ -104,6 +108,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
   @override
   void dispose() {
     // Al cerrar sesión se quita la pantalla principal y con ella esta pantalla: cerramos la conexión
+    _historySearchController.dispose();
     _socket.disconnect();
     super.dispose();
   }
@@ -543,6 +548,45 @@ class _ProgressScreenState extends State<ProgressScreen> {
         onTap: () => _push(const ProgressPhotosScreen()),
       );
 
+  static const _monthNames = [
+    'Enero',
+    'Febrero',
+    'Marzo',
+    'Abril',
+    'Mayo',
+    'Junio',
+    'Julio',
+    'Agosto',
+    'Septiembre',
+    'Octubre',
+    'Noviembre',
+    'Diciembre',
+  ];
+
+  String _routineNameOf(TrainingSession session) {
+    if (session.workoutId == null) return 'Entrenamiento libre';
+    return _workoutNames[session.workoutId] ?? 'Rutina borrada';
+  }
+
+  String _monthKey(DateTime date) {
+    final local = date.toLocal();
+    return '${local.year}-${local.month.toString().padLeft(2, '0')}';
+  }
+
+  String _monthTitle(DateTime date) {
+    final local = date.toLocal();
+    return '${_monthNames[local.month - 1]} ${local.year}';
+  }
+
+  bool _matchesHistorySearch(TrainingSession session, String query) {
+    final q = query.trim().toLowerCase();
+    if (q.isEmpty) return true;
+    final dateText = formatDate(session.startedAt).toLowerCase();
+    final monthText = _monthTitle(session.startedAt).toLowerCase();
+    final routineText = _routineNameOf(session).toLowerCase();
+    return dateText.contains(q) || monthText.contains(q) || routineText.contains(q);
+  }
+
   List<Widget> _buildHistory(
     BuildContext context, {
     required bool loading,
@@ -551,6 +595,18 @@ class _ProgressScreenState extends State<ProgressScreen> {
     required String? filter,
     required List<TrainingSession> shown,
   }) {
+    final query = _historySearch.trim();
+    final isSearching = query.isNotEmpty;
+    final visible = isSearching ? shown.where((s) => _matchesHistorySearch(s, query)).toList() : shown;
+
+    // Agrupa las sesiones por mes para evitar una lista interminable sin estructura
+    final groups = <String, ({String title, List<TrainingSession> items})>{};
+    for (final session in visible) {
+      final key = _monthKey(session.startedAt);
+      groups.putIfAbsent(key, () => (title: _monthTitle(session.startedAt), items: <TrainingSession>[])).items.add(session);
+    }
+    final groupEntries = groups.entries.toList();
+
     return [
       TrainedMonth(
         month: _calendarMonth,
@@ -597,7 +653,67 @@ class _ProgressScreenState extends State<ProgressScreen> {
           ],
           onChanged: (value) => setState(() => _filter = value),
         ),
-      for (final session in shown) SessionTile(session: session, workoutNames: _workoutNames, allSessions: _sessions),
+      if (!loading && sessions.isNotEmpty) ...[
+        const SizedBox(height: 8),
+        TextField(
+          key: const ValueKey('history-search'),
+          controller: _historySearchController,
+          decoration: InputDecoration(
+            isDense: true,
+            prefixIcon: const Icon(Icons.search, size: 20),
+            hintText: 'Buscar por fecha o rutina (ej. 15/12)',
+            border: const OutlineInputBorder(),
+            suffixIcon: isSearching
+                ? IconButton(
+                    icon: const Icon(Icons.close, size: 18),
+                    tooltip: 'Limpiar búsqueda',
+                    onPressed: () {
+                      _historySearchController.clear();
+                      setState(() => _historySearch = '');
+                    },
+                  )
+                : null,
+          ),
+          onChanged: (value) => setState(() => _historySearch = value),
+        ),
+        const SizedBox(height: 10),
+      ],
+      if (!loading && sessions.isNotEmpty && visible.isEmpty)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Text(
+            'No hay entrenamientos que coincidan con «$query»',
+            style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+          ),
+        )
+      else
+        for (var g = 0; g < groupEntries.length; g++)
+          Card(
+            margin: const EdgeInsets.only(bottom: 8),
+            clipBehavior: Clip.antiAlias,
+            child: ExpansionTile(
+              key: ValueKey('history-group-${groupEntries[g].key}-$isSearching-${filter ?? 'all'}'),
+              initiallyExpanded: isSearching || g == 0,
+              shape: const Border(),
+              collapsedShape: const Border(),
+              title: Text(groupEntries[g].value.title, style: const TextStyle(fontWeight: FontWeight.bold)),
+              subtitle: Text(
+                groupEntries[g].value.items.length == 1 ? '1 entreno' : '${groupEntries[g].value.items.length} entrenos',
+                style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
+              ),
+              children: [
+                for (var i = 0; i < groupEntries[g].value.items.length; i++) ...[
+                  if (i > 0) Divider(height: 1, color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.4)),
+                  SessionTile(
+                    session: groupEntries[g].value.items[i],
+                    workoutNames: _workoutNames,
+                    allSessions: _sessions,
+                    compact: true,
+                  ),
+                ],
+              ],
+            ),
+          ),
       if (_pager?.hasMore ?? false) ...[
         const SizedBox(height: 8),
         if (_loadingMore)
