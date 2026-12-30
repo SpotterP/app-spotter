@@ -70,8 +70,11 @@ void main() {
       await tester.pump();
       expect(find.textContaining('Kg de la serie 2'), findsOneWidget);
 
-      // Ocultar cierra el teclado
-      await tester.tap(key('Ocultar'));
+      // El botón de ocultar es una flecha hacia abajo y cierra el teclado
+      final hideButton = find.descendant(of: find.byType(NumericKeypad), matching: find.byIcon(Icons.keyboard_arrow_down));
+      expect(hideButton, findsOneWidget);
+      expect(find.descendant(of: find.byType(NumericKeypad), matching: find.text('Ocultar')), findsNothing);
+      await tester.tap(hideButton);
       await tester.pump();
       expect(find.byType(NumericKeypad), findsNothing);
     });

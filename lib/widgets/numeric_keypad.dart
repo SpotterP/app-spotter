@@ -27,7 +27,7 @@ class NumericKeypadTarget {
 }
 
 // Teclado numérico propio para apuntar kg y reps durante el entrenamiento:
-// dígitos 0–9, coma decimal, −2,5 / +2,5 (o −1 / +1 en reps), Borrar, Ocultar y Siguiente.
+// dígitos 0–9, coma decimal, −2,5 / +2,5 (o −1 / +1 en reps), Borrar, flecha para ocultar y Siguiente.
 // Al salir sube desde abajo con un fundido y cada tecla se hunde al pulsarla.
 class NumericKeypad extends StatefulWidget {
   final NumericKeypadTarget target;
@@ -150,7 +150,7 @@ class _NumericKeypadState extends State<NumericKeypad> with SingleTickerProvider
             _row([
               _key(context, ',', target.decimal ? _appendComma : null),
               _key(context, '0', () => _appendDigit('0')),
-              _key(context, 'Ocultar', widget.onHide, secondary: true),
+              _iconKey(context, Icons.keyboard_arrow_down, 'Ocultar teclado', widget.onHide, secondary: true),
               _key(context, 'Siguiente', target.onNext, accent: true),
             ]),
           ],
@@ -178,6 +178,32 @@ class _NumericKeypadState extends State<NumericKeypad> with SingleTickerProvider
   }
 
   Widget _key(BuildContext context, String label, VoidCallback? onPressed, {bool secondary = false, bool accent = false}) {
+    return _buildKey(
+      context,
+      onPressed: onPressed,
+      secondary: secondary,
+      accent: accent,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(label, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+      ),
+    );
+  }
+
+  Widget _iconKey(BuildContext context, IconData icon, String tooltip, VoidCallback? onPressed, {bool secondary = false, bool accent = false}) {
+    return Tooltip(
+      message: tooltip,
+      child: _buildKey(
+        context,
+        onPressed: onPressed,
+        secondary: secondary,
+        accent: accent,
+        child: Icon(icon, size: 24, semanticLabel: tooltip),
+      ),
+    );
+  }
+
+  Widget _buildKey(BuildContext context, {required VoidCallback? onPressed, required Widget child, bool secondary = false, bool accent = false}) {
     final scheme = Theme.of(context).colorScheme;
     final bg = accent ? AppColors.spot : (secondary ? scheme.surfaceContainerHighest : scheme.surface);
     final fg = accent ? AppColors.onSpot : scheme.onSurface;
@@ -197,10 +223,7 @@ class _NumericKeypadState extends State<NumericKeypad> with SingleTickerProvider
             padding: const EdgeInsets.symmetric(horizontal: 4),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           ),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(label, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-          ),
+          child: child,
         ),
       ),
     );

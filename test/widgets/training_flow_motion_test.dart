@@ -502,7 +502,9 @@ void main() {
         await tester.pumpAndSettle();
         expect(controller.text, '7', reason: theme.brightness.name);
 
-        await tester.tap(key('Ocultar'));
+        final hideButton = find.descendant(of: find.byType(NumericKeypad), matching: find.byIcon(Icons.keyboard_arrow_down));
+        expect(hideButton, findsOneWidget);
+        await tester.tap(hideButton);
         await tester.pumpAndSettle();
         expect(hidden, 1);
         expect(tester.takeException(), isNull);
