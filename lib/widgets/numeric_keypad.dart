@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/progress.dart';
 import '../theme/app_colors.dart';
+import 'tactile_press.dart';
 
 // Qué casilla está editando el teclado numérico y qué pasa al cambiar o pulsar Siguiente
 class NumericKeypadTarget {
@@ -23,11 +24,43 @@ class NumericKeypadTarget {
 
 // Teclado numérico propio para apuntar kg y reps durante el entrenamiento:
 // dígitos 0–9, coma decimal, −2,5 / +2,5 (o −1 / +1 en reps), Borrar, Ocultar y Siguiente.
-class NumericKeypad extends StatelessWidget {
+// Al salir sube desde abajo con un fundido y cada tecla se hunde al pulsarla.
+class NumericKeypad extends StatefulWidget {
   final NumericKeypadTarget target;
   final VoidCallback onHide;
 
   const NumericKeypad({super.key, required this.target, required this.onHide});
+
+  @override
+  State<NumericKeypad> createState() => _NumericKeypadState();
+}
+
+class _NumericKeypadState extends State<NumericKeypad> with SingleTickerProviderStateMixin {
+  // Una sola pasada al montarse el teclado: no se repite al cambiar de casilla
+  late final AnimationController _entrance = AnimationController(vsync: this, duration: const Duration(milliseconds: 220));
+  late final Animation<double> _slide = CurvedAnimation(parent: _entrance, curve: Curves.easeOutCubic);
+  late final Animation<double> _fade = CurvedAnimation(parent: _entrance, curve: const Interval(0, 0.8, curve: Curves.easeOut));
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _entrance.value = 1.0;
+    } else {
+      _entrance.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _entrance.dispose();
+    super.dispose();
+  }
+
+  NumericKeypadTarget get target => widget.target;
 
   void _appendDigit(String digit) {
     final text = target.controller.text;
@@ -64,8 +97,9 @@ class NumericKeypad extends StatelessWidget {
     final step = target.decimal ? 2.5 : 1.0;
     final minusLabel = target.decimal ? '−2,5' : '−1';
     final plusLabel = target.decimal ? '+2,5' : '+1';
+    final reduce = MediaQuery.disableAnimationsOf(context);
 
-    return Material(
+    final keypad = Material(
       color: scheme.surfaceContainerHigh,
       elevation: 4,
       child: Padding(
@@ -105,12 +139,19 @@ class NumericKeypad extends StatelessWidget {
             _row([
               _key(context, ',', target.decimal ? _appendComma : null),
               _key(context, '0', () => _appendDigit('0')),
-              _key(context, 'Ocultar', onHide, secondary: true),
+              _key(context, 'Ocultar', widget.onHide, secondary: true),
               _key(context, 'Siguiente', target.onNext, accent: true),
             ]),
           ],
         ),
       ),
+    );
+
+    if (reduce) return keypad;
+
+    return SlideTransition(
+      position: Tween<Offset>(begin: const Offset(0, 0.25), end: Offset.zero).animate(_slide),
+      child: FadeTransition(opacity: _fade, child: keypad),
     );
   }
 
@@ -130,19 +171,25 @@ class NumericKeypad extends StatelessWidget {
     final bg = accent ? AppColors.spot : (secondary ? scheme.surfaceContainerHighest : scheme.surface);
     final fg = accent ? AppColors.onSpot : scheme.onSurface;
 
-    return SizedBox(
-      height: 44,
-      child: FilledButton(
-        onPressed: onPressed,
-        style: FilledButton.styleFrom(
-          backgroundColor: bg,
-          foregroundColor: fg,
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        ),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(label, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+    return TactilePress(
+      pressedScale: 0.93,
+      duration: const Duration(milliseconds: 90),
+      enabled: onPressed != null,
+      borderRadius: BorderRadius.circular(10),
+      child: SizedBox(
+        height: 44,
+        child: FilledButton(
+          onPressed: onPressed,
+          style: FilledButton.styleFrom(
+            backgroundColor: bg,
+            foregroundColor: fg,
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          ),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(label, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+          ),
         ),
       ),
     );

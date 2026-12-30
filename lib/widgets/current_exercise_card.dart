@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../models/progress.dart';
@@ -38,10 +40,23 @@ class CurrentExerciseCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: AppColors.spot)),
-      child: Padding(padding: const EdgeInsets.all(12), child: CurrentExerciseBody(exercise: exercise, data: data)),
+    // La tarjeta activa se destaca con un borde que sube de grosor y de color al aparecer
+    Widget card(double lit) => Card(
+          margin: const EdgeInsets.only(bottom: 12),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(color: AppColors.spot.withValues(alpha: 0.55 + 0.45 * lit), width: 1 + 0.8 * lit),
+          ),
+          child: Padding(padding: const EdgeInsets.all(12), child: CurrentExerciseBody(exercise: exercise, data: data)),
+        );
+
+    if (MediaQuery.disableAnimationsOf(context)) return card(1);
+
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 260),
+      curve: Curves.easeOutCubic,
+      builder: (context, lit, _) => card(lit),
     );
   }
 }
@@ -133,6 +148,27 @@ class _ExerciseRowState extends State<ExerciseRow> {
   Widget build(BuildContext context) {
     final e = widget.exercise;
     final scheme = Theme.of(context).colorScheme;
+    final reduce = MediaQuery.disableAnimationsOf(context);
+    const fold = Duration(milliseconds: 240);
+
+    final chevron = Icon(Icons.expand_more, color: scheme.onSurfaceVariant);
+    final body = _open
+        ? Column(
+            key: const ValueKey('exercise_row_open'),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () => showExerciseMediaSheet(context, e),
+                  icon: const Icon(Icons.image_outlined, size: 18),
+                  label: const Text('Ver cómo se hace'),
+                ),
+              ),
+              widget.data.table(e),
+            ],
+          )
+        : const SizedBox(key: ValueKey('exercise_row_closed'), width: double.infinity, height: 0);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -156,22 +192,40 @@ class _ExerciseRowState extends State<ExerciseRow> {
                     ],
                   ),
                 ),
-                Icon(_open ? Icons.expand_less : Icons.expand_more, color: scheme.onSurfaceVariant),
+                // El chevron gira al plegar y desplegar en vez de cambiar de icono
+                if (reduce)
+                  Transform.rotate(angle: _open ? math.pi : 0, child: chevron)
+                else
+                  AnimatedRotation(
+                    turns: _open ? 0.5 : 0,
+                    duration: fold,
+                    curve: Curves.easeOutCubic,
+                    child: chevron,
+                  ),
               ],
             ),
           ),
         ),
-        if (_open) ...[
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              onPressed: () => showExerciseMediaSheet(context, e),
-              icon: const Icon(Icons.image_outlined, size: 18),
-              label: const Text('Ver cómo se hace'),
+        // La tabla se despliega y se recoge suave, con su fundido
+        if (reduce)
+          body
+        else
+          AnimatedSize(
+            duration: fold,
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: AnimatedSwitcher(
+              duration: fold,
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeOutCubic,
+              transitionBuilder: (child, animation) => SizeTransition(
+                sizeFactor: animation,
+                alignment: AlignmentDirectional.topStart,
+                child: FadeTransition(opacity: animation, child: child),
+              ),
+              child: body,
             ),
           ),
-          widget.data.table(e),
-        ],
       ],
     );
   }
