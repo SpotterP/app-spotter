@@ -33,8 +33,10 @@ enum _AudioState { idle, recording, sending, ready }
 class MealsScreen extends StatefulWidget {
   // Cómo se elige la foto del plato (con la cámara o de la galería). Los tests ponen la suya
   final MealPhotoPicker pick;
+  // Se avisa cuando se apunta o se borra una comida: cambian el día de Entrenar y las cifras de Perfil
+  final VoidCallback? onMealsChanged;
 
-  const MealsScreen({super.key, this.pick = pickMealPhoto});
+  const MealsScreen({super.key, this.pick = pickMealPhoto, this.onMealsChanged});
 
   @override
   State<MealsScreen> createState() => _MealsScreenState();
@@ -198,7 +200,10 @@ class _MealsScreenState extends State<MealsScreen> {
         ),
       ),
     );
-    if (saved == true && mounted) await _loadDay();
+    if (saved == true && mounted) {
+      await _loadDay();
+      widget.onMealsChanged?.call();
+    }
   }
 
   // Repetir de ayer: copia las comidas del día anterior al que se está viendo
@@ -216,7 +221,10 @@ class _MealsScreenState extends State<MealsScreen> {
         _repeating = false;
         if (copied == 0) _info = 'Ayer no apuntaste nada';
       });
-      if (copied > 0) await _loadDay();
+      if (copied > 0) {
+        await _loadDay();
+        widget.onMealsChanged?.call();
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -251,6 +259,7 @@ class _MealsScreenState extends State<MealsScreen> {
         _searched = false;
       });
       await _loadDay();
+      widget.onMealsChanged?.call();
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -296,6 +305,7 @@ class _MealsScreenState extends State<MealsScreen> {
       if (!mounted) return;
       setState(() { _estimate = null; _descriptionController.clear(); _saving = false; _adding = false; _mealTime = 'snack'; });
       await _loadDay();
+      widget.onMealsChanged?.call();
     } catch (e) {
       if (!mounted) return;
       setState(() { _error = _message(e, 'No se ha podido guardar la estimación'); _saving = false; });
@@ -462,6 +472,7 @@ class _MealsScreenState extends State<MealsScreen> {
       setState(() { _clearAudio(); _savingAudio = false; });
       // Vuelve a pedir el día: así el total sale tal cual lo calcula la API
       await _loadDay();
+      widget.onMealsChanged?.call();
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -570,6 +581,7 @@ class _MealsScreenState extends State<MealsScreen> {
       setState(() { _clearPhoto(); _savingPhoto = false; });
       // Vuelve a pedir el día: así el total sale tal cual lo calcula la API
       await _loadDay();
+      widget.onMealsChanged?.call();
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -586,6 +598,7 @@ class _MealsScreenState extends State<MealsScreen> {
       await MealService.delete(auth, meal.id);
       if (!mounted) return;
       await _loadDay();
+      widget.onMealsChanged?.call();
     } catch (e) {
       if (!mounted) return;
       setState(() => _error = _message(e, 'No se ha podido borrar la comida'));

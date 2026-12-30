@@ -37,12 +37,17 @@ import 'training_session_screen.dart';
 // También enseña los entrenamientos terminados sin red que aún no están en el servidor, y los va subiendo solos:
 // al abrir la pestaña, al volver a la app y cada medio minuto mientras haya alguno esperando.
 class TrainingScreen extends StatefulWidget {
-  // Cuántas veces se ha vuelto a la pestaña: al cambiar se piden de nuevo las rutinas
+  // Sube cuando hay un cambio de datos que afecta a esta pestaña (rutinas creadas o
+  // entrenos terminados en otras pestañas): al cambiar se piden de nuevo las rutinas
   final int reload;
   // Se llama al pulsar "Mis rutinas" o el próximo entreno (la barra de abajo pasa a Plan)
   final VoidCallback? onOpenPlan;
+  // Se avisa cuando aquí se crean o cambian rutinas (Plan se refresca en silencio)
+  final VoidCallback? onWorkoutsChanged;
+  // Se avisa cuando se termina un entrenamiento: cambian los días entrenados y las cifras
+  final VoidCallback? onSessionCompleted;
 
-  const TrainingScreen({super.key, this.reload = 0, this.onOpenPlan});
+  const TrainingScreen({super.key, this.reload = 0, this.onOpenPlan, this.onWorkoutsChanged, this.onSessionCompleted});
 
   @override
   State<TrainingScreen> createState() => _TrainingScreenState();
@@ -232,6 +237,11 @@ class _TrainingScreenState extends State<TrainingScreen> with WidgetsBindingObse
     }
     if (choice == 'continue' && mounted) {
       await Navigator.of(context).push(MaterialPageRoute(builder: (_) => TrainingSessionScreen(draft: draft)));
+      // El entreno puede haber terminado: se repiten los datos propios y se avisa a las demás pestañas
+      if (mounted) {
+        await _loadPlan();
+        widget.onSessionCompleted?.call();
+      }
     }
     return false;
   }
@@ -242,6 +252,11 @@ class _TrainingScreenState extends State<TrainingScreen> with WidgetsBindingObse
     if (!await _freeToStart(userId) || !mounted) return;
 
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => TrainingSessionScreen(workout: workout)));
+    // El entreno puede haber terminado: se repiten los datos propios y se avisa a las demás pestañas
+    if (mounted) {
+      await _loadPlan();
+      widget.onSessionCompleted?.call();
+    }
   }
 
   // Un entrenamiento terminado que aún no está en el servidor: o espera a la red, o el servidor lo ha rechazado
@@ -288,6 +303,7 @@ class _TrainingScreenState extends State<TrainingScreen> with WidgetsBindingObse
     try {
       await WorkoutService.createMyWorkout(auth, name);
       await _loadPlan();
+      widget.onWorkoutsChanged?.call();
     } on ApiException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
@@ -301,6 +317,7 @@ class _TrainingScreenState extends State<TrainingScreen> with WidgetsBindingObse
 
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('«${workout.name}» copiada a tus rutinas')));
     await _loadPlan();
+    widget.onWorkoutsChanged?.call();
   }
 
   // Elegir cualquier rutina para empezarla hoy, aunque no toque

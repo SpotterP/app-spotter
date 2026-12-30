@@ -19,42 +19,63 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   // Pestaña que se está viendo (0 = Entrenar, 1 = Plan, 2 = Progreso, 3 = Comidas, 4 = Perfil)
   int _index = 0;
-  // Hacia dónde se va cuando se cambia de pestaña (para el micro-desplazamiento de la transición)
-  int _direction = 1;
-  // Las veces que se ha vuelto a Entrenar, para que pida otra vez las rutinas (pueden haber cambiado en el Calendario)
-  int _trainingVisits = 0;
-  // Lo mismo con el Perfil: puede haber un entrenamiento nuevo que enseñar
-  int _profileVisits = 0;
-  // Y con Plan: las rutinas pueden haber cambiado en Entrenar
-  int _planVisits = 0;
+  // Contadores de recarga de cada pestaña. Solo suben cuando otra pestaña ha cambiado
+  // datos de verdad (rutinas, entrenos terminados, comidas), nunca al tocar la barra:
+  // cambiar de pestaña es instantáneo y sin peticiones de más. Al subir, la pestaña
+  // afectada se recarga en silencio aunque esté oculta (el IndexedStack la mantiene viva).
+  int _trainingReload = 0;
+  int _planReload = 0;
+  int _profileReload = 0;
 
-  // El contenido de cada pestaña se guarda en una lista estable (las cinco pestañas
-  // vivas a la vez): el AnimatedSwitcher conmuta el IndexedStack completo, así que su
-  // estado y los contadores de recarga sobreviven a la transición tal cual.
-  late final List<Widget> _tabs = [
+  // El contenido de cada pestaña se construye en cada pintado (las cinco pestañas
+  // vivas a la vez): el IndexedStack nunca se desmonta, así que su estado sobrevive
+  // a cada cambio de pestaña tal cual. Al ser una lista nueva en cada build, los
+  // contadores de recarga llegan a las pestañas (didUpdateWidget) en cuanto suben.
+  List<Widget> get _tabs => [
     TrainingScreen(
-      reload: _trainingVisits,
+      reload: _trainingReload,
       // "Ver plan" de Entrenar: lo mismo que tocar Plan en la barra de abajo
-      onOpenPlan: () => setState(() {
-        if (_index != 1) _planVisits++;
-        _direction = 1;
-        _index = 1;
+      onOpenPlan: () => setState(() => _index = 1),
+      // Si aquí se crean o cambian rutinas, Plan se entera y se refresca en silencio
+      onWorkoutsChanged: () => setState(() => _planReload++),
+      // Un entreno terminado cambia los días entrenados (Plan) y las cifras (Perfil)
+      onSessionCompleted: () => setState(() {
+        _planReload++;
+        _profileReload++;
       }),
     ),
-    PlanScreen(reload: _planVisits),
+    PlanScreen(
+      reload: _planReload,
+      onWorkoutsChanged: () => setState(() => _trainingReload++),
+      onSessionCompleted: () => setState(() {
+        _trainingReload++;
+        _profileReload++;
+      }),
+    ),
     const ProgressScreen(),
-    const MealsScreen(),
-    ProfileScreen(reload: _profileVisits),
+    MealsScreen(
+      // Al apuntar o borrar comidas cambian el día de Entrenar y las cifras de Perfil
+      onMealsChanged: () => setState(() {
+        _trainingReload++;
+        _profileReload++;
+      }),
+    ),
+    ProfileScreen(reload: _profileReload),
   ];
 
   // IndexedStack mantiene las pestañas vivas y solo enseña la elegida.
   Widget _tabsStack() => IndexedStack(
+        // Clave estable a propósito: ver _tabTransition
+        key: const ValueKey<int>(0),
         index: _index,
         children: _tabs,
       );
 
-  // Cambio de pestaña con fade + micro-desplazamiento (220ms, easeOutCubic), como en recent.design.
-  // Con las animaciones desactivadas el cambio es instantáneo, sin transición.
+  // El AnimatedSwitcher se conserva con una clave ESTABLE: como la clave nunca cambia,
+  // no conmuta ni desmonta nada y el IndexedStack sobrevive montado entre cambios de
+  // pestaña (cambio instantáneo, estado conservado). La transición con la clave del
+  // índice era la causa de la lentitud: desmontaba y remontaba las cinco pestañas en
+  // cada toque, con sus cargas y esqueletos de nuevo.
   Widget _tabTransition(BuildContext context) {
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
 
@@ -65,13 +86,13 @@ class _HomeScreenState extends State<HomeScreen> {
       switchOutCurve: Curves.easeOutCubic,
       transitionBuilder: (child, animation) {
         if (disableAnimations) return child;
-        final slide = Tween<Offset>(begin: Offset(_direction >= 0 ? 0.04 : -0.04, 0), end: Offset.zero).animate(animation);
+        final slide = Tween<Offset>(begin: const Offset(0.04, 0), end: Offset.zero).animate(animation);
         return FadeTransition(
           opacity: animation,
           child: SlideTransition(position: slide, child: child),
         );
       },
-      child: KeyedSubtree(key: ValueKey<int>(_index), child: _tabsStack()),
+      child: _tabsStack(),
     );
   }
 
@@ -102,13 +123,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           NavigationBar(
             selectedIndex: _index,
-            onDestinationSelected: (i) => setState(() {
-              if (i == 0 && _index != 0) _trainingVisits++;
-              if (i == 1 && _index != 1) _planVisits++;
-              if (i == 4 && _index != 4) _profileVisits++;
-              _direction = i >= _index ? 1 : -1;
-              _index = i;
-            }),
+            onDestinationSelected: (i) => setState(() => _index = i),
             destinations: const [
               NavigationDestination(icon: Icon(Icons.fitness_center_outlined), selectedIcon: Icon(Icons.fitness_center), label: 'Entrenar', tooltip: 'Entrenar: lo que toca hoy'),
               NavigationDestination(icon: Icon(Icons.calendar_month_outlined), selectedIcon: Icon(Icons.calendar_month), label: 'Plan', tooltip: 'Plan: rutinas y calendario'),
