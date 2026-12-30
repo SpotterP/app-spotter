@@ -117,6 +117,16 @@ class _SetTableState extends State<SetTable> with AutomaticKeepAliveClientMixin 
     return weight == null || weight < 0 ? null : weight;
   }
 
+  // El último peso escrito en una fila de arriba (la más cercana con kg anotado).
+  // Es la base del ±2,5 en un campo kg vacío; lo gris de "Anterior" no cuenta
+  double? _lastWeightBefore(int i) {
+    for (var j = i - 1; j >= 0; j--) {
+      final weight = _parseWeight(_rows[j].weight.text);
+      if (weight != null) return weight;
+    }
+    return null;
+  }
+
   int? _parseReps(String text) {
     final reps = int.tryParse(text.trim());
     return reps == null || reps < 1 ? null : reps;
@@ -289,6 +299,7 @@ class _SetTableState extends State<SetTable> with AutomaticKeepAliveClientMixin 
           ? 'Kg de la serie ${rowIndex + 1} · «Siguiente» pasa a reps'
           : 'Reps de la serie ${rowIndex + 1} · «Siguiente» pasa a la siguiente',
       onChanged: () => _onTyped(rowIndex),
+      baseWeight: () => _lastWeightBefore(rowIndex),
       onNext: () {
         if (isKg) {
           _selectField(rowIndex, isKg: false);

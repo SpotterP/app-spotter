@@ -12,6 +12,9 @@ class NumericKeypadTarget {
   final String label;
   final VoidCallback onChanged;
   final VoidCallback onNext;
+  // Peso del que parte ±2,5 cuando el campo está vacío: el último anotado en la tabla.
+  // Si es null no hay nada de qué partir y el campo se queda como está
+  final double? Function()? baseWeight;
 
   const NumericKeypadTarget({
     required this.controller,
@@ -19,6 +22,7 @@ class NumericKeypadTarget {
     required this.label,
     required this.onChanged,
     required this.onNext,
+    this.baseWeight,
   });
 }
 
@@ -85,7 +89,14 @@ class _NumericKeypadState extends State<NumericKeypad> with SingleTickerProvider
 
   void _step(double delta) {
     final raw = target.controller.text.trim().replaceAll(',', '.');
-    final current = double.tryParse(raw) ?? 0;
+    var current = double.tryParse(raw);
+    if (current == null && target.decimal) {
+      // Campo vacío: ±2,5 parte del último peso anotado en la tabla. Sin fila previa no se inventa nada
+      current = target.baseWeight?.call();
+      if (current == null) return;
+    }
+    // Las reps, en cambio, siguen saltando desde 0 como siempre
+    current ??= 0;
     final next = (current + delta).clamp(0.0, 9999.0);
     target.controller.text = target.decimal ? formatWeight(next).replaceAll('.', ',') : next.round().toString();
     target.onChanged();
