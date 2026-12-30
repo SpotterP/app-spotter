@@ -12,6 +12,7 @@ import 'package:app_spotter/models/user.dart';
 import 'package:app_spotter/models/workout.dart';
 import 'package:app_spotter/providers/auth_provider.dart';
 import 'package:app_spotter/providers/theme_provider.dart';
+import 'package:app_spotter/providers/usage_provider.dart';
 import 'package:app_spotter/screens/profile_screen.dart';
 import 'package:app_spotter/screens/training_session_screen.dart';
 import 'package:app_spotter/services/health_platform_adapter.dart';
@@ -352,6 +353,7 @@ void main() {
         providers: [
           ChangeNotifierProvider<AuthProvider>.value(value: auth),
           ChangeNotifierProvider<ThemeProvider>.value(value: ThemeProvider()),
+          ChangeNotifierProvider(create: (_) => UsageProvider()),
         ],
         child: MaterialApp(home: ProfileScreen(healthService: HealthSyncService(adapter: adapter))),
       ));

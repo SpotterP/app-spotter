@@ -1,6 +1,7 @@
 import 'package:app_spotter/models/user.dart';
 import 'package:app_spotter/providers/auth_provider.dart';
 import 'package:app_spotter/providers/theme_provider.dart';
+import 'package:app_spotter/providers/usage_provider.dart';
 import 'package:app_spotter/screens/home_screen.dart';
 import 'package:app_spotter/screens/training_screen.dart';
 import 'package:app_spotter/services/training_draft_store.dart';
@@ -114,8 +115,11 @@ void main() {
         await tester.pumpWidget(
           ChangeNotifierProvider<AuthProvider>.value(
             value: auth,
-            child: ChangeNotifierProvider<ThemeProvider>(
-              create: (_) => ThemeProvider(),
+            child: MultiProvider(
+              providers: [
+                ChangeNotifierProvider(create: (_) => ThemeProvider()),
+                ChangeNotifierProvider(create: (_) => UsageProvider()),
+              ],
               // Tema oscuro a propósito: la matriz cubre el tema que usa el móvil
               // por defecto, no solo el claro de los tests anteriores
               child: MaterialApp(theme: AppTheme.dark(), home: const HomeScreen()),

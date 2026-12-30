@@ -8,6 +8,7 @@ import 'package:app_spotter/models/user.dart';
 import 'package:app_spotter/models/workout.dart';
 import 'package:app_spotter/providers/auth_provider.dart';
 import 'package:app_spotter/providers/theme_provider.dart';
+import 'package:app_spotter/providers/usage_provider.dart';
 import 'package:app_spotter/screens/home_screen.dart';
 import 'package:app_spotter/screens/login_screen.dart';
 import 'package:app_spotter/screens/profile_screen.dart';
@@ -170,8 +171,11 @@ void main() {
           ));
     }
     await tester.pumpWidget(
-      ChangeNotifierProvider<ThemeProvider>(
-        create: (_) => ThemeProvider(),
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider(create: (_) => ThemeProvider()),
+          ChangeNotifierProvider(create: (_) => UsageProvider()),
+        ],
         child: ChangeNotifierProvider<AuthProvider>.value(
           value: auth,
           child: MaterialApp(theme: AppTheme.light(), home: const HomeScreen()),
@@ -269,8 +273,11 @@ void main() {
 
     testWidgets('con las animaciones desactivadas el cambio de pestaña es instantáneo', (tester) async {
       await tester.pumpWidget(
-        ChangeNotifierProvider<ThemeProvider>(
-          create: (_) => ThemeProvider(),
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider(create: (_) => ThemeProvider()),
+            ChangeNotifierProvider(create: (_) => UsageProvider()),
+          ],
           child: ChangeNotifierProvider<AuthProvider>(
             create: (_) => AuthProvider(httpRequest: (path, {method = 'GET', body, token}) async => fakeResponse(path)),
             child: MaterialApp(
