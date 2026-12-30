@@ -19,6 +19,9 @@ import 'set_helpers.dart';
 // El modo enfoque del entrenamiento: solo lo que toca ahora, los puntos de sus series, el descanso y
 // el siguiente ejercicio; la rutina completa sigue a un toque y sin perder lo apuntado (issue #190)
 void main() {
+  // En los tests no hay plugin de avisos: se simula uno disponible
+  useAvailableRestAlert();
+
   // La rutina Pierna: sentadilla 4×10, peso muerto 3×8 y zancadas 3×12
   Workout pierna() => Workout(
         id: 'w1',

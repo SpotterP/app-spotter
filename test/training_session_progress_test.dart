@@ -17,6 +17,9 @@ import 'set_helpers.dart';
 // El entrenamiento en curso: qué toca, lo hecho, lo que queda y la figura que se va coloreando
 // (los escenarios de la tarjeta #68)
 void main() {
+  // En los tests no hay plugin de avisos: se simula uno disponible
+  useAvailableRestAlert();
+
   // La rutina Pierna: sentadilla 4×10, peso muerto 3×8 y zancadas 3×12
   Workout pierna() => Workout(
         id: 'w1',

@@ -34,9 +34,9 @@ class RestTimer extends ChangeNotifier {
   // La hora y los avisos se pueden cambiar para probarlo sin esperar de verdad
   final DateTime Function() _now;
   final VoidCallback _onFinished;
-  final VoidCallback _onStarted;
+  final Future<bool> Function() _onStarted;
 
-  RestTimer({DateTime Function()? now, VoidCallback? onFinished, VoidCallback? onStarted})
+  RestTimer({DateTime Function()? now, VoidCallback? onFinished, Future<bool> Function()? onStarted})
       : _now = now ?? DateTime.now,
         _onFinished = onFinished ?? RestAlert.ring,
         _onStarted = onStarted ?? RestAlert.prepare;
@@ -62,6 +62,12 @@ class RestTimer extends ChangeNotifier {
   }
 
   RestTimerState state = RestTimerState.idle;
+
+  // Si el aviso del descanso no se puede programar (por ejemplo, en la web o sin plugin),
+  // se marca aquí y el panel del descanso lo enseña para que se pueda poner otra alarma
+  bool _alertUnavailable = false;
+
+  bool get alertUnavailable => _alertUnavailable;
 
   DateTime? _endsAt;
   Duration _pausedRemaining = Duration.zero;
@@ -149,7 +155,15 @@ class RestTimer extends ChangeNotifier {
     _duration = time ?? selected;
     _endsAt = _now().add(_duration!);
     state = RestTimerState.running;
-    _onStarted();
+    // Descanso nuevo: se olvida si el aviso anterior no podía sonar
+    _alertUnavailable = false;
+    // Se mira si el aviso puede sonar; el descanso sigue como siempre
+    _onStarted().then((available) {
+      if (!available) {
+        _alertUnavailable = true;
+        notifyListeners();
+      }
+    });
     _ticker?.cancel();
     _ticker = Timer.periodic(const Duration(milliseconds: 250), (_) => tick());
     notifyListeners();
@@ -194,6 +208,7 @@ class RestTimer extends ChangeNotifier {
   void cancel() {
     _ticker?.cancel();
     state = RestTimerState.idle;
+    _alertUnavailable = false;
     notifyListeners();
   }
 
@@ -204,6 +219,7 @@ class RestTimer extends ChangeNotifier {
     if (remaining == Duration.zero) {
       _ticker?.cancel();
       state = RestTimerState.finished;
+      _alertUnavailable = false;
       _onFinished();
     }
     notifyListeners();

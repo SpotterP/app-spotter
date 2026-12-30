@@ -16,6 +16,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'set_helpers.dart';
 
 // El recorrido de Marta por la app entera, tocando las pantallas como ella: entra, empieza la rutina Pierna,
 // apunta una serie, termina, vuelve a abrir la app y ve el entreno en Progreso y su detalle.
@@ -25,6 +26,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 const _e2e = bool.fromEnvironment('E2E');
 
 void main() {
+  // En los tests no hay plugin de avisos: se simula uno disponible
+  useAvailableRestAlert();
+
   // ---- La API en memoria: lo justo del backend con el seed (user@example.com y su rutina Pierna) ----
   // Pierna toca hoy, así que sale en la tarjeta "Hoy toca" de Entrenar
   final pierna = {

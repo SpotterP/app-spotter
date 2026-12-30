@@ -1,7 +1,16 @@
+import 'package:app_spotter/services/rest_alert.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 // Ayudas para manejar la tabla de series en los tests
+
+// El plugin de notificaciones no está registrado en los tests: si se llamara al plugin real
+// saldría un LateInitializationError en el log. Esto simula un aviso disponible para que
+// los tests se concentren en lo que prueban. Se llama al empezar el main() de cada test
+void useAvailableRestAlert() {
+  setUp(() => RestAlert.availabilityOverride = () async => true);
+  tearDown(() => RestAlert.availabilityOverride = null);
+}
 
 // Marca la primera serie sin tick (escribiendo antes el peso). Si no queda ninguna, agrega una fila
 Future<void> tickSet(WidgetTester tester, {String? weight, Finder? within}) async {

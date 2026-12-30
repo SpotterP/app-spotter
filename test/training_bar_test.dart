@@ -20,6 +20,9 @@ import 'set_helpers.dart';
 
 // El entreno minimizado: la barra de abajo, volver a él, descartarlo y no machacarlo
 void main() {
+  // En los tests no hay plugin de avisos: se simula uno disponible
+  useAvailableRestAlert();
+
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     TrainingDraftStore.current.value = null;

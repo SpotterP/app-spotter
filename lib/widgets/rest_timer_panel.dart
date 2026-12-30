@@ -221,6 +221,24 @@ class RestTimerPanel extends StatelessWidget {
             ),
           ],
         ),
+        // Si el aviso del descanso no puede sonar, se dice aquí mismo: un SnackBar quedaría tapado por el teclado
+        if (timer.alertUnavailable) ...[
+          const SizedBox(height: 8),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.notifications_off_outlined, size: 16, color: scheme.onSurfaceVariant),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  'El aviso del descanso no puede sonar: pon otra alarma si la necesitas',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+                ),
+              ),
+            ],
+          ),
+        ],
       ],
     );
   }

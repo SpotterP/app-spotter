@@ -19,6 +19,9 @@ import 'set_helpers.dart';
 
 // Entrenamiento en curso (pantalla 02 del mockup): cabecera de progreso, ejercicio que toca y aviso de récord
 void main() {
+  // En los tests no hay plugin de avisos: se simula uno disponible
+  useAvailableRestAlert();
+
   Workout pierna() => Workout(
         id: 'w1',
         name: 'Pierna',

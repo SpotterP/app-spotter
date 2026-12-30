@@ -18,6 +18,9 @@ import 'set_helpers.dart';
 
 // Los logros por pesos clave (tarjeta #137): la pantalla Logros y el aviso al terminar un entrenamiento
 void main() {
+  // En los tests no hay plugin de avisos: se simula uno disponible
+  useAvailableRestAlert();
+
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     FlutterSecureStorage.setMockInitialValues({});

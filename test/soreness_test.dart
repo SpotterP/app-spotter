@@ -19,6 +19,9 @@ import 'set_helpers.dart';
 
 // Las molestias musculares: el modelo, el resumen al finalizar y el detalle del entreno
 void main() {
+  // En los tests no hay plugin de avisos: se simula uno disponible
+  useAvailableRestAlert();
+
   group('modelo', () {
     final json = {'_id': 's1', 'startedAt': '2026-11-20T18:00:00.000Z', 'exercises': <dynamic>[]};
 
