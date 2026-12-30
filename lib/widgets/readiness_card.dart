@@ -15,6 +15,8 @@ import 'tick_ring_gauge.dart';
 // breve, los datos que la han provocado y una propuesta de intensidad que Marta acepta o no.
 // Si faltan datos, o la API no responde, lo dice y no bloquea nada: puede entrenar igualmente.
 // Marta puede apuntar aquí cómo se siente (ánimo de 1 a 5) y las horas que ha dormido.
+// El formulario solo se monta mientras el día no tenga esos datos guardados: una vez rellenado,
+// no se vuelve a mostrar y en su lugar se ve el resumen del día con lo guardado y lo que falta.
 // Si da permiso, el sueño y el HRV de anoche se leen de Health Connect (Android) o de Apple Salud (iPhone).
 class ReadinessCard extends StatefulWidget {
   // Si el entrenamiento tiene series previstas que se puedan ajustar. Sin ellas solo se informa
@@ -164,6 +166,24 @@ class _ReadinessCardState extends State<ReadinessCard> {
     _save(sleepHours: hours);
   }
 
+  // Una cuenta hecha del día: lo que ya se guardó, sin formulario que volver a rellenar
+  Widget _savedChip(BuildContext context, String text) {
+    final scheme = Theme.of(context).colorScheme;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(color: scheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(8)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.check, size: 14, color: _levelColor(context, 'GREEN')),
+          const SizedBox(width: 6),
+          Text(text, style: const TextStyle(fontSize: 13)),
+        ],
+      ),
+    );
+  }
+
   Color _levelColor(BuildContext context, String? level) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     return switch (level) {
@@ -223,8 +243,11 @@ class _ReadinessCardState extends State<ReadinessCard> {
     final color = _levelColor(context, r.level);
     final proposal = r.recommendation;
     final canPropose = r.level != null && proposal != null && proposal != 'MAINTAIN';
-    // El ánimo ya apuntado hoy vuelve de la API como una de las señales
+    // El ánimo y las horas ya apuntados hoy vuelven de la API como señales
     final savedMood = r.signals.where((s) => s.key == 'mood').firstOrNull?.value.toInt();
+    final savedSleep = r.signals.where((s) => s.key == 'sleep').firstOrNull?.value.toDouble();
+    // El día ya está rellenado (ánimo y horas guardados): el formulario no se vuelve a montar
+    final dayFilled = savedMood != null && savedSleep != null;
 
     return [
       Row(
@@ -277,50 +300,63 @@ class _ReadinessCardState extends State<ReadinessCard> {
         Text('Te falta: ${[for (final m in r.missing) readinessMissingText[m] ?? m].join(', ')}', style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant)),
       ],
       const SizedBox(height: 8),
-      Text('¿Cómo te sientes hoy?', style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant)),
-      // Los cinco botones del ánimo reparten el ancho de la tarjeta en una sola fila:
-      // el Wrap de antes dejaba un hueco muerto a la derecha del botón 5
-      Row(
-        children: [
-          for (var mood = 1; mood <= 5; mood++) ...[
-            if (mood > 1) const SizedBox(width: 8),
-            Expanded(
-              child: Semantics(
-                container: true,
-                excludeSemantics: true,
-                button: true,
-                selected: mood == savedMood,
-                label: 'Ánimo $mood de 5',
-                onTap: () => _save(mood: mood),
-                child: ActionChip(
-                  key: ValueKey('mood-$mood'),
-                  label: Text('$mood'),
-                  tooltip: 'Ánimo $mood de 5',
-                  materialTapTargetSize: MaterialTapTargetSize.padded,
-                  visualDensity: VisualDensity.standard,
-                  onPressed: () => _save(mood: mood),
+      if (dayFilled)
+        // El día ya tiene ánimo y horas guardados: se enseña el resumen con lo guardado
+        // y, arriba, lo que falta (como el HRV). Nada de formulario que volver a rellenar
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          children: [
+            _savedChip(context, 'Ánimo $savedMood de 5'),
+            _savedChip(context, '${formatGrams(savedSleep)} h de sueño'),
+          ],
+        )
+      else ...[
+        Text('¿Cómo te sientes hoy?', style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant)),
+        // Los cinco botones del ánimo reparten el ancho de la tarjeta en una sola fila:
+        // el Wrap de antes dejaba un hueco muerto a la derecha del botón 5
+        Row(
+          children: [
+            for (var mood = 1; mood <= 5; mood++) ...[
+              if (mood > 1) const SizedBox(width: 8),
+              Expanded(
+                child: Semantics(
+                  container: true,
+                  excludeSemantics: true,
+                  button: true,
+                  selected: mood == savedMood,
+                  label: 'Ánimo $mood de 5',
+                  onTap: () => _save(mood: mood),
+                  child: ActionChip(
+                    key: ValueKey('mood-$mood'),
+                    label: Text('$mood'),
+                    tooltip: 'Ánimo $mood de 5',
+                    materialTapTargetSize: MaterialTapTargetSize.padded,
+                    visualDensity: VisualDensity.standard,
+                    onPressed: () => _save(mood: mood),
+                  ),
                 ),
               ),
-            ),
+            ],
           ],
-        ],
-      ),
-      const SizedBox(height: 4),
-      Row(
-        children: [
-          Expanded(
-            child: TextField(
-              key: const ValueKey('sleep-field'),
-              controller: _sleep,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(isDense: true, labelText: 'Horas dormidas'),
-              onSubmitted: (_) => _saveSleep(),
+        ),
+        const SizedBox(height: 4),
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                key: const ValueKey('sleep-field'),
+                controller: _sleep,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: const InputDecoration(isDense: true, labelText: 'Horas dormidas'),
+                onSubmitted: (_) => _saveSleep(),
+              ),
             ),
-          ),
-          const SizedBox(width: 8),
-          OutlinedButton(onPressed: _saveSleep, child: const Text('Guardar')),
-        ],
-      ),
+            const SizedBox(width: 8),
+            OutlinedButton(onPressed: _saveSleep, child: const Text('Guardar')),
+          ],
+        ),
+      ],
       if (_access == RestAccess.notAllowed && (_needsSleep || _needsHrv))
         TextButton.icon(
           onPressed: _askPermission,
