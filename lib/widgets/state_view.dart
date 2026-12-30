@@ -58,9 +58,63 @@ class StateView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isLoading = icon == null;
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+
+    // Entrada suave al montar (280ms, easeOutCubic): opacidad 0→1, escala 0.96→1.0 y un
+    // pequeño ascenso (+8→0). Con las animaciones desactivadas, todo en reposo de golpe.
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: disableAnimations ? 1.0 : 0.0, end: 1.0),
+      duration: disableAnimations ? Duration.zero : const Duration(milliseconds: 280),
+      curve: Curves.easeOutCubic,
+      builder: (context, t, child) => Opacity(
+        opacity: t,
+        child: Transform.translate(
+          offset: Offset(0, (1 - t) * 8),
+          child: Transform.scale(scale: 0.96 + 0.04 * t, child: child),
+        ),
+      ),
+      child: _StateViewContent(
+        isLoading: isLoading,
+        icon: icon,
+        title: title,
+        message: message,
+        actionLabel: actionLabel,
+        onAction: onAction,
+        secondaryLabel: secondaryLabel,
+        onSecondary: onSecondary,
+      ),
+    );
+  }
+}
+
+// El contenido del estado. El icono además hace un pequeño pop al entrar (easeOutBack).
+class _StateViewContent extends StatelessWidget {
+  final bool isLoading;
+  final IconData? icon;
+  final String title;
+  final String? message;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+  final String? secondaryLabel;
+  final VoidCallback? onSecondary;
+
+  const _StateViewContent({
+    required this.isLoading,
+    required this.icon,
+    required this.title,
+    required this.message,
+    required this.actionLabel,
+    required this.onAction,
+    required this.secondaryLabel,
+    required this.onSecondary,
+  });
+
+  @override
+  Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final isLoading = icon == null;
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
 
     return Card(
       margin: EdgeInsets.zero,
@@ -70,14 +124,17 @@ class StateView extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 56,
-              height: 56,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(color: scheme.primary.withValues(alpha: 0.16), shape: BoxShape.circle),
-              child: isLoading
-                  ? SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.5, color: scheme.primary))
-                  : Icon(icon, size: 26, color: scheme.primary),
+            _IconPop(
+              animate: !disableAnimations,
+              child: Container(
+                width: 56,
+                height: 56,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: scheme.primary.withValues(alpha: 0.16), shape: BoxShape.circle),
+                child: isLoading
+                    ? SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.5, color: scheme.primary))
+                    : Icon(icon, size: 26, color: scheme.primary),
+              ),
             ),
             const SizedBox(height: 16),
             Text(title, textAlign: TextAlign.center, style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
@@ -96,6 +153,52 @@ class StateView extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+// Pop elástico del icono al montar: de 0.6 a 1.0 con un ligero desborde (easeOutBack),
+// sobre los 280ms de la entrada. Con las animaciones desactivadas, estático.
+class _IconPop extends StatefulWidget {
+  final bool animate;
+  final Widget child;
+
+  const _IconPop({required this.animate, required this.child});
+
+  @override
+  State<_IconPop> createState() => _IconPopState();
+}
+
+class _IconPopState extends State<_IconPop> with SingleTickerProviderStateMixin {
+  // El valor del controlador ES la escala en vivo: de 0.6 a 1.0 con desborde elástico
+  // (easeOutBack) durante el pop, y 1.0 en reposo. Unbounded empieza en 0, así que se
+  // fija a 1.0 en el alta; si se anima, arranca de 0.6.
+  late final AnimationController _controller = AnimationController.unbounded(vsync: this)..value = 1.0;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.animate) {
+      _controller.value = 0.6;
+      _controller.animateTo(1.0, duration: const Duration(milliseconds: 280), curve: Curves.easeOutBack);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) => Transform.scale(
+        scale: widget.animate ? _controller.value : 1.0,
+        child: child,
+      ),
+      child: widget.child,
     );
   }
 }
