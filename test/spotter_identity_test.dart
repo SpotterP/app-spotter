@@ -115,6 +115,9 @@ void main() {
           child: MaterialApp(theme: theme, home: const LoginScreen()),
         ),
       );
+      // La entrada escalonada del login tarda unos 300ms; se asienta para que el logo
+      // y sus semánticas estén en reposo antes de comprobarlos
+      await tester.pumpAndSettle();
     }
 
     // El fichero SVG que pinta el logo

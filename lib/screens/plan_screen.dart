@@ -311,7 +311,25 @@ class _PlanScreenState extends State<PlanScreen> {
               onSelectionChanged: (s) => setState(() => _monthView = s.first),
             ),
           ),
-          Expanded(child: _monthView ? _monthBody() : _week()),
+          // Semana ↔ Mes se cruza con fundido y un deslizamiento horizontal sutil (260 ms)
+          Expanded(
+            child: AnimatedSwitcher(
+              duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 260),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeOutCubic,
+              transitionBuilder: (child, animation) => FadeTransition(
+                opacity: animation,
+                child: SlideTransition(
+                  position: Tween<Offset>(begin: Offset(_monthView ? 0.08 : -0.08, 0), end: Offset.zero).animate(animation),
+                  child: child,
+                ),
+              ),
+              child: KeyedSubtree(
+                key: ValueKey<bool>(_monthView),
+                child: _monthView ? _monthBody() : _week(),
+              ),
+            ),
+          ),
         ],
       ),
     );

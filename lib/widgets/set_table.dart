@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../models/progress.dart';
@@ -362,11 +364,17 @@ class _SetTableState extends State<SetTable> with AutomaticKeepAliveClientMixin 
     final success = dark ? AppColors.darkSuccess : AppColors.lightSuccess;
     final previous = _previous(i);
     final weightHint = _weightHint(i);
+    final reduce = MediaQuery.disableAnimationsOf(context);
 
-    return Container(
+    return AnimatedContainer(
       key: ObjectKey(row),
-      // La fila hecha se tiñe del color de "conseguido"
-      color: done ? success.withValues(alpha: 0.18) : null,
+      // La fila hecha se tiñe del color de "conseguido" con un fundido corto
+      duration: reduce ? Duration.zero : const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+      decoration: BoxDecoration(
+        color: done ? success.withValues(alpha: 0.18) : success.withValues(alpha: 0),
+        borderRadius: BorderRadius.circular(10),
+      ),
       padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(
         children: [
@@ -399,16 +407,7 @@ class _SetTableState extends State<SetTable> with AutomaticKeepAliveClientMixin 
           _buildField(const ValueKey('reps'), row.reps, _repsWidth, _repsHint(i)?.toString() ?? '-', false, () => _onTyped(i), () => _selectField(i, isKg: false)),
           SizedBox(
             width: _tickWidth,
-            child: IconButton.filled(
-              tooltip: done ? 'Desmarcar serie' : 'Serie hecha',
-              visualDensity: VisualDensity.compact,
-              onPressed: () => _toggle(i),
-              icon: const Icon(Icons.check, size: 20),
-              style: IconButton.styleFrom(
-                backgroundColor: done ? success : scheme.surfaceContainerHighest,
-                foregroundColor: done ? scheme.surface : scheme.onSurfaceVariant,
-              ),
-            ),
+            child: _SetTickButton(done: done, onPressed: () => _toggle(i)),
           ),
         ],
       ),
@@ -436,6 +435,76 @@ class _SetTableState extends State<SetTable> with AutomaticKeepAliveClientMixin 
           ),
         ),
       ),
+    );
+  }
+}
+
+// El tick de la serie: al marcar o desmarcar da un salto elástico (1.0 -> 1.18 -> 1.0)
+// y el color pasa suave del gris de la casilla vacía al color de "conseguido".
+// Con `MediaQuery.disableAnimationsOf` ni salta ni hace fundidos.
+class _SetTickButton extends StatefulWidget {
+  final bool done;
+  final VoidCallback onPressed;
+
+  const _SetTickButton({required this.done, required this.onPressed});
+
+  @override
+  State<_SetTickButton> createState() => _SetTickButtonState();
+}
+
+class _SetTickButtonState extends State<_SetTickButton> with SingleTickerProviderStateMixin {
+  late final AnimationController _pop = AnimationController(vsync: this, duration: const Duration(milliseconds: 320));
+
+  @override
+  void didUpdateWidget(covariant _SetTickButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.done != oldWidget.done && !MediaQuery.disableAnimationsOf(context)) {
+      _pop.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _pop.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final success = dark ? AppColors.darkSuccess : AppColors.lightSuccess;
+    final reduce = MediaQuery.disableAnimationsOf(context);
+    final duration = reduce ? Duration.zero : const Duration(milliseconds: 220);
+
+    // 1.0 en reposo, 1.18 en el pico del salto y otra vez 1.0 al final
+    Widget button(double done) => IconButton.filled(
+          tooltip: widget.done ? 'Desmarcar serie' : 'Serie hecha',
+          visualDensity: VisualDensity.compact,
+          onPressed: widget.onPressed,
+          icon: const Icon(Icons.check, size: 20),
+          style: IconButton.styleFrom(
+            backgroundColor: Color.lerp(scheme.surfaceContainerHighest, success, done)!,
+            foregroundColor: Color.lerp(scheme.onSurfaceVariant, scheme.surface, done)!,
+          ),
+        );
+
+    final colors = reduce
+        ? button(widget.done ? 1 : 0)
+        : TweenAnimationBuilder<double>(
+            tween: Tween<double>(end: widget.done ? 1 : 0),
+            duration: duration,
+            curve: Curves.easeOutCubic,
+            builder: (context, done, _) => button(done),
+          );
+
+    return AnimatedBuilder(
+      animation: _pop,
+      builder: (context, child) {
+        final t = Curves.easeOutBack.transform(_pop.value).clamp(0.0, 1.0);
+        return Transform.scale(scale: reduce ? 1.0 : 1.0 + 0.18 * math.sin(math.pi * t), child: child);
+      },
+      child: colors,
     );
   }
 }

@@ -111,8 +111,8 @@ void main() {
     expect(find.byIcon(Icons.check), findsOneWidget);
     expect(find.text('1 de 1 hechos'), findsOneWidget);
 
-    // Hoy lleva el borde amarillo
-    final box = tester.widget<Container>(find.byKey(Key('strip-$today'))).decoration as BoxDecoration;
+    // Hoy lleva el borde amarillo (la ficha es un AnimatedContainer, no un Container plano)
+    final box = tester.widget<AnimatedContainer>(find.byKey(Key('strip-$today'))).decoration as BoxDecoration;
     expect(box.border!.top.color, AppColors.spot);
     expect(tester.takeException(), isNull);
   });
