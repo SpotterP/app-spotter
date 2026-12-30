@@ -147,10 +147,11 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
     super.dispose();
   }
 
-  // Al marcar una serie, el temporizador arranca solo (si Marta lo tiene activado) con el descanso de ese ejercicio.
-  // También se repinta la pantalla, para que el resumen y la figura cuenten la serie nueva
+  // Al marcar una serie, se cierra el teclado para dejar el temporizador visible y el descanso arranca solo
+  // (si Marta lo tiene activado). También se repinta la pantalla para que el resumen y la figura cuenten la serie
   void _onSetAdded(ActiveExercise exercise) {
-    setState(() {});
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _keypad = null);
     _saveDraft();
     // En una superserie no se descansa hasta cerrar la vuelta
     if (_restTimer.autoStart && TrainingProgress(_exercises).restsAfter(exercise)) _restTimer.start(_restTimer.timeFor(exercise.exercise.id));

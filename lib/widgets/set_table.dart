@@ -196,6 +196,9 @@ class _SetTableState extends State<SetTable> with AutomaticKeepAliveClientMixin 
       _error = null;
       _sync();
     });
+    // Al marcar la serie se cierra el teclado para dejar visible el temporizador y el resto de series
+    _setKeypad(null);
+    FocusManager.instance.primaryFocus?.unfocus();
     widget.onSetDone();
   }
 
