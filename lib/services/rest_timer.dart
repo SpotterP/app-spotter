@@ -34,9 +34,12 @@ class RestTimer extends ChangeNotifier {
   // La hora y los avisos se pueden cambiar para probarlo sin esperar de verdad
   final DateTime Function() _now;
   final VoidCallback _onFinished;
-  final VoidCallback _onStarted;
+  final Future<bool> Function() _onStarted;
 
-  RestTimer({DateTime Function()? now, VoidCallback? onFinished, VoidCallback? onStarted})
+  // La pantalla lo pone para que avise cuando el aviso del descanso no se pueda programar
+  VoidCallback? onAlertUnavailable;
+
+  RestTimer({DateTime Function()? now, VoidCallback? onFinished, Future<bool> Function()? onStarted, this.onAlertUnavailable})
       : _now = now ?? DateTime.now,
         _onFinished = onFinished ?? RestAlert.ring,
         _onStarted = onStarted ?? RestAlert.prepare;
@@ -149,7 +152,10 @@ class RestTimer extends ChangeNotifier {
     _duration = time ?? selected;
     _endsAt = _now().add(_duration!);
     state = RestTimerState.running;
-    _onStarted();
+    // Se mira si el aviso puede sonar; el descanso sigue como siempre
+    _onStarted().then((available) {
+      if (!available) onAlertUnavailable?.call();
+    });
     _ticker?.cancel();
     _ticker = Timer.periodic(const Duration(milliseconds: 250), (_) => tick());
     notifyListeners();

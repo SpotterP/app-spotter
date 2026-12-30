@@ -88,6 +88,9 @@ final _start = DateTime(2026, 12, 28, 18, 0);
 final _end = DateTime(2026, 12, 28, 19, 5);
 
 void main() {
+  // En los tests no hay plugin de avisos: se simula uno disponible
+  useAvailableRestAlert();
+
   setUp(() {
     SharedPreferences.setMockInitialValues({});
   });

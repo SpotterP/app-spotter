@@ -7,8 +7,12 @@ import 'package:app_spotter/widgets/rest_timer_panel.dart';
 import 'package:app_spotter/widgets/set_table.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'set_helpers.dart';
 
 void main() {
+  // En los tests no hay plugin de avisos: se simula uno disponible
+  useAvailableRestAlert();
+
   group('NumericKeypad y SetTable', () {
     testWidgets('teclado: números, coma, ±2,5, Borrar, Siguiente (kg -> reps -> siguiente serie) y Ocultar', (tester) async {
       final ex = ActiveExercise(

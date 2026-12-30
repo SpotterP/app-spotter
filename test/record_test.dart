@@ -18,6 +18,9 @@ import 'set_helpers.dart';
 // Los récords personales: el modelo, la insignia en el detalle del entrenamiento y el aviso al terminar.
 // El servidor dice qué series son récord con `isRecord`; la app no calcula nada.
 void main() {
+  // En los tests no hay plugin de avisos: se simula uno disponible
+  useAvailableRestAlert();
+
   Map<String, dynamic> sessionJson(List<bool?> records) => {
         '_id': 's1',
         'startedAt': '2026-11-20T18:00:00.000Z',

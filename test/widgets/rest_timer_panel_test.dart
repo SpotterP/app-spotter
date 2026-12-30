@@ -13,7 +13,7 @@ void main() {
   setUp(() {
     now = DateTime(2026, 12, 30, 12, 0);
     finishedCount = 0;
-    timer = RestTimer(now: () => now, onFinished: () => finishedCount++, onStarted: () {});
+    timer = RestTimer(now: () => now, onFinished: () => finishedCount++, onStarted: () async => true);
   });
 
   tearDown(() => timer.dispose());

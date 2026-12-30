@@ -19,6 +19,9 @@ import 'set_helpers.dart';
 
 // Superseries: unir y separar en la rutina, y entrenarlas sin descanso entre los dos ejercicios
 void main() {
+  // En los tests no hay plugin de avisos: se simula uno disponible
+  useAvailableRestAlert();
+
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     TrainingDraftStore.current.value = null;
