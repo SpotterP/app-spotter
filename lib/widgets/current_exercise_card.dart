@@ -12,15 +12,16 @@ import 'rest_timer_panel.dart';
 import 'set_table.dart';
 import 'superset_mark.dart';
 
-// Lo que necesita la tabla de series de un ejercicio: lo de la última vez y qué hacer al apuntar o cambiar series
+// Lo que necesita la tabla de series de un ejercicio: lo de la última vez y qué hacer al apuntar, cambiar series o quitar el ejercicio
 class ExerciseTableData {
   final List<SessionSet>? lastSets;
   final VoidCallback onSetDone;
   final VoidCallback onChanged;
   final RestTimer restTimer;
   final ValueChanged<NumericKeypadTarget?>? onKeypadTarget;
+  final VoidCallback? onRemove;
 
-  const ExerciseTableData({required this.lastSets, required this.onSetDone, required this.onChanged, required this.restTimer, this.onKeypadTarget});
+  const ExerciseTableData({required this.lastSets, required this.onSetDone, required this.onChanged, required this.restTimer, this.onKeypadTarget, this.onRemove});
 
   Widget table(ActiveExercise exercise) => SetTable(
         exercise: exercise,
@@ -75,13 +76,22 @@ class CurrentExerciseBody extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Align(
-          alignment: Alignment.centerLeft,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(color: AppColors.spot.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(999)),
-            child: const Text('Toca ahora', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.spot)),
-          ),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(color: AppColors.spot.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(999)),
+              child: const Text('Toca ahora', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.spot)),
+            ),
+            if (data.onRemove != null)
+              IconButton(
+                icon: Icon(Icons.delete_outline, size: 20, color: scheme.onSurfaceVariant),
+                tooltip: 'Quitar ejercicio',
+                visualDensity: VisualDensity.compact,
+                onPressed: data.onRemove,
+              ),
+          ],
         ),
         const SizedBox(height: 8),
         Text(exercise.exercise.displayName(), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
@@ -192,6 +202,13 @@ class _ExerciseRowState extends State<ExerciseRow> {
                     ],
                   ),
                 ),
+                if (widget.data.onRemove != null)
+                  IconButton(
+                    icon: Icon(Icons.delete_outline, size: 20, color: scheme.onSurfaceVariant),
+                    tooltip: 'Quitar ejercicio',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: widget.data.onRemove,
+                  ),
                 // El chevron gira al plegar y desplegar en vez de cambiar de icono
                 if (reduce)
                   Transform.rotate(angle: _open ? math.pi : 0, child: chevron)
