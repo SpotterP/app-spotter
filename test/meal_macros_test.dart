@@ -5,10 +5,23 @@ import 'package:app_spotter/models/user.dart';
 import 'package:app_spotter/providers/auth_provider.dart';
 import 'package:app_spotter/screens/meals_screen.dart';
 import 'package:app_spotter/utils/meal_math.dart';
+import 'package:app_spotter/widgets/health_buffer_bar.dart';
 import 'package:app_spotter/widgets/macros_card.dart';
+import 'package:app_spotter/widgets/odometer_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+
+// Los gramos y las barras de la tarjeta: ahora rodan como odómetro y llenan como barra de buffer
+List<String> macroGrams(WidgetTester tester) => tester
+    .widgetList<OdometerText>(find.descendant(of: find.byType(MacrosCard), matching: find.byType(OdometerText)))
+    .map((o) => o.value)
+    .toList();
+
+List<double> macroBars(WidgetTester tester) => tester
+    .widgetList<HealthBufferBar>(find.descendant(of: find.byType(MacrosCard), matching: find.byType(HealthBufferBar)))
+    .map((b) => b.value)
+    .toList();
 
 // Los macros del día en Comidas: proteína, hidratos y grasas con sus gramos y su barra.
 void main() {
@@ -131,11 +144,9 @@ void main() {
       for (final label in ['Proteína', 'Hidratos', 'Grasas']) {
         expect(find.text(label), findsOneWidget, reason: label);
       }
-      expect(find.text('46,5 g'), findsOneWidget);
-      expect(find.text('5,4 g'), findsOneWidget);
-      // Una barra por macro
-      expect(find.byType(LinearProgressIndicator), findsNWidgets(3));
-      expect(tester.widgetList<LinearProgressIndicator>(find.byType(LinearProgressIndicator)).map((bar) => bar.value), [closeTo(0.9, 0.01), 0, closeTo(0.1, 0.01)]);
+      expect(macroGrams(tester), ['46,5 g', '0 g', '5,4 g']);
+      // Una barra de buffer por macro, en el tono de cada macro
+      expect(macroBars(tester), [closeTo(0.9, 0.01), 0, closeTo(0.1, 0.01)]);
     });
 
     testWidgets('la comida enseña sus macros y se actualizan al borrarla', (tester) async {
@@ -149,7 +160,7 @@ void main() {
 
       expect(find.byType(MacrosCard), findsOneWidget);
       expect(find.text('46,5 g'), findsNothing);
-      expect(find.text('0 g'), findsNWidgets(3));
+      expect(macroGrams(tester), ['0 g', '0 g', '0 g']);
     });
 
     testWidgets('un día sin comidas enseña el resumen a 0 g', (tester) async {
@@ -157,7 +168,7 @@ void main() {
       await open(tester);
 
       expect(find.byType(MacrosCard), findsOneWidget);
-      expect(find.text('0 g'), findsNWidgets(3));
+      expect(macroGrams(tester), ['0 g', '0 g', '0 g']);
     });
 
     testWidgets('las comidas antiguas sin macros no enseñan barras ni valores inventados', (tester) async {
@@ -167,8 +178,8 @@ void main() {
       // La comida sale, pero sin la línea de macros y con el resumen del día a 0 g
       expect(find.text('Tortilla de antes'), findsWidgets);
       expect(find.textContaining('P '), findsNothing);
-      expect(find.text('0 g'), findsNWidgets(3));
-      expect(tester.widgetList<LinearProgressIndicator>(find.byType(LinearProgressIndicator)).every((bar) => bar.value == 0), isTrue);
+      expect(macroGrams(tester), ['0 g', '0 g', '0 g']);
+      expect(macroBars(tester), [0, 0, 0]);
     });
   });
 }

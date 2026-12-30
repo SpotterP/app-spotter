@@ -1,6 +1,7 @@
 import 'package:app_spotter/models/progress.dart';
 import 'package:app_spotter/utils/streak_pet.dart';
 import 'package:app_spotter/widgets/mascot_art.dart';
+import 'package:app_spotter/widgets/health_buffer_bar.dart';
 import 'package:app_spotter/widgets/streak_pet.dart';
 import 'package:app_spotter/widgets/week_goal_card.dart';
 import 'package:flutter/material.dart';
@@ -87,7 +88,7 @@ void main() {
       expect(find.text('Llevas 3 semanas de racha'), findsOneWidget);
       expect(find.text('Esta semana: 2 de 3 entrenos'), findsOneWidget);
       expect(find.text('Te falta 1 semana para evolucionar a Atleta'), findsOneWidget);
-      expect(tester.widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator)).value, 0.5);
+      expect(tester.widget<HealthBufferBar>(find.byType(HealthBufferBar)).value, 0.5);
     });
 
     testWidgets('una semana se lee en singular y varias semanas que faltan en plural', (tester) async {
@@ -102,7 +103,7 @@ void main() {
       await pump(tester, summary(8));
 
       expect(find.text('¡Nivel máximo alcanzado!'), findsOneWidget);
-      expect(tester.widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator)).value, 1);
+      expect(tester.widget<HealthBufferBar>(find.byType(HealthBufferBar)).value, 1);
     });
 
     testWidgets('sin racha veo el huevo y un mensaje que me anima', (tester) async {
