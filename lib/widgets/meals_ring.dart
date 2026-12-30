@@ -1,8 +1,7 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
+import 'tick_ring_gauge.dart';
 
 // 1450 -> "1.450" (separador de miles a la española)
 String formatKcal(int value) {
@@ -40,21 +39,17 @@ class MealsRing extends StatelessWidget {
 
     return Column(
       children: [
-        SizedBox(
-          width: 180,
-          height: 180,
-          child: CustomPaint(
-            painter: _RingPainter(fraction: ringFraction(eaten, goal), track: track, color: color),
-            child: Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(formatKcal(eaten), style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold)),
-                  Text(goal_ == null ? 'kcal' : 'de ${formatKcal(goal_)} kcal', style: theme.textTheme.bodySmall),
-                ],
-              ),
-            ),
-          ),
+        TickRingGauge(
+          value: ringFraction(eaten, goal),
+          size: 180,
+          strokeWidth: 12,
+          tickCount: 48,
+          tickLength: 6,
+          trackColor: track,
+          progressColor: color,
+          valueText: formatKcal(eaten),
+          subtitle: goal_ == null ? 'kcal' : 'de ${formatKcal(goal_)} kcal',
+          semanticsLabel: goal_ == null ? '${formatKcal(eaten)} kcal' : '${formatKcal(eaten)} de ${formatKcal(goal_)} kcal',
         ),
         const SizedBox(height: 12),
         if (goal_ == null)
@@ -67,30 +62,4 @@ class MealsRing extends StatelessWidget {
       ],
     );
   }
-}
-
-class _RingPainter extends CustomPainter {
-  final double fraction;
-  final Color track;
-  final Color color;
-
-  _RingPainter({required this.fraction, required this.track, required this.color});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const stroke = 14.0;
-    final rect = Rect.fromLTWH(stroke / 2, stroke / 2, size.width - stroke, size.height - stroke);
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = stroke
-      ..strokeCap = StrokeCap.round;
-
-    canvas.drawArc(rect, 0, 2 * math.pi, false, paint..color = track);
-    if (fraction > 0) {
-      canvas.drawArc(rect, -math.pi / 2, 2 * math.pi * fraction, false, paint..color = color);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_RingPainter old) => old.fraction != fraction || old.track != track || old.color != color;
 }

@@ -7,6 +7,7 @@ import 'package:app_spotter/providers/auth_provider.dart';
 import 'package:app_spotter/providers/theme_provider.dart';
 import 'package:app_spotter/theme/app_theme.dart';
 import 'package:app_spotter/screens/profile_screen.dart';
+import 'package:app_spotter/widgets/theme_mode_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -76,8 +77,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(theme.mode, ThemeMode.dark);
-    final selector = tester.widget<SegmentedButton<ThemeMode>>(
-        find.byType(SegmentedButton<ThemeMode>));
-    expect(selector.selected, {ThemeMode.dark});
+    final selector = tester.widget<ThemeModePicker>(find.byType(ThemeModePicker));
+    expect(selector.selected, ThemeMode.dark);
   });
 }

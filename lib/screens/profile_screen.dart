@@ -21,6 +21,7 @@ import '../widgets/profile_stats.dart';
 import '../widgets/reminder_card.dart';
 import '../widgets/health_card.dart';
 import '../widgets/strava_card.dart';
+import '../widgets/theme_mode_picker.dart';
 import 'change_password_screen.dart';
 import 'delete_account_screen.dart';
 import 'friends_screen.dart';
@@ -369,17 +370,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 children: [
                   const Text('Tema', style: TextStyle(fontWeight: FontWeight.bold)),
                   const SizedBox(height: 12),
-                  SegmentedButton<ThemeMode>(
-                    // Sin el icono de la marca, que en un móvil estrecho parte "Sistema" en dos líneas.
-                    // La opción elegida se sigue viendo por su color de fondo
-                    showSelectedIcon: false,
-                    segments: const [
-                      ButtonSegment(value: ThemeMode.light, label: Text('Claro')),
-                      ButtonSegment(value: ThemeMode.dark, label: Text('Oscuro')),
-                      ButtonSegment(value: ThemeMode.system, label: Text('Sistema')),
-                    ],
-                    selected: {context.watch<ThemeProvider>().mode},
-                    onSelectionChanged: (selection) => context.read<ThemeProvider>().setMode(selection.first),
+                  ThemeModePicker(
+                    selected: context.watch<ThemeProvider>().mode,
+                    onChanged: (mode) => context.read<ThemeProvider>().setMode(mode),
                   ),
                 ],
               ),

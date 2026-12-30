@@ -9,6 +9,7 @@ import 'package:app_spotter/screens/friends_screen.dart';
 import 'package:app_spotter/screens/profile_screen.dart';
 import 'package:app_spotter/services/http_client.dart';
 import 'package:app_spotter/utils/meal_math.dart';
+import 'package:app_spotter/widgets/theme_mode_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -162,7 +163,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(theme.mode, option.$2);
-      expect(tester.widget<SegmentedButton<ThemeMode>>(find.byType(SegmentedButton<ThemeMode>)).selected, {option.$2});
+      expect(tester.widget<ThemeModePicker>(find.byType(ThemeModePicker)).selected, option.$2);
       expect((await SharedPreferences.getInstance()).getString('themeMode'), option.$2.name);
     }
   });

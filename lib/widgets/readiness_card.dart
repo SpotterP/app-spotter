@@ -9,6 +9,7 @@ import '../services/health_sync_service.dart';
 import '../services/readiness_service.dart';
 import '../theme/app_colors.dart';
 import '../utils/meal_math.dart';
+import 'tick_ring_gauge.dart';
 
 // La tarjeta de "Readiness" al empezar a entrenar: una señal verde, amarilla o roja con una explicación
 // breve, los datos que la han provocado y una propuesta de intensidad que Marta acepta o no.
@@ -180,6 +181,20 @@ class _ReadinessCardState extends State<ReadinessCard> {
         _ => 'Readiness: faltan datos',
       };
 
+  double _levelValue(String? level) => switch (level) {
+        'GREEN' => 1.0,
+        'YELLOW' => 0.62,
+        'RED' => 0.28,
+        _ => 0.0,
+      };
+
+  String _levelShortText(String? level) => switch (level) {
+        'GREEN' => 'OK',
+        'YELLOW' => 'MED',
+        'RED' => 'BAJA',
+        _ => '—',
+      };
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -214,13 +229,30 @@ class _ReadinessCardState extends State<ReadinessCard> {
     return [
       Row(
         children: [
-          Icon(Icons.circle, size: 14, color: color),
-          const SizedBox(width: 8),
-          Expanded(child: Text(_levelText(r.level), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold))),
+          ExcludeSemantics(
+            child: TickRingGauge(
+              value: _levelValue(r.level),
+              valueText: _levelShortText(r.level),
+              size: 56,
+              strokeWidth: 5,
+              tickCount: 24,
+              tickLength: 3,
+              progressColor: color,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(_levelText(r.level), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 2),
+                Text(r.summary),
+              ],
+            ),
+          ),
         ],
       ),
-      const SizedBox(height: 6),
-      Text(r.summary),
       if (r.signals.isNotEmpty) ...[
         const SizedBox(height: 8),
         for (final s in r.signals)
