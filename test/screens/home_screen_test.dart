@@ -1,5 +1,6 @@
 import 'package:app_spotter/providers/auth_provider.dart';
 import 'package:app_spotter/providers/theme_provider.dart';
+import 'package:app_spotter/providers/usage_provider.dart';
 import 'package:app_spotter/screens/home_screen.dart';
 import 'package:app_spotter/screens/meals_screen.dart';
 import 'package:app_spotter/screens/plan_screen.dart';
@@ -71,8 +72,11 @@ Future<_Api> _pumpHome(WidgetTester tester) async {
   addTearDown(auth.dispose);
 
   await tester.pumpWidget(
-    ChangeNotifierProvider<ThemeProvider>(
-      create: (_) => ThemeProvider(),
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => ThemeProvider()),
+        ChangeNotifierProvider(create: (_) => UsageProvider()),
+      ],
       child: ChangeNotifierProvider<AuthProvider>.value(
         value: auth,
         child: MaterialApp(theme: AppTheme.light(), home: const HomeScreen()),

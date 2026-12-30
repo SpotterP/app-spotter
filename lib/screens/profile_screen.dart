@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
 import '../providers/theme_provider.dart';
+import '../providers/usage_provider.dart';
 import '../services/avatar_picker.dart';
 import '../services/export_service.dart';
 import '../services/http_client.dart';
@@ -377,6 +378,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                 ],
               ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          // Decidir si se comparten los datos de uso (lo mismo que se pregunta al entrar)
+          Card(
+            child: SwitchListTile(
+              title: const Text('Compartir datos de uso', style: TextStyle(fontWeight: FontWeight.bold)),
+              subtitle: const Text('Nos ayuda a mejorar la app. No incluye tu nombre ni tus datos de salud'),
+              value: context.watch<UsageProvider>().canShare,
+              onChanged: (share) => context.read<UsageProvider>().setShare(share),
             ),
           ),
           const SizedBox(height: 20),

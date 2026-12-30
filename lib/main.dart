@@ -6,10 +6,12 @@ import 'package:skeletonizer/skeletonizer.dart';
 
 import 'providers/auth_provider.dart';
 import 'providers/theme_provider.dart';
+import 'providers/usage_provider.dart';
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/register_screen.dart';
 import 'theme/app_theme.dart';
+import 'widgets/usage_question.dart';
 
 // Punto de entrada de la app. main() es lo primero que se ejecuta y runApp() pinta el widget raíz.
 void main() {
@@ -77,13 +79,14 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // MultiProvider deja disponibles para toda la app el AuthProvider (la sesión) y el ThemeProvider
-    // (el tema elegido). Los ".." llaman a loadSession y loadTheme nada más crearlos, para leer
-    // lo que se guardó la última vez.
+    // MultiProvider deja disponibles para toda la app el AuthProvider (la sesión), el ThemeProvider
+    // (el tema elegido) y el UsageProvider (si se comparten los datos de uso). Los ".." llaman a
+    // loadSession, loadTheme y loadChoice nada más crearlos, para leer lo que se guardó la última vez.
     return MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => (auth ?? AuthProvider())..loadSession()),
         ChangeNotifierProvider(create: (_) => ThemeProvider()..loadTheme()),
+        ChangeNotifierProvider(create: (_) => UsageProvider()..loadChoice()),
       ],
       // Consumer vuelve a pintar la app cada vez que el usuario cambia de tema
       child: Consumer<ThemeProvider>(
@@ -138,7 +141,7 @@ class AuthGate extends StatelessWidget {
       );
     }
 
-    return auth.isLoggedIn ? const HomeScreen() : const LoginScreen();
+    return auth.isLoggedIn ? const UsageQuestion(child: HomeScreen()) : const LoginScreen();
   }
 }
 

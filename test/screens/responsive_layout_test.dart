@@ -5,6 +5,7 @@ import 'package:app_spotter/models/user.dart';
 import 'package:app_spotter/models/workout.dart';
 import 'package:app_spotter/providers/auth_provider.dart';
 import 'package:app_spotter/providers/theme_provider.dart';
+import 'package:app_spotter/providers/usage_provider.dart';
 import 'package:app_spotter/screens/home_screen.dart';
 import 'package:app_spotter/screens/training_screen.dart';
 import 'package:app_spotter/services/training_draft_store.dart';
@@ -190,8 +191,11 @@ void main() {
           await tester.pumpWidget(
             ChangeNotifierProvider<AuthProvider>.value(
               value: auth,
-              child: ChangeNotifierProvider<ThemeProvider>(
-                create: (_) => ThemeProvider(),
+              child: MultiProvider(
+                providers: [
+                  ChangeNotifierProvider(create: (_) => ThemeProvider()),
+                  ChangeNotifierProvider(create: (_) => UsageProvider()),
+                ],
                 child: MaterialApp(theme: AppTheme.light(), home: const HomeScreen()),
               ),
             ),
@@ -229,8 +233,11 @@ void main() {
       await tester.pumpWidget(
         ChangeNotifierProvider<AuthProvider>.value(
           value: auth,
-          child: ChangeNotifierProvider<ThemeProvider>(
-            create: (_) => ThemeProvider(),
+          child: MultiProvider(
+            providers: [
+              ChangeNotifierProvider(create: (_) => ThemeProvider()),
+              ChangeNotifierProvider(create: (_) => UsageProvider()),
+            ],
             child: MaterialApp(theme: AppTheme.light(), home: const HomeScreen()),
           ),
         ),
@@ -264,8 +271,11 @@ void main() {
       await tester.pumpWidget(
         ChangeNotifierProvider<AuthProvider>.value(
           value: auth,
-          child: ChangeNotifierProvider<ThemeProvider>(
-            create: (_) => ThemeProvider(),
+          child: MultiProvider(
+            providers: [
+              ChangeNotifierProvider(create: (_) => ThemeProvider()),
+              ChangeNotifierProvider(create: (_) => UsageProvider()),
+            ],
             child: MaterialApp(theme: AppTheme.light(), home: const HomeScreen()),
           ),
         ),
@@ -302,8 +312,11 @@ void main() {
       await tester.pumpWidget(
         ChangeNotifierProvider<AuthProvider>.value(
           value: auth,
-          child: ChangeNotifierProvider<ThemeProvider>(
-            create: (_) => ThemeProvider(),
+          child: MultiProvider(
+            providers: [
+              ChangeNotifierProvider(create: (_) => ThemeProvider()),
+              ChangeNotifierProvider(create: (_) => UsageProvider()),
+            ],
             child: MaterialApp(theme: AppTheme.light(), home: const HomeScreen()),
           ),
         ),

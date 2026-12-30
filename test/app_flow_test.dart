@@ -202,7 +202,8 @@ void main() {
   });
 
   setUp(() {
-    SharedPreferences.setMockInitialValues({});
+    // Ya ha contestado si comparte sus datos de uso: aquí no se prueba esa pregunta
+    SharedPreferences.setMockInitialValues({'shareUsage': false});
     FlutterSecureStorage.setMockInitialValues({});
     sessions = [];
     // Con la API de verdad hace falta red: flutter test la bloquea por defecto
