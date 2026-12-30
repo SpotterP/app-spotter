@@ -2,6 +2,7 @@ import 'package:app_spotter/models/workout.dart';
 import 'package:app_spotter/providers/auth_provider.dart';
 import 'package:app_spotter/screens/training_session_screen.dart';
 import 'package:app_spotter/services/rest_alert.dart';
+import 'package:app_spotter/widgets/rest_timer_panel.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -10,7 +11,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'set_helpers.dart';
 
 // Tests del aviso en pantalla cuando el aviso del descanso no se puede programar:
-// en vez de callarse, la pantalla lo dice para que se pueda poner otra alarma.
+// en vez de callarse, se enseña en el panel del descanso para que se pueda poner otra alarma.
+// No se usa un SnackBar: queda tapado por el teclado numérico al apuntar una serie.
 void main() {
   // Cada test decide él si el aviso está disponible o no
   tearDown(() => RestAlert.availabilityOverride = null);
@@ -38,7 +40,10 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('si el aviso no se puede programar, al empezar el descanso se ve un aviso en pantalla y el descanso sigue', (tester) async {
+  // El aviso dentro del panel del descanso
+  Finder noticeInPanel() => find.descendant(of: find.byType(RestTimerPanel), matching: find.textContaining('no puede sonar'));
+
+  testWidgets('si el aviso no se puede programar, al empezar el descanso se ve el aviso en el panel y el descanso sigue', (tester) async {
     RestAlert.availabilityOverride = () async => false;
     await open(tester);
 
@@ -49,16 +54,23 @@ void main() {
 
     // El descanso no se para ni se rompe
     expect(find.text('Descansando'), findsOneWidget);
-    // Y se ve un aviso en pantalla de que no sonará
-    expect(find.textContaining('no puede sonar'), findsOneWidget);
+    // Y en el panel del descanso se ve que no sonará
+    expect(noticeInPanel(), findsOneWidget);
+    // No se usa un SnackBar
+    expect(find.byType(SnackBar), findsNothing);
 
-    // Sale una sola vez por descanso, no se repite
+    // Sigue visible un rato después
+    await tester.pump(const Duration(seconds: 1));
+    expect(noticeInPanel(), findsOneWidget);
+
+    // Sale una sola vez, no se repite
     await tester.pump();
-    expect(find.textContaining('no puede sonar'), findsOneWidget);
+    expect(noticeInPanel(), findsOneWidget);
 
-    // Se cierra el descanso y se deja ir el aviso para que no quede nada pendiente
+    // Desaparece al cancelar el descanso
     await tester.tap(find.text('Cancelar'));
     await tester.pump();
+    expect(find.textContaining('no puede sonar'), findsNothing);
     await tester.pumpAndSettle();
   });
 
@@ -72,6 +84,7 @@ void main() {
 
     expect(find.text('Descansando'), findsOneWidget);
     expect(find.textContaining('no puede sonar'), findsNothing);
+    expect(find.byType(SnackBar), findsNothing);
 
     await tester.tap(find.text('Cancelar'));
     await tester.pump();

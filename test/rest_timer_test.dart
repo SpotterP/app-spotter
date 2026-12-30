@@ -158,33 +158,49 @@ void main() {
     expect(timer.remaining, const Duration(seconds: 75));
   });
 
-  test('si el aviso no se puede programar, se avisa a quien mire y el descanso sigue', () async {
-    var warnings = 0;
-    final t = RestTimer(now: () => clock, onFinished: () {}, onStarted: () async => false, onAlertUnavailable: () => warnings++);
+  test('si el aviso no se puede programar, el temporizador lo marca y el descanso sigue', () async {
+    final t = RestTimer(now: () => clock, onFinished: () {}, onStarted: () async => false);
     addTearDown(t.dispose);
 
     t.start();
     // Se deja resolver la comprobación de disponibilidad
     await Future<void>.delayed(Duration.zero);
 
-    expect(warnings, 1);
+    expect(t.alertUnavailable, isTrue);
     expect(t.state, RestTimerState.running);
 
     // El descanso sigue su curso
     clock = clock.add(const Duration(seconds: 30));
     t.tick();
     expect(t.remaining, const Duration(minutes: 2, seconds: 30));
+
+    // Al empezar un descanso nuevo se reinicia, y vuelve a marcarlo si el aviso sigue sin poder sonar
+    t.start(const Duration(seconds: 10));
+    await Future<void>.delayed(Duration.zero);
+    expect(t.alertUnavailable, isTrue);
+
+    // Al cancelar se reinicia
+    t.cancel();
+    expect(t.alertUnavailable, isFalse);
+
+    // Y al terminar el descanso también
+    t.start(const Duration(seconds: 5));
+    await Future<void>.delayed(Duration.zero);
+    expect(t.alertUnavailable, isTrue);
+    clock = clock.add(const Duration(seconds: 5));
+    t.tick();
+    expect(t.state, RestTimerState.finished);
+    expect(t.alertUnavailable, isFalse);
   });
 
-  test('si el aviso se puede programar, nadie recibe avisos de indisponibilidad', () async {
-    var warnings = 0;
-    final t = RestTimer(now: () => clock, onFinished: () {}, onStarted: () async => true, onAlertUnavailable: () => warnings++);
+  test('si el aviso se puede programar, el temporizador no lo marca', () async {
+    final t = RestTimer(now: () => clock, onFinished: () {}, onStarted: () async => true);
     addTearDown(t.dispose);
 
     t.start();
     await Future<void>.delayed(Duration.zero);
 
-    expect(warnings, 0);
+    expect(t.alertUnavailable, isFalse);
     expect(t.state, RestTimerState.running);
   });
 

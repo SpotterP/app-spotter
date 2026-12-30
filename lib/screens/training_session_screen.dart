@@ -104,22 +104,11 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
     super.initState();
     final kept = widget.draft == null ? null : TrainingDraftStore.takeRestTimer();
     _restTimer = kept ?? (RestTimer()..load());
-    // Si el aviso del descanso no se puede programar, la pantalla lo avisa en vez de callarse
-    _restTimer.onAlertUnavailable = _warnNoRestAlert;
     // Con borrador, partimos de lo que había apuntado. Con rutina, de sus ejercicios y de lo que tenía previsto en cada uno
     _exercises = widget.draft != null
         ? widget.draft!.exercises
         : (widget.workout?.exercises ?? []).map((e) => ActiveExercise(exercise: e.exercise, plannedSets: e.sets, plannedReps: e.reps, supersetGroup: e.supersetGroup)).toList();
     _loadLastTime();
-  }
-
-  // El aviso del descanso no puede sonar (por ejemplo, en la web o sin plugin): no se calla,
-  // se enseña en pantalla para que se pueda poner otra alarma. El descanso sigue igual
-  void _warnNoRestAlert() {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('El aviso del descanso no puede sonar: pon otra alarma si la necesitas')),
-    );
   }
 
   // Pide el historial de la rutina y se queda con la última vez de cada ejercicio.
