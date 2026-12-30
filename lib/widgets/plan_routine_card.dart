@@ -135,7 +135,8 @@ class PlanRoutineCard extends StatelessWidget {
   }
 
   // El círculo de un día: con borde y letra amarillos si la rutina está asignada a ese día.
-  // Se anima con un contenedor suave y un pop sutil al activarse, con feedback táctil.
+  // Sin animación: el día se marca en el momento del toque (tarjeta #295); el feedback de la
+  // pulsación lo da el TactilePress de fuera.
   Widget _dayCircle(BuildContext context, int i) {
     final key = weekDays[i].$1;
     final on = workout.days.contains(key);
@@ -164,66 +165,31 @@ class PlanRoutineCard extends StatelessWidget {
   }
 }
 
-// El mosaico circular de un día de la tarjeta de rutina: fondo y borde que se animan (180 ms,
-// easeOutCubic) al asignarse o quitarse, y un pop de escala sutil cuando se activa.
-// Con `MediaQuery.disableAnimationsOf` no hay animación ni pop.
-class _DayCircleTile extends StatefulWidget {
+// El mosaico circular de un día de la tarjeta de rutina: fondo y borde que se ponen amarillos si la
+// rutina está asignada a ese día. Va directo, sin animación ni pop: al tocar, el día queda marcado en
+// el mismo fotograma (tarjeta #295 «Marcar el día de una rutina en Plan sin demora»).
+class _DayCircleTile extends StatelessWidget {
   final int index;
   final bool on;
 
   const _DayCircleTile({required this.index, required this.on});
 
   @override
-  State<_DayCircleTile> createState() => _DayCircleTileState();
-}
-
-class _DayCircleTileState extends State<_DayCircleTile> with SingleTickerProviderStateMixin {
-  // El "pop" al activarse: sube a 1.14 y vuelve a 1.0 en un solo control
-  late final AnimationController _pop = AnimationController(vsync: this, duration: const Duration(milliseconds: 260));
-  late final Animation<double> _popScale = TweenSequence<double>([
-    TweenSequenceItem(tween: Tween(begin: 1.0, end: 1.14), weight: 40),
-    TweenSequenceItem(tween: Tween(begin: 1.14, end: 1.0), weight: 60),
-  ]).animate(CurvedAnimation(parent: _pop, curve: Curves.easeOutCubic));
-
-  @override
-  void dispose() {
-    _pop.dispose();
-    super.dispose();
-  }
-
-  @override
-  void didUpdateWidget(covariant _DayCircleTile oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    // Pop solo al pasar de libre a asignado, y nunca con las animaciones reducidas
-    if (widget.on && !oldWidget.on && !MediaQuery.disableAnimationsOf(context)) {
-      _pop.forward(from: 0);
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final on = widget.on;
-    final reduce = MediaQuery.disableAnimationsOf(context);
 
-    return AnimatedBuilder(
-      animation: _popScale,
-      builder: (context, child) => Transform.scale(scale: _popScale.value, child: child),
-      child: AnimatedContainer(
-        width: 36,
-        height: 36,
-        alignment: Alignment.center,
-        duration: reduce ? Duration.zero : const Duration(milliseconds: 180),
-        curve: Curves.easeOutCubic,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: on ? scheme.primary.withValues(alpha: 0.16) : Colors.transparent,
-          border: Border.all(color: on ? scheme.primary : scheme.outlineVariant, width: on ? 2 : 1),
-        ),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(dayLetters[widget.index], style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: on ? scheme.primary : scheme.onSurfaceVariant)),
-        ),
+    return Container(
+      width: 36,
+      height: 36,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: on ? scheme.primary.withValues(alpha: 0.16) : Colors.transparent,
+        border: Border.all(color: on ? scheme.primary : scheme.outlineVariant, width: on ? 2 : 1),
+      ),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(dayLetters[index], style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: on ? scheme.primary : scheme.onSurfaceVariant)),
       ),
     );
   }
