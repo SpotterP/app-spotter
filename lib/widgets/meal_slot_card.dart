@@ -155,15 +155,47 @@ class MealSlotCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Nombre, cantidad y calorías en una sola línea limpia, sin códigos internos de USDA
-                      Row(
-                        children: [
-                          Expanded(child: Text(meal.food.name, maxLines: 1, overflow: TextOverflow.ellipsis)),
-                          const SizedBox(width: 8),
-                          Text('${meal.grams} g', maxLines: 1, softWrap: false, style: muted),
-                          const SizedBox(width: 8),
-                          Text('${meal.calories} kcal', maxLines: 1, softWrap: false, style: theme.textTheme.bodySmall),
-                        ],
+                      // Nombre, cantidad y calorías en una sola línea limpia, sin códigos internos de USDA.
+                      // Con letra muy grande en móviles estrechos, cantidad y calorías bajan con Wrap para no desbordar.
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          final gramsText = '${meal.grams} g';
+                          final kcalText = '${meal.calories} kcal';
+                          final direction = Directionality.of(context);
+                          final scaler = MediaQuery.textScalerOf(context);
+                          final metaPainter = TextPainter(
+                            text: TextSpan(text: '$gramsText   $kcalText', style: theme.textTheme.bodySmall),
+                            maxLines: 1,
+                            textDirection: direction,
+                            textScaler: scaler,
+                          )..layout(maxWidth: double.infinity);
+
+                          if (metaPainter.width + 16 <= constraints.maxWidth * 0.65) {
+                            return Row(
+                              children: [
+                                Expanded(child: Text(meal.food.name, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                                const SizedBox(width: 8),
+                                Text(gramsText, maxLines: 1, softWrap: false, style: muted),
+                                const SizedBox(width: 8),
+                                Text(kcalText, maxLines: 1, softWrap: false, style: theme.textTheme.bodySmall),
+                              ],
+                            );
+                          }
+
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(meal.food.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                              Wrap(
+                                spacing: 8,
+                                children: [
+                                  Text(gramsText, style: muted),
+                                  Text(kcalText, style: theme.textTheme.bodySmall),
+                                ],
+                              ),
+                            ],
+                          );
+                        },
                       ),
                       // Los macros de la comida, solo los que trae: las comidas de antes no inventan valores
                       if (mealMacrosLabel(meal) != null)
