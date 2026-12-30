@@ -6,6 +6,7 @@ import '../models/progress.dart';
 import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
 import '../services/progress_service.dart';
+import '../theme/app_colors.dart';
 import '../widgets/medal_badge.dart';
 
 // Pantalla "Logros": por cada ejercicio que ha hecho, las medallas de peso conseguidas con su fecha
@@ -72,65 +73,102 @@ class _AchievementsScreenState extends State<AchievementsScreen> {
                       ),
                     )
                   : ListView(
-                      padding: const EdgeInsets.all(16),
+                      padding: EdgeInsets.fromLTRB(12, 10, 12, 24 + MediaQuery.paddingOf(context).bottom),
                       children: [for (final item in achievements) _buildExercise(item, scheme)],
                     ),
     );
   }
 
-  // Un ejercicio: sus medallas conseguidas y cuánto falta para el siguiente hito
+  // Un ejercicio en formato compacto: nombre y mejor peso en la cabecera, y medallas + siguiente objetivo en chips horizontales
   Widget _buildExercise(ExerciseAchievements item, ColorScheme scheme) {
+    final hasMedals = item.unlocked.isNotEmpty;
+
     return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(
+          color: hasMedals ? AppColors.spot.withValues(alpha: 0.45) : scheme.outlineVariant.withValues(alpha: 0.5),
+        ),
+      ),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(item.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-            Text('Mejor peso: ${formatWeight(item.bestWeight)} kg', style: TextStyle(color: scheme.onSurfaceVariant)),
-            const SizedBox(height: 8),
-            if (item.unlocked.isEmpty)
-              Text('Todavía sin medallas', style: TextStyle(color: scheme.onSurfaceVariant))
-            else
-              for (final milestone in item.unlocked)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Row(
-                    children: [
-                      MedalBadge(
-                        tier: MedalBadge.tierForWeight(milestone.weight),
-                        shape: MedalBadge.shapeForTier(MedalBadge.tierForWeight(milestone.weight)),
-                        size: 32,
-                        semanticLabel: 'Medalla desbloqueada de ${formatWeight(milestone.weight)} kg',
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(child: Text('${formatWeight(milestone.weight)} kg')),
-                      Text(formatDate(milestone.date), style: TextStyle(color: scheme.onSurfaceVariant)),
-                    ],
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    item.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                   ),
                 ),
-            const SizedBox(height: 8),
-            if (item.next == null)
-              const Text('Los tienes todos', style: TextStyle(fontWeight: FontWeight.w600))
-            else
-              Row(
-                children: [
-                  MedalBadge(
-                    tier: MedalBadge.tierForWeight(item.next!),
-                    shape: MedalBadge.shapeForTier(MedalBadge.tierForWeight(item.next!)),
-                    locked: true,
-                    size: 24,
-                    semanticLabel: 'Medalla bloqueada de ${formatWeight(item.next!)} kg',
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Siguiente: ${formatWeight(item.next!)} kg',
-                      style: const TextStyle(fontWeight: FontWeight.w600),
+                const SizedBox(width: 8),
+                Text(
+                  'Mejor peso: ${formatWeight(item.bestWeight)} kg',
+                  maxLines: 1,
+                  softWrap: false,
+                  style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (!hasMedals)
+                  Text('Todavía sin medallas', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant))
+                else
+                  for (final milestone in item.unlocked)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: scheme.surfaceContainerHighest.withValues(alpha: 0.65),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          MedalBadge(
+                            tier: MedalBadge.tierForWeight(milestone.weight),
+                            shape: MedalBadge.shapeForTier(MedalBadge.tierForWeight(milestone.weight)),
+                            size: 18,
+                            semanticLabel: 'Medalla desbloqueada de ${formatWeight(milestone.weight)} kg',
+                          ),
+                          const SizedBox(width: 4),
+                          Text('${formatWeight(milestone.weight)} kg', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                          const SizedBox(width: 4),
+                          Text(formatDate(milestone.date), style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant)),
+                        ],
+                      ),
                     ),
+                if (item.next == null)
+                  const Text('Los tienes todos', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600))
+                else
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      MedalBadge(
+                        tier: MedalBadge.tierForWeight(item.next!),
+                        shape: MedalBadge.shapeForTier(MedalBadge.tierForWeight(item.next!)),
+                        locked: true,
+                        size: 18,
+                        semanticLabel: 'Medalla bloqueada de ${formatWeight(item.next!)} kg',
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        'Siguiente: ${formatWeight(item.next!)} kg',
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+              ],
+            ),
           ],
         ),
       ),
