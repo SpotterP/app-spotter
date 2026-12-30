@@ -113,7 +113,10 @@ class _FriendProfileScreenState extends State<FriendProfileScreen> {
               padding: const EdgeInsets.all(16),
               child: Column(
                 children: [
-                  FriendAvatar(name: widget.friend.name),
+                  // El mismo Hero que la ficha en la lista: el avatar vuela de una a otra
+                  widget.friend.id.isEmpty
+                      ? FriendAvatar(name: widget.friend.name)
+                      : Hero(tag: 'friend-avatar-${widget.friend.id}', child: FriendAvatar(name: widget.friend.name)),
                   const SizedBox(height: 10),
                   Text(widget.friend.name, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
                   const SizedBox(height: 2),

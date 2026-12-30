@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
 import '../utils/meal_math.dart';
+import 'health_buffer_bar.dart';
+import 'odometer_text.dart';
 
 // Proteína, hidratos y grasas del día, junto al anillo de calorías de Comidas.
 // Cada macro enseña sus gramos y una barra con la parte que supone de los gramos del día:
@@ -52,7 +54,6 @@ class _MacroRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final dark = theme.brightness == Brightness.dark;
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
@@ -61,20 +62,21 @@ class _MacroRow extends StatelessWidget {
           SizedBox(width: 88, child: Text(label, style: theme.textTheme.bodySmall)),
           SizedBox(
             width: 64,
-            child: Text('${formatGrams(grams)} g', textAlign: TextAlign.right, style: theme.textTheme.bodySmall),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              // Los gramos rodan como un odómetro: las cifras cambian suavemente
+              child: OdometerText(value: '${formatGrams(grams)} g', style: theme.textTheme.bodySmall),
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(999),
-              child: LinearProgressIndicator(
-                value: share,
-                minHeight: 8,
-                backgroundColor: dark ? AppColors.darkSurfaceRaised : AppColors.lightSurfaceRaised,
-                valueColor: AlwaysStoppedAnimation<Color>(color),
-                // La barra no añade información que no esté ya en los gramos: se lee fuera
-                semanticsLabel: '$label ${formatGrams(grams)} gramos',
-              ),
+            child: HealthBufferBar(
+              value: share,
+              height: 10,
+              fillColor: color,
+              // La barra no añade información que no esté ya en los gramos: se lee fuera
+              semanticsLabel: '$label ${formatGrams(grams)} gramos',
             ),
           ),
         ],

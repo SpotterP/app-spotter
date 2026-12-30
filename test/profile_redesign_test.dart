@@ -9,6 +9,8 @@ import 'package:app_spotter/screens/friends_screen.dart';
 import 'package:app_spotter/screens/profile_screen.dart';
 import 'package:app_spotter/services/http_client.dart';
 import 'package:app_spotter/utils/meal_math.dart';
+import 'package:app_spotter/widgets/odometer_text.dart';
+import 'package:app_spotter/widgets/profile_stats.dart';
 import 'package:app_spotter/widgets/theme_mode_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -101,13 +103,17 @@ void main() {
     await open(tester);
 
     expect(find.text('RACHA'), findsOneWidget);
-    expect(find.text('3'), findsOneWidget);
     expect(find.text('sem'), findsOneWidget);
     expect(find.text('OBJETIVO'), findsOneWidget);
-    expect(find.text('4'), findsOneWidget);
     expect(find.text('/sem'), findsOneWidget);
     expect(find.text('ENTRENOS'), findsOneWidget);
-    expect(find.text('42'), findsOneWidget);
+    // Las cifras rodan como odómetro: se comprueban los valores del KPI
+    expect(
+      tester
+          .widgetList<OdometerText>(find.descendant(of: find.byType(ProfileStats), matching: find.byType(OdometerText)))
+          .map((o) => o.value),
+      ['3', '4', '42'],
+    );
   });
 
   testWidgets('si las cifras no cargan, salen guiones y el perfil sigue usable', (tester) async {

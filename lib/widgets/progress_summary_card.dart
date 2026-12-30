@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:skeletonizer/skeletonizer.dart';
 
 import '../models/progress.dart';
 import '../providers/auth_provider.dart';
@@ -81,7 +82,20 @@ class _ProgressSummaryCardState extends State<ProgressSummaryCard> {
         ],
       );
     } else if (summary == null) {
-      content = const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()));
+      // Mientras carga se pintan récords de mentira y Skeletonizer los deja como esqueleto,
+      // igual que hace el resto de la app con sus cargas
+      content = const Skeletonizer(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Récords', style: TextStyle(fontWeight: FontWeight.bold)),
+            SizedBox(height: 8),
+            Text('Nombre del ejercicio'),
+            SizedBox(height: 8),
+            Text('Nombre del ejercicio'),
+          ],
+        ),
+      );
     } else if (summary.isEmpty) {
       // Sin racha se ve el huevo, y debajo el mensaje de ánimo
       content = Column(

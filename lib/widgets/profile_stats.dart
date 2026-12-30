@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import 'odometer_text.dart';
+import 'tactile_press.dart';
+
 // Las tres cifras de arriba del Perfil: racha (semanas seguidas cumpliendo el objetivo), objetivo semanal y entrenos.
 // Un valor null (todavía cargando o sin conexión) se ve como un guion
 class ProfileStats extends StatelessWidget {
@@ -23,7 +26,8 @@ class ProfileStats extends StatelessWidget {
   }
 }
 
-// Una cifra con su título y, si tiene, su unidad
+// Una cifra con su título y, si tiene, su unidad. La cifra rueda como odómetro y
+// toda la ficha responde con un pequeño encogido al pulsarla (feedback táctil)
 class _Stat extends StatelessWidget {
   final String label;
   final int? value;
@@ -34,28 +38,34 @@ class _Stat extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final valueText = value?.toString();
 
-    return Card(
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(label, style: TextStyle(fontSize: 11, letterSpacing: 0.5, color: scheme.onSurfaceVariant)),
-            const SizedBox(height: 6),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                Text(value?.toString() ?? '—', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),
-                if (unit != null && value != null) ...[
-                  const SizedBox(width: 3),
-                  Text(unit!, style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
+    return TactilePress(
+      borderRadius: BorderRadius.circular(12),
+      child: Card(
+        margin: EdgeInsets.zero,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label, style: TextStyle(fontSize: 11, letterSpacing: 0.5, color: scheme.onSurfaceVariant)),
+              const SizedBox(height: 6),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  valueText != null
+                      ? OdometerText(value: valueText, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold))
+                      : const Text('—', style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),
+                  if (unit != null && value != null) ...[
+                    const SizedBox(width: 3),
+                    Text(unit!, style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
+                  ],
                 ],
-              ],
-            ),
-          ],
+              ),
+            ],
+          ),
         ),
       ),
     );

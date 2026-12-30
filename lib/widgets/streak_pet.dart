@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/progress.dart';
+import '../theme/app_colors.dart';
 import '../utils/streak_pet.dart';
+import 'health_buffer_bar.dart';
 import 'mascot_art.dart';
 
 // La mascota de Marta: crece con las semanas seguidas cumpliendo su objetivo (weeklyStreak del resumen).
@@ -148,22 +150,24 @@ class _StreakPetState extends State<StreakPet> {
           ],
         ),
         const SizedBox(height: 12),
-        LinearProgressIndicator(
+        HealthBufferBar(
           value: petProgress(weeks),
-          minHeight: 10,
-          borderRadius: BorderRadius.circular(5),
-          semanticsLabel: 'Progreso hacia la siguiente etapa',
-          semanticsValue: '${(petProgress(weeks) * 100).round()} %',
+          height: 10,
+          semanticsLabel: 'Progreso hacia la siguiente etapa, ${(petProgress(weeks) * 100).round()} %',
         ),
         const SizedBox(height: 4),
         Text(next, style: TextStyle(color: scheme.onSurfaceVariant)),
+        const SizedBox(height: 10),
+        _StreakFlameStrip(weeks: weeks),
         if (petGrew(_seen, stage)) ...[
           const SizedBox(height: 8),
-          Semantics(
-            liveRegion: true,
-            child: Text(
-              '¡Tu mascota ha crecido! Ahora es ${petNames[stage]!.toLowerCase()}',
-              style: TextStyle(fontWeight: FontWeight.bold, color: scheme.onSurface),
+          _BannerEntrance(
+            child: Semantics(
+              liveRegion: true,
+              child: Text(
+                '¡Tu mascota ha crecido! Ahora es ${petNames[stage]!.toLowerCase()}',
+                style: TextStyle(fontWeight: FontWeight.bold, color: scheme.onSurface),
+              ),
             ),
           ),
         ],
@@ -175,6 +179,111 @@ class _StreakPetState extends State<StreakPet> {
           label: const Text('Cambiar compañero'),
         ),
       ],
+    );
+  }
+}
+
+// La franja de las últimas 7 semanas de racha: una llama encendida (ámbar de la marca) por cada
+// semana cumplida y apagada por las que faltan, con un punto activo bajo la semana actual.
+// Cada llama entra con un pequeño salto escalonado; con "menos movimiento" salen quietas.
+class _StreakFlameStrip extends StatelessWidget {
+  final int weeks;
+
+  const _StreakFlameStrip({required this.weeks});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final flame = dark ? AppColors.darkFigureIntensity[3] : AppColors.lightFigureIntensity[3];
+    final muted = scheme.onSurfaceVariant.withValues(alpha: 0.35);
+    final lit = weeks.clamp(0, 7);
+    final reduced = MediaQuery.disableAnimationsOf(context);
+
+    return Semantics(
+      label: 'Racha: $lit de las últimas 7 semanas con el objetivo cumplido',
+      excludeSemantics: true,
+      child: Row(
+        children: [
+          for (var i = 0; i < 7; i++)
+            Expanded(
+              child: _FlameCell(
+                index: i,
+                lit: i >= 7 - lit,
+                active: i == 6 && lit > 0,
+                color: flame,
+                muted: muted,
+                reduced: reduced,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+// Una llama de la franja con su punto activo debajo (solo la semana actual)
+class _FlameCell extends StatelessWidget {
+  final int index;
+  final bool lit;
+  final bool active;
+  final Color color;
+  final Color muted;
+  final bool reduced;
+
+  const _FlameCell({required this.index, required this.lit, required this.active, required this.color, required this.muted, required this.reduced});
+
+  @override
+  Widget build(BuildContext context) {
+    Widget flame = Icon(Icons.local_fire_department, size: 20, color: lit ? color : muted);
+    if (!reduced) {
+      // Escalón por posición: las llamas de la izquierda entran primero
+      flame = TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: const Duration(milliseconds: 450),
+        curve: Interval((index * 0.08).clamp(0.0, 0.8), 1.0, curve: Curves.easeOutBack),
+        builder: (context, t, child) => Opacity(
+          opacity: t.clamp(0.0, 1.0),
+          child: Transform.scale(scale: 0.6 + 0.4 * t, child: child),
+        ),
+        child: flame,
+      );
+    }
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        flame,
+        const SizedBox(height: 3),
+        SizedBox(
+          width: 4,
+          height: 4,
+          child: active
+              ? Container(key: const ValueKey('streak-active-dot'), decoration: BoxDecoration(color: color, shape: BoxShape.circle))
+              : null,
+        ),
+      ],
+    );
+  }
+}
+
+// Entrada suave (opacidad + escala) del aviso de crecimiento de la mascota
+class _BannerEntrance extends StatelessWidget {
+  final Widget child;
+
+  const _BannerEntrance({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 400),
+      curve: Curves.easeOutCubic,
+      builder: (context, t, _) => Opacity(
+        opacity: t,
+        child: Transform.scale(scale: 0.92 + 0.08 * t, child: child),
+      ),
     );
   }
 }

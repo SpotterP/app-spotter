@@ -9,6 +9,8 @@ import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
 import '../services/progress_service.dart';
 import 'body_figure.dart';
+import 'health_buffer_bar.dart';
+import 'odometer_text.dart';
 
 // Recuperación muscular: la figura del cuerpo (frente y espalda, una al lado de la otra) en rojo, naranja o verde
 // según el tiempo que ha pasado desde que se entrenó cada grupo, con la leyenda y la lista de grupos.
@@ -194,6 +196,36 @@ class _RecoveryCardState extends State<RecoveryCard> {
     );
   }
 
+  // El porcentaje de grupos entrenados en los últimos 7 días que ya están recuperados:
+  // barra de buffer con muesca y porcentaje en odómetro, al estilo de las pantallas de salud
+  Widget _recoveryKpi(List<GroupRecovery> groups, BodyFigureColors colors) {
+    final trained = groups.where((g) => g.state != RecoveryState.noData).toList();
+    final recovered = trained.where((g) => g.state == RecoveryState.recovered).length;
+    final percent = trained.isEmpty ? 0 : (recovered / trained.length * 100).round();
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text('Grupos recuperados', style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+              const Spacer(),
+              OdometerText(value: '$percent %', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+            ],
+          ),
+          const SizedBox(height: 6),
+          HealthBufferBar(
+            value: percent / 100,
+            fillColor: colors.recovery[2],
+            semanticsLabel: '$percent % de los grupos entrenados recuperados',
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final data = _data;
@@ -219,6 +251,7 @@ class _RecoveryCardState extends State<RecoveryCard> {
         ],
         Text('Según cuándo entrenaste cada grupo en los últimos 7 días', style: TextStyle(color: scheme.onSurfaceVariant)),
         if (_loading) const Padding(padding: EdgeInsets.only(top: 8), child: LinearProgressIndicator()),
+        if (data != null && !nothingTrained) _recoveryKpi(groups, colors),
         const SizedBox(height: 16),
         Center(
           child: BodyFigure(
