@@ -32,7 +32,8 @@ List<String> routineMuscles(Workout workout) {
 }
 
 // Una rutina en Plan: su figura con los músculos que trabaja en amarillo, el nombre, lo que tiene, los botones de
-// empezar y editar, y abajo los siete días con los asignados marcados. Tocar un día lo asigna o lo quita.
+// empezar y editar, y abajo los siete días con los asignados marcados. Tocar la rutina abre su edición en un solo clic;
+// los botones y el menú de opciones siguen accesibles, y tocar un día lo asigna o lo quita.
 class PlanRoutineCard extends StatelessWidget {
   final Workout workout;
   final VoidCallback onStart;
@@ -64,8 +65,12 @@ class PlanRoutineCard extends StatelessWidget {
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 16),
+      clipBehavior: Clip.antiAlias,
+      // Tocar la rutina (fuera de sus botones y de los días) abre su edición directamente
+      child: InkWell(
+        onTap: onEdit,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -124,6 +129,7 @@ class PlanRoutineCard extends StatelessWidget {
             ),
           ],
         ),
+      ),
       ),
     );
   }
