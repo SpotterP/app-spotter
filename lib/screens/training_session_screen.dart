@@ -190,6 +190,16 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
     }
   }
 
+  // Quita un ejercicio del entrenamiento en curso sin perder los demás ni cerrar el entreno
+  void _removeExercise(ActiveExercise exercise) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      _exercises.remove(exercise);
+      _keypad = null;
+    });
+    _saveDraft();
+  }
+
   // Pide confirmación y, si el usuario acepta, descarta el entrenamiento y vuelve atrás
   Future<void> _cancel() async {
     final confirmed = await showDialog<bool>(
@@ -331,13 +341,14 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
     );
   }
 
-  // Lo que necesita la tabla de un ejercicio: lo de la última vez y qué hacer al apuntar series
+  // Lo que necesita la tabla de un ejercicio: lo de la última vez y qué hacer al apuntar series o quitar el ejercicio
   ExerciseTableData _tableData(ActiveExercise exercise) => ExerciseTableData(
         lastSets: _lastTime[exercise.exercise.id],
         onSetDone: () => _onSetAdded(exercise),
         onChanged: _onSetRemoved,
         restTimer: _restTimer,
         onKeypadTarget: (target) => setState(() => _keypad = target),
+        onRemove: () => _removeExercise(exercise),
       );
 
   // Las tarjetas de los ejercicios en orden. Los de una misma superserie seguidos van juntos en una sola tarjeta
