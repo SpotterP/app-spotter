@@ -175,21 +175,43 @@ class _PlanScreenState extends State<PlanScreen> {
 
   void _showError(String message) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
 
-  // Asigna o quita un día de la rutina (PUT /users/me/workouts/:id) y recarga
+  // Asigna o quita un día de la rutina (PUT /users/me/workouts/:id). El día se marca en el estado
+  // local en el acto (actualización optimista) y el PUT sale en segundo plano: la selección no
+  // espera a la API. Si el PUT falla se revierte el cambio y se enseña el error; si va bien, se
+  // recargan las rutinas para confirmar (la selección ya se ve en pantalla).
   Future<void> _toggleDay(Workout workout, String day) async {
     final auth = context.read<AuthProvider>();
     final days = workout.days.contains(day) ? workout.days.where((d) => d != day).toList() : [...workout.days, day];
 
-    try {
-      await WorkoutService.updateMyWorkoutDays(auth, workout, days);
-    } on ApiException catch (e) {
-      if (!mounted) return;
-      _showError(e.message);
-      return;
+    // Actualización optimista: en el mismo fotograma del toque el círculo queda marcado (o se quita)
+    if (_workouts != null) {
+      setState(() {
+        _workouts = [
+          for (final w in _workouts!)
+            if (w.id == workout.id) Workout(id: w.id, name: w.name, days: days, exercises: w.exercises) else w,
+        ];
+      });
     }
 
-    await _load();
-    widget.onWorkoutsChanged?.call();
+    try {
+      await WorkoutService.updateMyWorkoutDays(auth, workout, days);
+      if (!mounted) return;
+      // Confirmación silenciosa: la selección ya está en pantalla
+      await _load();
+      widget.onWorkoutsChanged?.call();
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      // El PUT falló: se revierte el cambio optimista y se enseña el error
+      if (_workouts != null) {
+        setState(() {
+          _workouts = [
+            for (final w in _workouts!)
+              if (w.id == workout.id) workout else w,
+          ];
+        });
+      }
+      _showError(e.message);
+    }
   }
 
   // Pide el nombre, crea la rutina (POST /users/me/workouts) y recarga

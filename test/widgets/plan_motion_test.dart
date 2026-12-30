@@ -256,7 +256,7 @@ void main() {
   });
 
   group('PlanRoutineCard', () {
-    testWidgets('los círculos de día se animan (180 ms), hacen pop al activarse y avisan al tocar', (tester) async {
+    testWidgets('el círculo del día se marca al instante (sin pop ni fundido) y avisa al tocar', (tester) async {
       final toggled = <String>[];
       Widget card(List<String> days) => host(PlanRoutineCard(
             workout: routine(days: days),
@@ -268,10 +268,11 @@ void main() {
 
       await tester.pumpWidget(card(const []));
 
-      // El círculo del día es un AnimatedContainer de 180 ms con easeOutCubic
-      final circle = tester.widget<AnimatedContainer>(find.descendant(of: find.byKey(const Key('Pierna-MONDAY')), matching: find.byType(AnimatedContainer)).first);
-      expect(circle.duration, const Duration(milliseconds: 180));
-      expect(circle.curve, Curves.easeOutCubic);
+      // El círculo del día es un Container sin animar: la marca va directa (tarjeta #295)
+      final circle = find.descendant(of: find.byKey(const Key('Pierna-MONDAY')), matching: find.byType(Container)).first;
+      final off = tester.widget<Container>(circle).decoration as BoxDecoration;
+      expect(off.shape, BoxShape.circle);
+      expect(find.descendant(of: find.byKey(const Key('Pierna-MONDAY')), matching: find.byType(AnimatedContainer)), findsNothing); // sin fundido
       // La tecla con nombre de la rutina lleva el tap; el feedback táctil va dentro
       expect(find.byKey(const Key('Pierna-MONDAY')), findsOneWidget);
       expect(tester.widget<GestureDetector>(find.byKey(const Key('Pierna-MONDAY'))), isNotNull);
@@ -282,38 +283,17 @@ void main() {
       await tester.pumpAndSettle();
       expect(toggled, ['MONDAY']);
 
-      // Al pasar a asignado, el círculo hace un pop sutil (escala > 1) y luego se asienta
+      // Al pasar a asignado, la decoración cambia directa y no hay pop
       await tester.pumpWidget(card(const ['MONDAY']));
       await tester.pump(const Duration(milliseconds: 80));
-      expect(maxScaleOf(tester), greaterThan(1.05));
-      await tester.pumpAndSettle();
-      expect(maxScaleOf(tester), 1.0);
+      expect(maxScaleOf(tester), 1.0); // sin pop
+      final on = tester.widget<Container>(circle).decoration as BoxDecoration;
+      expect(on.border!.top.color, AppTheme.dark().colorScheme.primary);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('con las animaciones reducidas no hay pop y el contenedor va directo', (tester) async {
+    testWidgets('con las animaciones reducidas el círculo se marca igual, al instante', (tester) async {
       final toggled = <String>[];
-      await tester.pumpWidget(MaterialApp(
-        theme: AppTheme.dark(),
-        home: Scaffold(
-          body: Builder(builder: (context) => SingleChildScrollView(
-                child: MediaQuery(
-                  data: MediaQuery.of(context).copyWith(disableAnimations: true),
-                  child: PlanRoutineCard(
-                    workout: routine(),
-                    onStart: () {},
-                    onEdit: () {},
-                    onDelete: () {},
-                    onToggleDay: toggled.add,
-                  ),
-                ),
-              )),
-        ),
-      ));
-
-      final circle = tester.widget<AnimatedContainer>(find.descendant(of: find.byKey(const Key('Pierna-MONDAY')), matching: find.byType(AnimatedContainer)).first);
-      expect(circle.duration, Duration.zero);
-
       await tester.pumpWidget(MaterialApp(
         theme: AppTheme.dark(),
         home: Scaffold(
@@ -331,6 +311,12 @@ void main() {
               )),
         ),
       ));
+
+      // Sin animaciones el círculo también va directo: la marca ya está aplicada
+      final circle = find.descendant(of: find.byKey(const Key('Pierna-MONDAY')), matching: find.byType(Container)).first;
+      final on = tester.widget<Container>(circle).decoration as BoxDecoration;
+      expect(on.border!.top.color, AppTheme.dark().colorScheme.primary);
+
       await tester.pump(const Duration(milliseconds: 80));
       expect(maxScaleOf(tester), 1.0); // sin pop
       expect(tester.takeException(), isNull);
