@@ -35,11 +35,22 @@ class RestTimer extends ChangeNotifier {
   final DateTime Function() _now;
   final VoidCallback _onFinished;
   final Future<bool> Function() _onStarted;
+  final Future<bool> Function(Duration delay) _onScheduled;
+  final Future<void> Function() _onCancelled;
 
-  RestTimer({DateTime Function()? now, VoidCallback? onFinished, Future<bool> Function()? onStarted})
-      : _now = now ?? DateTime.now,
+  static Future<void> _noopCancel() async {}
+
+  RestTimer({
+    DateTime Function()? now,
+    VoidCallback? onFinished,
+    Future<bool> Function()? onStarted,
+    Future<bool> Function(Duration delay)? onScheduled,
+    Future<void> Function()? onCancelled,
+  })  : _now = now ?? DateTime.now,
         _onFinished = onFinished ?? RestAlert.ring,
-        _onStarted = onStarted ?? RestAlert.prepare;
+        _onStarted = onStarted ?? RestAlert.prepare,
+        _onScheduled = onScheduled ?? (onStarted != null ? (_) => onStarted() : RestAlert.schedule),
+        _onCancelled = onCancelled ?? (onStarted != null ? _noopCancel : RestAlert.cancel);
 
   // Tiempo elegido (por defecto 3 minutos)
   Duration selected = const Duration(minutes: 3);
@@ -140,6 +151,7 @@ class RestTimer extends ChangeNotifier {
     autoStart = value;
     if (!value) {
       _ticker?.cancel();
+      _onCancelled();
       state = RestTimerState.idle;
     } else {
       _onStarted();
@@ -150,6 +162,15 @@ class RestTimer extends ChangeNotifier {
     await prefs.setBool(_autoStartKey, value);
   }
 
+  void _scheduleAlert(Duration delay) {
+    _onScheduled(delay).then((available) {
+      if (!available && state == RestTimerState.running) {
+        _alertUnavailable = true;
+        notifyListeners();
+      }
+    });
+  }
+
   // Empieza la cuenta atrás con el tiempo que se diga o, si no, con el general
   void start([Duration? time]) {
     _duration = time ?? selected;
@@ -157,13 +178,8 @@ class RestTimer extends ChangeNotifier {
     state = RestTimerState.running;
     // Descanso nuevo: se olvida si el aviso anterior no podía sonar
     _alertUnavailable = false;
-    // Se mira si el aviso puede sonar; el descanso sigue como siempre
-    _onStarted().then((available) {
-      if (!available) {
-        _alertUnavailable = true;
-        notifyListeners();
-      }
-    });
+    // Se programa el aviso para segundo plano y se comprueba si puede sonar; el descanso sigue igual
+    _scheduleAlert(_duration!);
     _ticker?.cancel();
     _ticker = Timer.periodic(const Duration(milliseconds: 250), (_) => tick());
     notifyListeners();
@@ -175,6 +191,7 @@ class RestTimer extends ChangeNotifier {
     _pausedRemaining = remaining;
     state = RestTimerState.paused;
     _ticker?.cancel();
+    _onCancelled();
     notifyListeners();
   }
 
@@ -183,6 +200,7 @@ class RestTimer extends ChangeNotifier {
 
     _endsAt = _now().add(_pausedRemaining);
     state = RestTimerState.running;
+    _scheduleAlert(_pausedRemaining);
     _ticker = Timer.periodic(const Duration(milliseconds: 250), (_) => tick());
     notifyListeners();
   }
@@ -194,8 +212,11 @@ class RestTimer extends ChangeNotifier {
   void adjust(Duration delta) {
     if (state == RestTimerState.running) {
       _endsAt = _endsAt!.add(delta);
-      // Si al acortarlo ya no queda nada, termina y avisa
+      // Si al acortarlo ya no queda nada, termina y avisa; si sigue, reprograma el aviso
       tick();
+      if (state == RestTimerState.running) {
+        _scheduleAlert(remaining);
+      }
     } else if (state == RestTimerState.paused) {
       final left = _pausedRemaining + delta;
       if (left <= Duration.zero) return;
@@ -207,6 +228,7 @@ class RestTimer extends ChangeNotifier {
   // Cierra el temporizador sin avisar
   void cancel() {
     _ticker?.cancel();
+    _onCancelled();
     state = RestTimerState.idle;
     _alertUnavailable = false;
     notifyListeners();
@@ -228,6 +250,9 @@ class RestTimer extends ChangeNotifier {
   @override
   void dispose() {
     _ticker?.cancel();
+    if (state == RestTimerState.running) {
+      _onCancelled();
+    }
     super.dispose();
   }
 }
