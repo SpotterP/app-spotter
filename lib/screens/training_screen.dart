@@ -388,10 +388,13 @@ class _TrainingScreenState extends State<TrainingScreen> with WidgetsBindingObse
     final todays = (workouts ?? const <Workout>[]).where((w) => w.days.contains(todayKey));
 
     return Scaffold(
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
+      // Sin SafeArea exterior: en los iPhone con notch (padding.top 59) cortaba las
+      // tarjetas a la mitad al hacer scroll y sumaba una banda muerta arriba. El inset
+      // superior va al padding de la lista, así el contenido puede deslizar bajo el
+      // notch con normalidad.
+      body: ListView(
+        padding: EdgeInsets.fromLTRB(16, MediaQuery.paddingOf(context).top + 12, 16, 16),
+        children: [
             TrainingHeader(name: user?.name ?? '', avatarUrl: user?.avatarUrl, today: _today),
             const SizedBox(height: 16),
             for (final session in _pending) _buildPending(session),
@@ -444,8 +447,7 @@ class _TrainingScreenState extends State<TrainingScreen> with WidgetsBindingObse
               ],
             ),
             if (workouts != null && workouts.isNotEmpty) _nextWorkout(workouts),
-          ],
-        ),
+        ],
       ),
     );
   }
