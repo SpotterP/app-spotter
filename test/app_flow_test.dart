@@ -282,6 +282,9 @@ void main() {
     await tester.tap(find.text('Finalizar'));
     await waitFor(tester, find.text('Guardar entreno'));
     await tester.tap(find.text('Guardar entreno'));
+    // Al venir de una rutina se pregunta qué hacer con ella: se mantiene la original
+    await waitFor(tester, find.text('Mantener la rutina original'));
+    await tester.tap(find.text('Mantener la rutina original'));
     await waitFor(tester, find.text('Empezar entrenamiento vacío'));
 
     // Cierra la app y la vuelve a abrir: la sesión sigue y el entreno está guardado

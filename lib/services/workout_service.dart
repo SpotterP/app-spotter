@@ -109,6 +109,23 @@ class WorkoutService {
     );
   }
 
+  // PUT /users/me/workouts/:id. Deja la rutina con los ejercicios que se hicieron en un entreno:
+  // solo los distintos, en el orden en que se hicieron, con las series marcadas y las repeticiones
+  // de esas series (las de la última serie: la de trabajo, después de los calentamientos).
+  // El nombre se manda tal cual: la API lo exige aunque solo cambien los ejercicios.
+  static Future<void> updateMyWorkoutFromSession(AuthProvider auth, {required String id, required String name, required List<ActiveExercise> exercises}) async {
+    final seen = <String>{};
+    final done = <WorkoutExercise>[];
+
+    for (final e in exercises) {
+      // Solo los que tienen series, y solo la primera vez que aparece cada ejercicio
+      if (e.sets.isEmpty || !seen.add(e.exercise.id)) continue;
+      done.add(WorkoutExercise(exercise: e.exercise, sets: e.sets.length, reps: e.sets.last.reps, supersetGroup: e.supersetGroup));
+    }
+
+    await updateMyWorkout(auth, id, name, done);
+  }
+
   // POST /users/me/sessions. Guarda un entrenamiento terminado.
   // workoutId es la rutina que se hizo; se omite si el entrenamiento se empezó de cero.
   // El fin del entrenamiento es el momento en que se llama a esta función.

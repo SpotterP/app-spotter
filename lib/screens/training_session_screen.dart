@@ -294,9 +294,49 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
     // Se envía a la app de salud sin esperar: si falla allí, el entreno ya está guardado en Spotter
     unawaited(_sendToHealth(finishedAt));
     messenger.showSnackBar(const SnackBar(content: Text('Entrenamiento guardado')));
+
+    // Si el entreno venía de una rutina, se le pregunta qué hacer con ella: mantenerla como estaba
+    // o dejarla con los ejercicios que hizo hoy. El entreno ya está guardado como sea
+    final workoutId = _workoutId;
+    if (workoutId != null && mounted) {
+      final workoutName = _workoutName ?? workoutId;
+      final update = await _askUpdateRoutine(workoutName);
+      if (update == true) {
+        try {
+          await WorkoutService.updateMyWorkoutFromSession(auth, id: workoutId, name: workoutName, exercises: _exercises);
+          messenger.showSnackBar(const SnackBar(content: Text('Rutina actualizada')));
+        } on ApiException catch (e) {
+          // Si la rutina no se puede actualizar se avisa: el entreno ya está guardado
+          messenger.showSnackBar(SnackBar(content: Text(e.message)));
+        }
+      }
+    }
+
     if (saved.records.isNotEmpty && mounted) await _showRecords(saved.records);
     if (saved.achievements.isNotEmpty && mounted) await _showAchievements(saved.achievements);
     if (mounted) Navigator.of(context).pop();
+  }
+
+  // Pregunta qué hacer con la rutina de la que venía el entreno: mantenerla como estaba o dejarla
+  // con los ejercicios que se hicieron hoy. true: guardarlos; false o cerrar sin elegir: mantenerla
+  Future<bool?> _askUpdateRoutine(String workoutName) {
+    return showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Row(children: [Icon(Icons.fitness_center, color: AppColors.spot), SizedBox(width: 8), Text('¿Y la rutina?')]),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('El entrenamiento ya está guardado. ¿Quieres que «$workoutName» se quede con los ejercicios que hiciste hoy?'),
+            const SizedBox(height: 16),
+            FilledButton(onPressed: () => Navigator.of(dialogContext).pop(true), child: const Text('Guardar los ejercicios que hice en la rutina')),
+            const SizedBox(height: 8),
+            TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: const Text('Mantener la rutina original')),
+          ],
+        ),
+      ),
+    );
   }
 
   // Avisa de los logros de peso que ha conseguido: el ejercicio y el peso del hito

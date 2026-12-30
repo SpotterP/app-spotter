@@ -158,6 +158,9 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Guardar entreno'));
       await tester.pumpAndSettle();
+      // Al venir de una rutina se pregunta qué hacer con ella: estos tests la mantienen
+      await tester.tap(find.text('Mantener la rutina original'));
+      await tester.pumpAndSettle();
     }
 
     testWidgets('si consigue un logro, sale el aviso con el peso y el ejercicio', (tester) async {
