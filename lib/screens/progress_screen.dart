@@ -11,6 +11,7 @@ import '../services/socket_service.dart';
 import '../services/training_draft_store.dart';
 import '../widgets/body_measurements_card.dart';
 import '../widgets/body_weight_card.dart';
+import '../widgets/bending_nav_indicator.dart';
 import '../widgets/exercise_stats_panel.dart';
 import '../widgets/muscle_ranks_card.dart';
 import '../widgets/muscles_card.dart';
@@ -83,6 +84,13 @@ class _ProgressScreenState extends State<ProgressScreen> {
   bool _loadingMore = false;
   // Error al traer más entrenamientos: se enseña junto al botón, sin tirar la lista que ya hay
   String? _loadMoreError;
+
+  // Claves de la fila de chips y de cada chip, para medir sus centros reales y que el indicador
+  // flexionado se alinee con los chips (que no miden todos lo mismo)
+  final _sectionRowKey = GlobalKey();
+  final _sectionChipKeys = [for (final _ in ProgressSection.values) GlobalKey()];
+  double _sectionBarWidth = 0;
+  List<double> _sectionAnchors = const [];
 
   // Conexión en tiempo real: avisa cuando se guarda un entrenamiento nuevo
   final _socket = SocketService();
@@ -206,6 +214,27 @@ class _ProgressScreenState extends State<ProgressScreen> {
     }
   }
 
+  // Mide los centros de los chips de sección y guarda su posición como fracción del ancho de la
+  // fila, para que BendingNavIndicator flexione alrededor del chip activo aunque midan distinto.
+  // Solo hace setState si los anchors cambiaron de verdad, para no girar en bucle.
+  void _measureSectionBar() {
+    final row = _sectionRowKey.currentContext?.findRenderObject();
+    if (row is! RenderBox || !row.hasSize || row.size.width <= 0) return;
+    final rowOrigin = row.localToGlobal(Offset.zero);
+    final centers = <double>[];
+    for (final key in _sectionChipKeys) {
+      final box = key.currentContext?.findRenderObject();
+      if (box is! RenderBox || !box.hasSize) return;
+      centers.add(box.localToGlobal(Offset.zero).dx - rowOrigin.dx + box.size.width / 2);
+    }
+    final anchors = [for (final center in centers) center / row.size.width];
+    if (row.size.width == _sectionBarWidth && listEquals(anchors, _sectionAnchors)) return;
+    setState(() {
+      _sectionBarWidth = row.size.width;
+      _sectionAnchors = anchors;
+    });
+  }
+
   // Empieza un entrenamiento vacío; si hay uno a medias, lo continúa en vez de pisarlo
   Future<void> _startWorkout() async {
     final userId = context.read<AuthProvider>().user?.id;
@@ -230,6 +259,12 @@ class _ProgressScreenState extends State<ProgressScreen> {
     final shown = filter == null ? sessions : sessions.where((s) => _filterKey(s) == filter).toList();
     final userGoal = context.select<AuthProvider, int?>((auth) => auth.user?.weeklyGoal);
 
+    // Tras cada fotograma se re-miden los chips: al cambiar de sección el chip activo crece
+    // (lleva check) y el indicador debe seguirle el centro
+    WidgetsBinding.instance.addPostFrameCallback((_) => _measureSectionBar());
+
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Progreso'),
@@ -247,40 +282,38 @@ class _ProgressScreenState extends State<ProgressScreen> {
                   const SizedBox(height: 12),
                   _buildSectionBar(context),
                   const SizedBox(height: 16),
-                  if (_section == ProgressSection.resumen) ..._buildResumen(context, progress, sessions, userGoal),
-                  if (_section == ProgressSection.cuerpo && progress != null) ...[
-                    MusclesCard(refreshKey: progress),
-                    const SizedBox(height: 16),
-                    SorenessCard(sessions: sessions),
-                  ],
-                  if (_section == ProgressSection.fuerza) ...[
-                    if (progress != null) ...[
-                      MuscleRanksCard(refreshKey: progress),
-                      const SizedBox(height: 16),
-                    ],
-                    if (progress != null && progress.exercises.any((e) => e.id.isNotEmpty)) ...[
-                      ExerciseStatsPanel(exercises: progress.exercises.where((e) => e.id.isNotEmpty).toList(), refreshKey: progress),
-                      const SizedBox(height: 16),
-                    ],
-                    _buildSummary(progress ?? _fakeProgress, sessions),
-                  ],
-                  if (_section == ProgressSection.medidas && progress != null) ...[
-                    const BodyWeightCard(),
-                    const SizedBox(height: 16),
-                    const BodyMeasurementsCard(),
-                    const SizedBox(height: 16),
-                    // Hace falta la cámara y el flash del móvil: en el navegador no sale
-                    if (!kIsWeb)
-                      _shortcut(
-                        icon: Icons.favorite_border,
-                        title: 'Pulsaciones',
-                        subtitle: 'Mídelas con el dedo en la cámara',
-                        onTap: () => _push(const HeartRateScreen()),
-                      ),
-                    _photosShortcut(),
-                  ],
-                  if (_section == ProgressSection.historial)
-                    ..._buildHistory(context, loading: loading, sessions: sessions, filterKeys: filterKeys, filter: filter, shown: shown),
+                  // Al cambiar de sección el cuerpo entra y sale con un fundido y un pequeño
+                  // desplazamiento vertical; con movimiento reducido, salto directo
+                  AnimatedSwitcher(
+                    key: const ValueKey('progress-section-switcher'),
+                    duration: reduceMotion ? Duration.zero : const Duration(milliseconds: 220),
+                    switchInCurve: Curves.easeOutCubic,
+                    switchOutCurve: Curves.easeInCubic,
+                    // Solo entra el cuerpo nuevo: los que salen se van del árbol en el acto (sin
+                    // fundido de salida), así dos secciones nunca comparten texto y los tests
+                    // de secciones siguen viendo un solo cuerpo durante la transición
+                    layoutBuilder: (currentChild, previousChildren) => currentChild ?? const SizedBox.shrink(),
+                    transitionBuilder: (child, animation) {
+                      if (reduceMotion) return child;
+                      return FadeTransition(
+                        opacity: animation,
+                        child: SlideTransition(
+                          position: Tween<Offset>(begin: const Offset(0, 0.04), end: Offset.zero).animate(animation),
+                          child: child,
+                        ),
+                      );
+                    },
+                    child: _buildSectionBody(
+                      context,
+                      progress,
+                      sessions,
+                      userGoal,
+                      loading: loading,
+                      filterKeys: filterKeys,
+                      filter: filter,
+                      shown: shown,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -330,17 +363,91 @@ class _ProgressScreenState extends State<ProgressScreen> {
     );
   }
 
+  // El cuerpo de la sección activa, con la clave de la sección para que el AnimatedSwitcher
+  // detecte el cambio aunque todas las secciones sean un Column
+  Widget _buildSectionBody(
+    BuildContext context,
+    Progress? progress,
+    List<TrainingSession> sessions,
+    int? userGoal, {
+    required bool loading,
+    required List<String> filterKeys,
+    required String? filter,
+    required List<TrainingSession> shown,
+  }) {
+    return Column(
+      key: ValueKey(_section),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (_section == ProgressSection.resumen) ..._buildResumen(context, progress, sessions, userGoal),
+        if (_section == ProgressSection.cuerpo && progress != null) ...[
+          MusclesCard(refreshKey: progress),
+          const SizedBox(height: 16),
+          SorenessCard(sessions: sessions),
+        ],
+        if (_section == ProgressSection.fuerza) ...[
+          if (progress != null) ...[
+            MuscleRanksCard(refreshKey: progress),
+            const SizedBox(height: 16),
+          ],
+          if (progress != null && progress.exercises.any((e) => e.id.isNotEmpty)) ...[
+            ExerciseStatsPanel(exercises: progress.exercises.where((e) => e.id.isNotEmpty).toList(), refreshKey: progress),
+            const SizedBox(height: 16),
+          ],
+          _buildSummary(progress ?? _fakeProgress, sessions),
+        ],
+        if (_section == ProgressSection.medidas && progress != null) ...[
+          const BodyWeightCard(),
+          const SizedBox(height: 16),
+          const BodyMeasurementsCard(),
+          const SizedBox(height: 16),
+          // Hace falta la cámara y el flash del móvil: en el navegador no sale
+          if (!kIsWeb)
+            _shortcut(
+              icon: Icons.favorite_border,
+              title: 'Pulsaciones',
+              subtitle: 'Mídelas con el dedo en la cámara',
+              onTap: () => _push(const HeartRateScreen()),
+            ),
+          _photosShortcut(),
+        ],
+        if (_section == ProgressSection.historial)
+          ..._buildHistory(context, loading: loading, sessions: sessions, filterKeys: filterKeys, filter: filter, shown: shown),
+      ],
+    );
+  }
+
   Widget _buildSectionBar(BuildContext context) {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          for (final section in ProgressSection.values) ...[
-            if (section != ProgressSection.values.first) const SizedBox(width: 8),
-            ChoiceChip(
-              label: Text(section.label),
-              selected: _section == section,
-              onSelected: (_) => setState(() => _section = section),
+          Row(
+            key: _sectionRowKey,
+            children: [
+              for (var i = 0; i < ProgressSection.values.length; i++) ...[
+                if (i > 0) const SizedBox(width: 8),
+                ChoiceChip(
+                  key: _sectionChipKeys[i],
+                  label: Text(ProgressSection.values[i].label),
+                  selected: _section == ProgressSection.values[i],
+                  onSelected: (_) => setState(() => _section = ProgressSection.values[i]),
+                ),
+              ],
+            ],
+          ),
+          // La pista flexionada vive debajo de los chips y viaja con ellos dentro del scroll;
+          // hasta la primera medición no hay ancho conocido y se omite un fotograma
+          if (_sectionBarWidth > 0) ...[
+            const SizedBox(height: 2),
+            SizedBox(
+              width: _sectionBarWidth,
+              child: BendingNavIndicator(
+                count: ProgressSection.values.length,
+                selectedIndex: _section.index,
+                anchors: _sectionAnchors,
+              ),
             ),
           ],
         ],
