@@ -5,7 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 enum PetStage { egg, baby, young, adult, champion }
 
 // El compañero de gimnasio que elige cada usuario
-enum PetSpecies { osi, zori, michi }
+enum PetSpecies { osi, zori, michi, dragon, panda, perro, gato, tigre, zorro, lobo, conejo }
 
 const petNames = {
   PetStage.egg: 'Huevo',
@@ -19,12 +19,28 @@ const petSpeciesNames = {
   PetSpecies.osi: 'Osi',
   PetSpecies.zori: 'Zori',
   PetSpecies.michi: 'Michi',
+  PetSpecies.dragon: 'Dragón',
+  PetSpecies.panda: 'Panda',
+  PetSpecies.perro: 'Perro',
+  PetSpecies.gato: 'Gato',
+  PetSpecies.tigre: 'Tigre',
+  PetSpecies.zorro: 'Zorro',
+  PetSpecies.lobo: 'Lobo',
+  PetSpecies.conejo: 'Conejo',
 };
 
 const petSpeciesDescriptions = {
   PetSpecies.osi: 'Osito de gimnasio',
   PetSpecies.zori: 'Zorrito ágil',
   PetSpecies.michi: 'Gatito fuerte',
+  PetSpecies.dragon: 'Dragón valiente',
+  PetSpecies.panda: 'Panda tranquilo',
+  PetSpecies.perro: 'Perro alegre',
+  PetSpecies.gato: 'Gato elegante',
+  PetSpecies.tigre: 'Tigre veloz',
+  PetSpecies.zorro: 'Zorro listo',
+  PetSpecies.lobo: 'Lobo alerta',
+  PetSpecies.conejo: 'Conejo saltarín',
 };
 
 // Semanas de racha con las que empieza cada etapa, en el orden de PetStage
