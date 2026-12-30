@@ -51,18 +51,25 @@ class _Stat extends StatelessWidget {
             children: [
               Text(label, style: TextStyle(fontSize: 11, letterSpacing: 0.5, color: scheme.onSurfaceVariant)),
               const SizedBox(height: 6),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
-                children: [
-                  valueText != null
-                      ? OdometerText(value: valueText, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold))
-                      : const Text('—', style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),
-                  if (unit != null && value != null) ...[
-                    const SizedBox(width: 3),
-                    Text(unit!, style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
+              // Con texto del sistema agrandado en pantallas estrechas la fila puede
+              // pasar del ancho de la ficha; FittedBox la escala hacia abajo en vez de
+              // desbordar, manteniendo el aspecto exacto cuando cabe.
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    valueText != null
+                        ? OdometerText(value: valueText, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold))
+                        : const Text('—', style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),
+                    if (unit != null && value != null) ...[
+                      const SizedBox(width: 3),
+                      Text(unit!, style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
+                    ],
                   ],
-                ],
+                ),
               ),
             ],
           ),
