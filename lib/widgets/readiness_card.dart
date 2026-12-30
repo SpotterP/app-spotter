@@ -276,28 +276,33 @@ class _ReadinessCardState extends State<ReadinessCard> {
         const SizedBox(height: 6),
         Text('Te falta: ${[for (final m in r.missing) readinessMissingText[m] ?? m].join(', ')}', style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant)),
       ],
-      const SizedBox(height: 12),
+      const SizedBox(height: 8),
       Text('¿Cómo te sientes hoy?', style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant)),
-      Wrap(
-        spacing: 6,
+      // Los cinco botones del ánimo reparten el ancho de la tarjeta en una sola fila:
+      // el Wrap de antes dejaba un hueco muerto a la derecha del botón 5
+      Row(
         children: [
-          for (var mood = 1; mood <= 5; mood++)
-            Semantics(
-              container: true,
-              excludeSemantics: true,
-              button: true,
-              selected: mood == savedMood,
-              label: 'Ánimo $mood de 5',
-              onTap: () => _save(mood: mood),
-              child: ActionChip(
-                key: ValueKey('mood-$mood'),
-                label: Text('$mood'),
-                tooltip: 'Ánimo $mood de 5',
-                materialTapTargetSize: MaterialTapTargetSize.padded,
-                visualDensity: VisualDensity.standard,
-                onPressed: () => _save(mood: mood),
+          for (var mood = 1; mood <= 5; mood++) ...[
+            if (mood > 1) const SizedBox(width: 8),
+            Expanded(
+              child: Semantics(
+                container: true,
+                excludeSemantics: true,
+                button: true,
+                selected: mood == savedMood,
+                label: 'Ánimo $mood de 5',
+                onTap: () => _save(mood: mood),
+                child: ActionChip(
+                  key: ValueKey('mood-$mood'),
+                  label: Text('$mood'),
+                  tooltip: 'Ánimo $mood de 5',
+                  materialTapTargetSize: MaterialTapTargetSize.padded,
+                  visualDensity: VisualDensity.standard,
+                  onPressed: () => _save(mood: mood),
+                ),
               ),
             ),
+          ],
         ],
       ),
       const SizedBox(height: 4),
@@ -325,7 +330,7 @@ class _ReadinessCardState extends State<ReadinessCard> {
       if (_importNotice != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(_importNotice!, style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant))),
       if (_saveError != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(_saveError!, style: TextStyle(color: scheme.error, fontSize: 13))),
       if (canPropose && widget.canAdjust) ...[
-        const Divider(height: 24),
+        const Divider(height: 16),
         if (_decision == null) ...[
           Text('Propuesta: ${readinessAdjustText(proposal)}.'),
           const SizedBox(height: 8),
