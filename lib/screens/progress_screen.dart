@@ -276,7 +276,8 @@ class _ProgressScreenState extends State<ProgressScreen> {
           : Skeletonizer(
               enabled: loading,
               child: ListView(
-                padding: const EdgeInsets.all(16),
+                // Margen inferior amplio para que la última fila nunca quede tapada por la barra inferior
+                padding: EdgeInsets.fromLTRB(16, 16, 16, 96 + MediaQuery.paddingOf(context).bottom),
                 children: [
                   _buildHeader(context, userGoal),
                   const SizedBox(height: 12),
@@ -657,20 +658,48 @@ class _ProgressScreenState extends State<ProgressScreen> {
               runSpacing: 4,
               children: [for (final day in trainedDays) Chip(label: Text(formatDay(day)))],
             ),
-            const SizedBox(height: 16),
-            const Text('Ejercicios que has hecho', style: TextStyle(fontWeight: FontWeight.bold)),
-            const SizedBox(height: 8),
+            const SizedBox(height: 20),
+            const Divider(height: 1),
+            const SizedBox(height: 14),
+            Padding(
+              padding: const EdgeInsets.only(top: 2, bottom: 10),
+              child: Text(
+                'Ejercicios que has hecho',
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold, height: 1.3),
+              ),
+            ),
             if (progress.exercises.isEmpty) const Text('Ninguno todavía'),
-            for (final exercise in progress.exercises)
+            for (var i = 0; i < progress.exercises.length; i++) ...[
+              if (i > 0) Divider(height: 1, color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.4)),
               Padding(
-                padding: const EdgeInsets.symmetric(vertical: 2),
+                padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(child: Text(exercise.displayName())),
-                    Text(exercise.timesDone == 1 ? '1 vez' : '${exercise.timesDone} veces'),
+                    Expanded(
+                      child: Text(
+                        progress.exercises[i].displayName(),
+                        style: const TextStyle(height: 1.3),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minWidth: 72),
+                      child: Text(
+                        progress.exercises[i].timesDone == 1 ? '1 vez' : '${progress.exercises[i].timesDone} veces',
+                        textAlign: TextAlign.right,
+                        softWrap: false,
+                        style: TextStyle(
+                          height: 1.3,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),
+            ],
           ],
         ),
       ),
