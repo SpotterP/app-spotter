@@ -47,9 +47,11 @@ void main() {
     await pump(tester, () async => summary);
 
     expect(find.text('Sentadilla'), findsOneWidget);
-    expect(find.text('85 kg · 2/12/2026'), findsOneWidget);
+    expect(find.text('85 kg'), findsOneWidget);
+    expect(find.text('2/12/2026'), findsOneWidget);
     expect(find.text('Press banca'), findsOneWidget);
-    expect(find.text('62.5 kg · 25/11/2026'), findsOneWidget);
+    expect(find.text('62.5 kg'), findsOneWidget);
+    expect(find.text('25/11/2026'), findsOneWidget);
   });
 
   testWidgets('veo la gráfica del volumen por semana con un punto por semana', (tester) async {
