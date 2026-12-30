@@ -13,13 +13,17 @@ class SessionTile extends StatefulWidget {
   final List<TrainingSession> allSessions;
   // Cómo abre el detalle el menú de compartir. Por defecto el del móvil; los tests ponen el suyo
   final LinkSharer linkSharer;
+  // true dentro de un grupo mensual de Progreso: fila compacta sin tarjeta propia
+  final bool compact;
 
-  const SessionTile(
-      {super.key,
-      required this.session,
-      required this.workoutNames,
-      required this.allSessions,
-      this.linkSharer = shareLinkWithPhone});
+  const SessionTile({
+    super.key,
+    required this.session,
+    required this.workoutNames,
+    required this.allSessions,
+    this.linkSharer = shareLinkWithPhone,
+    this.compact = false,
+  });
 
   @override
   State<SessionTile> createState() => _SessionTileState();
@@ -44,23 +48,27 @@ class _SessionTileState extends State<SessionTile> {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: ListTile(
-        title: Text(_routineName),
-        subtitle: Text(formatDate(widget.session.startedAt)),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: () => Navigator.of(context).push(MaterialPageRoute(
-          builder: (_) => SessionDetailScreen(
-            session: widget.session.withShared(_shared),
-            routineName: _routineName,
-            allSessions: widget.allSessions,
-            linkSharer: widget.linkSharer,
-            onSharedChanged: (shared) {
-              if (mounted) setState(() => _shared = shared);
-            },
-          ),
-        )),
-      ),
+    final tile = ListTile(
+      dense: widget.compact,
+      visualDensity: widget.compact ? VisualDensity.compact : null,
+      contentPadding: widget.compact ? const EdgeInsets.symmetric(horizontal: 14, vertical: 0) : null,
+      title: Text(_routineName, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: Text(formatDate(widget.session.startedAt)),
+      trailing: Icon(Icons.chevron_right, size: widget.compact ? 18 : 24),
+      onTap: () => Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => SessionDetailScreen(
+          session: widget.session.withShared(_shared),
+          routineName: _routineName,
+          allSessions: widget.allSessions,
+          linkSharer: widget.linkSharer,
+          onSharedChanged: (shared) {
+            if (mounted) setState(() => _shared = shared);
+          },
+        ),
+      )),
     );
+
+    if (widget.compact) return tile;
+    return Card(child: tile);
   }
 }
