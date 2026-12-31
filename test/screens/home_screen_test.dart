@@ -16,6 +16,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../nav_bar_helpers.dart';
+
 // app-spotter#261 / S1: cambiar de pestaña debe ser instantáneo y sin desmontar
 // nada. El HomeScreen mantiene las cinco pestañas vivas en un IndexedStack: al
 // cambiar de pestaña no se remontan los States, no se repiten las peticiones ya
@@ -87,12 +89,9 @@ Future<_Api> _pumpHome(WidgetTester tester) async {
   return api;
 }
 
-// Toca una pestaña de la barra de navegación (el icono outlined solo existe en las
-// pestañas que no están elegidas) y espera a que el árbol quede en reposo.
-Future<void> tapTab(WidgetTester tester, IconData icon) async {
-  await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.byIcon(icon)));
-  await tester.pumpAndSettle();
-}
+// Toca una pestaña de la barra de abajo por la clave de su hueco (el icono outlined solo existe
+// en las pestañas que no están elegidas) y espera a que el árbol quede en reposo.
+Future<void> tapTab(WidgetTester tester, IconData icon) => tapNavTab(tester, navTabIds[icon]!);
 
 void main() {
   testWidgets('cambiar de pestaña no desmonta ninguna pestaña: el IndexedStack y los States sobreviven', (tester) async {
@@ -139,7 +138,7 @@ void main() {
   testWidgets('el cambio de pestaña es inmediato: en un solo cuadro la nueva pestaña está elegida y no hay dos pilas', (tester) async {
     await _pumpHome(tester);
 
-    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.byIcon(Icons.person_outline)));
+    await tester.tap(find.byKey(navSlotKey('perfil')));
     await tester.pump(); // un solo cuadro
 
     // Sin transición que remontе: hay una única pila y ya marca Perfil
@@ -189,11 +188,23 @@ void main() {
   testWidgets('la barra de abajo mantiene las cinco pestañas en español y marca la elegida', (tester) async {
     await _pumpHome(tester);
 
-    final nav = tester.widget<NavigationBar>(find.byType(NavigationBar));
-    expect(nav.selectedIndex, 0);
-    expect(tester.widgetList<NavigationDestination>(find.descendant(of: find.byType(NavigationBar), matching: find.byType(NavigationDestination))).map((d) => d.label), ['Entrenar', 'Plan', 'Progreso', 'Comidas', 'Perfil']);
+    // La barra no lleva etiquetas a la vista: cada destino se anuncia con su tooltip en español
+    for (final label in [
+      'Entrenar: lo que toca hoy',
+      'Plan: rutinas y calendario',
+      'Progreso: tu evolución y logros',
+      'Comidas: calorías y macros del día',
+      'Perfil: tu cuenta y ajustes',
+    ]) {
+      expect(find.byTooltip(label), findsOneWidget, reason: label);
+    }
+
+    // El elegido es Entrenar (y solo él); tras tocar Plan, pasa a serlo Plan
+    expect(isNavSelected(tester, 'entrenar'), isTrue);
+    expect(isNavSelected(tester, 'plan'), isFalse);
 
     await tapTab(tester, Icons.calendar_month_outlined);
-    expect(tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex, 1);
+    expect(isNavSelected(tester, 'plan'), isTrue);
+    expect(isNavSelected(tester, 'entrenar'), isFalse);
   });
 }

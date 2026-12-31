@@ -16,6 +16,8 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
+import '../nav_bar_helpers.dart';
+
 // app-spotter#261 / S1: el coste de cambiar de pestaña debe ser cero. Estas
 // pruebas de rendimiento fijan que recorrer las cinco pestañas no remonta States,
 // no repite peticiones de la API, no vuelve a los esqueletos de carga y conserva
@@ -72,10 +74,7 @@ Future<_Api> _pumpHome(WidgetTester tester) async {
   return api;
 }
 
-Future<void> tapTab(WidgetTester tester, IconData icon) async {
-  await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.byIcon(icon)));
-  await tester.pumpAndSettle();
-}
+Future<void> tapTab(WidgetTester tester, IconData icon) => tapNavTab(tester, navTabIds[icon]!);
 
 void main() {
   testWidgets('recorrer las cinco pestañas dos veces no remonta ningún State ni repite peticiones', (tester) async {
@@ -118,7 +117,7 @@ void main() {
       Icons.calendar_month_outlined,
       Icons.fitness_center_outlined,
     ]) {
-      await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.byIcon(icon)));
+      await tester.tap(find.byKey(navSlotKey(navTabIds[icon]!)));
       // Un solo cuadro tras el toque: los datos ya cargados siguen ahí, sin esqueletos
       await tester.pump(const Duration(milliseconds: 16));
       expect(

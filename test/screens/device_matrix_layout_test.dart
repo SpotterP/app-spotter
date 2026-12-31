@@ -6,6 +6,7 @@ import 'package:app_spotter/screens/home_screen.dart';
 import 'package:app_spotter/screens/training_screen.dart';
 import 'package:app_spotter/services/training_draft_store.dart';
 import 'package:app_spotter/theme/app_theme.dart';
+import 'package:app_spotter/widgets/chrome_scaffold.dart';
 import 'package:app_spotter/widgets/readiness_card.dart';
 import 'package:app_spotter/widgets/training_header.dart';
 import 'package:flutter/material.dart';
@@ -13,6 +14,8 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../nav_bar_helpers.dart';
 
 // Matriz de dispositivos (app-spotter#264 / S4): el ajuste de medidas que se hizo
 // sobre el iPhone 14 Pro (barra de abajo compacta, sin SafeArea exterior en
@@ -22,11 +25,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 //
 // 1. Sin desbordes ni excepciones de layout al abrir la app y al recorrer las
 //    cinco pestañas.
-// 2. La barra de abajo sigue siendo compacta: del borde superior de la barra al
-//    borde inferior de la pantalla hay como mucho 62 + 24 pt (62 de barra más
+// 2. La barra de abajo sigue siendo compacta: del borde superior de la píldora al
+//    borde inferior de la pantalla hay como mucho 56 + 24 pt (56 de píldora más
 //    el hueco para el indicador de inicio, recortado a 24 máximo).
-// 3. El fondo de la barra llega hasta el borde inferior de la pantalla: no hay
-//    ninguna franja vacía debajo (ni negra ni de otro color).
+// 3. La píldora flota: deja debajo el hueco del SafeArea y el fondo de la pantalla
+//    llega hasta el borde inferior, sin ninguna franja vacía (ni negra ni de otro
+//    color).
 // 4. En Entrenar, el encabezado y la primera tarjeta no quedan tapados por la
 //    barra de estado: su borde superior está por debajo del inset superior.
 // 5. Los cinco botones de ánimo de ReadinessCard reparten el ancho de la tarjeta
@@ -129,14 +133,14 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: 'desborde al abrir $label con texto a ${scale}x');
 
-        // (2) Barra de abajo compacta: del borde superior de la barra al borde
-        // inferior de la pantalla hay como mucho 62 + 24 pt en cualquier dispositivo
-        final navRect = tester.getRect(find.byType(NavigationBar));
-        expect(height - navRect.top, lessThanOrEqualTo(62 + 24), reason: 'barra de abajo demasiado alta en $label');
+        // (2) Barra de abajo compacta: 56 pt de chapa (píldora flotante), y flota dejando
+        // debajo el hueco del indicador de inicio (34 en los iPhone, 12 de mínimo)
+        final navRect = navPillRect(tester);
+        expect(navRect.height, 56, reason: 'la barra de abajo no es compacta en $label');
+        expect(navRect.bottom, moreOrLessEquals(height - (bottom < 12 ? 12 : bottom)), reason: 'la píldora no respeta el hueco inferior en $label');
 
-        // (3) El fondo de la barra llega al borde inferior de la pantalla: sin franja
-        final barBg = tester.getRect(find.ancestor(of: find.byType(NavigationBar), matching: find.byType(ColoredBox)).first);
-        expect(barBg.bottom, moreOrLessEquals(height), reason: 'el fondo de la barra no llega al borde inferior en $label');
+        // (3) Detrás de la píldora el fondo de la pantalla llega al borde inferior: sin franja
+        expect(tester.getRect(find.byType(ChromeGlow).first).bottom, moreOrLessEquals(height), reason: 'el fondo de la pantalla no llega al borde inferior en $label');
 
         // (4) En Entrenar, el encabezado y la primera tarjeta no quedan bajo la barra
         // de estado: su borde superior respeta el inset superior del dispositivo
@@ -177,7 +181,7 @@ void main() {
           Icons.person_outline, // Perfil
           Icons.fitness_center_outlined, // Entrenar
         ]) {
-          await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.byIcon(icon)));
+          await tester.tap(find.byKey(navSlotKey(navTabIds[icon]!)));
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull, reason: 'desborde al cambiar de pestaña en $label con texto a ${scale}x');
         }

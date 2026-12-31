@@ -144,7 +144,11 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
           // La barra de abajo: la píldora flotante de la variante Metal
-          _MetalNavBar(index: _index, onDestinationSelected: _openTab),
+          _MetalNavBar(
+            key: const ValueKey<String>('nav-bar'),
+            index: _index,
+            onDestinationSelected: _openTab,
+          ),
         ],
       ),
     );
@@ -152,13 +156,22 @@ class _HomeScreenState extends State<HomeScreen> {
 }
 
 // Los cinco destinos de la barra de abajo, en orden: icono en reposo, icono relleno (el elegido) y
-// lo que se anuncia cada uno (el texto del tooltip y de accesibilidad; la barra no lleva etiquetas)
+// lo que se anuncia cada uno (el texto del tooltip y de accesibilidad; la barra no lleva etiquetas).
+// Cada destino lleva además un id con el que se le pone una clave pública (nav-<id> al hueco y
+// nav-bar / nav-bar-pill a la barra): el widget es privado, así que los tests tocan y miden los
+// destinos por esas claves y no por la estructura interna
 class _NavDestination {
+  final String id;
   final IconData icon;
   final IconData selectedIcon;
   final String label;
 
-  const _NavDestination({required this.icon, required this.selectedIcon, required this.label});
+  const _NavDestination({
+    required this.id,
+    required this.icon,
+    required this.selectedIcon,
+    required this.label,
+  });
 }
 
 // La barra de abajo de la variante Metal (acero pulido): una píldora flotante, separada 12 pt de
@@ -170,7 +183,7 @@ class _NavDestination {
 // fijo y no admite degradado, así que la pastilla del elegido se pinta a mano con un Row de huecos
 // iguales (Expanded) y un AnimatedContainer detrás del icono.
 class _MetalNavBar extends StatelessWidget {
-  const _MetalNavBar({required this.index, required this.onDestinationSelected});
+  const _MetalNavBar({super.key, required this.index, required this.onDestinationSelected});
 
   final int index;
   final ValueChanged<int> onDestinationSelected;
@@ -181,11 +194,11 @@ class _MetalNavBar extends StatelessWidget {
   static const _pillInset = 2.0;
 
   static const _destinations = [
-    _NavDestination(icon: Icons.fitness_center_outlined, selectedIcon: Icons.fitness_center, label: 'Entrenar: lo que toca hoy'),
-    _NavDestination(icon: Icons.calendar_month_outlined, selectedIcon: Icons.calendar_month, label: 'Plan: rutinas y calendario'),
-    _NavDestination(icon: Icons.bar_chart_outlined, selectedIcon: Icons.bar_chart, label: 'Progreso: tu evolución y logros'),
-    _NavDestination(icon: Icons.restaurant_outlined, selectedIcon: Icons.restaurant, label: 'Comidas: calorías y macros del día'),
-    _NavDestination(icon: Icons.person_outline, selectedIcon: Icons.person, label: 'Perfil: tu cuenta y ajustes'),
+    _NavDestination(id: 'entrenar', icon: Icons.fitness_center_outlined, selectedIcon: Icons.fitness_center, label: 'Entrenar: lo que toca hoy'),
+    _NavDestination(id: 'plan', icon: Icons.calendar_month_outlined, selectedIcon: Icons.calendar_month, label: 'Plan: rutinas y calendario'),
+    _NavDestination(id: 'progreso', icon: Icons.bar_chart_outlined, selectedIcon: Icons.bar_chart, label: 'Progreso: tu evolución y logros'),
+    _NavDestination(id: 'comidas', icon: Icons.restaurant_outlined, selectedIcon: Icons.restaurant, label: 'Comidas: calorías y macros del día'),
+    _NavDestination(id: 'perfil', icon: Icons.person_outline, selectedIcon: Icons.person, label: 'Perfil: tu cuenta y ajustes'),
   ];
 
   @override
@@ -207,6 +220,7 @@ class _MetalNavBar extends StatelessWidget {
         child: Stack(
           children: [
             DecoratedBox(
+              key: const ValueKey<String>('nav-bar-pill'),
               decoration: BoxDecoration(
                 // El acero: gris un paso más alto arriba y más bajo abajo, el degradado vertical que
                 // lee como metal pulido. Nada de amarillo en el fondo
@@ -294,6 +308,7 @@ class _NavSlot extends StatelessWidget {
     final pillInk = dark ? Colors.white : scheme.onSurface;
 
     return Semantics(
+      key: ValueKey<String>('nav-${destination.id}'),
       button: true,
       selected: selected,
       label: destination.label,

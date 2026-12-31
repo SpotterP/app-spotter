@@ -17,6 +17,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'set_helpers.dart';
+import 'nav_bar_helpers.dart';
 
 // El entreno minimizado: la barra de abajo, volver a él, descartarlo y no machacarlo
 void main() {
@@ -136,7 +137,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
 
     final card = find.descendant(of: find.byType(TrainingBar), matching: find.byType(Material)).first;
-    final bar = find.byType(NavigationBar);
+    final bar = find.byKey(navBarKey);
     expect(tester.getRect(card).bottom, lessThanOrEqualTo(tester.getRect(bar).top - 8));
     expect(tester.getRect(card).left, greaterThanOrEqualTo(12));
     for (final tooltip in [
