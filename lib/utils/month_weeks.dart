@@ -7,6 +7,22 @@ const monthNames = [
 
 const weekdayShort = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
 
+const weekdayNames = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
+
+// Cómo se nombra un día visto desde hoy: "Hoy", "Ayer", "El martes 29" o "El 9 de noviembre"
+String dayName(DateTime date, DateTime now) {
+  final days = DateTime.utc(now.year, now.month, now.day).difference(DateTime.utc(date.year, date.month, date.day)).inDays;
+  if (days == 0) return 'Hoy';
+  if (days == 1) return 'Ayer';
+  if (days > 1 && days < 7) return 'El ${weekdayNames[date.weekday - 1]} ${date.day}';
+  final year = date.year == now.year ? '' : ' de ${date.year}';
+  return 'El ${date.day} de ${monthNames[date.month - 1]}$year';
+}
+
+// "el 28 de diciembre", con el año si no es el de ahora
+String longDate(DateTime date, DateTime now) =>
+    'el ${date.day} de ${monthNames[date.month - 1]}${date.year == now.year ? '' : ' de ${date.year}'}';
+
 String shortMonth(int month) => monthNames[month - 1].substring(0, 3);
 
 // El lunes de la semana de esa fecha, sin hora. Se construye con año, mes y día para no
