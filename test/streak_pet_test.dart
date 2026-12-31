@@ -161,7 +161,7 @@ void main() {
 
       expect(mascot(tester).species, PetSpecies.osi);
       expect(mascot(tester).stage, PetStage.young);
-      expect(mascot(tester).size, 42);
+      expect(mascot(tester).size, 72);
       expect(mascot(tester).animate, isFalse);
       expect(find.textContaining('Osi, Novato'), findsOneWidget);
     });

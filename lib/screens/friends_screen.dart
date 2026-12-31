@@ -6,16 +6,16 @@ import '../providers/auth_provider.dart';
 import '../services/friend_service.dart';
 import '../services/http_client.dart';
 import '../services/usage_tracker.dart';
+import '../theme/app_palette.dart';
+import '../widgets/chrome_scaffold.dart';
 import '../widgets/friend_request_tile.dart';
 import '../widgets/friend_tile.dart';
+import '../widgets/kit/kit.dart';
+import '../widgets/profile/add_friend_sheet.dart';
 import '../widgets/state_view.dart';
-import 'compare_screen.dart';
 import 'friend_profile_screen.dart';
-import '../widgets/chrome_card.dart';
-import '../widgets/chrome_scaffold.dart';
 
-// Amigos: el usuario añade a alguien por su nombre de usuario, acepta las solicitudes que le llegan
-// y ve a quién tiene de amigo. Se llega desde el Perfil.
+// Amigos: la lista completa, las solicitudes recibidas y enviadas y «Añadir a alguien». Se llega desde el Perfil.
 class FriendsScreen extends StatefulWidget {
   const FriendsScreen({super.key});
 
@@ -24,11 +24,8 @@ class FriendsScreen extends StatefulWidget {
 }
 
 class _FriendsScreenState extends State<FriendsScreen> {
-  final _usernameController = TextEditingController();
-
   FriendsData? _data;
   bool _loading = true;
-  bool _sending = false;
   String? _error;
 
   @override
@@ -36,12 +33,6 @@ class _FriendsScreenState extends State<FriendsScreen> {
     super.initState();
     UsageTracker.instance.screen('Amigos');
     _load();
-  }
-
-  @override
-  void dispose() {
-    _usernameController.dispose();
-    super.dispose();
   }
 
   // Mensaje legible de un fallo de la API
@@ -56,6 +47,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
       setState(() {
         _data = data;
         _loading = false;
+        _error = null;
       });
     } catch (e) {
       if (!mounted) return;
@@ -66,32 +58,8 @@ class _FriendsScreenState extends State<FriendsScreen> {
     }
   }
 
-  Future<void> _send() async {
-    // La @ se puede escribir o no
-    final username = _usernameController.text.trim().replaceFirst('@', '').toLowerCase();
-    if (username.isEmpty) return;
-
-    final auth = context.read<AuthProvider>();
-    setState(() {
-      _sending = true;
-      _error = null;
-    });
-
-    try {
-      await FriendService.sendRequest(auth, username);
-      if (!mounted) return;
-      _usernameController.clear();
-      setState(() => _sending = false);
-      await _load();
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _error = e is ApiException && e.status == 404
-            ? 'No hay nadie con el nombre de usuario @$username'
-            : _message(e, 'No se ha podido enviar la solicitud');
-        _sending = false;
-      });
-    }
+  Future<void> _add() async {
+    if (await showAddFriendSheet(context) && mounted) await _load();
   }
 
   Future<void> _accept(FriendRequest request) async {
@@ -123,35 +91,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
     }
   }
 
-  // Antes de quitar a una amiga pide confirmación
-  Future<void> _remove(Friend friend) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('Quitar amiga'),
-        content: Text('¿Quieres quitar a ${friend.name} de tus amigos?'),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancelar')),
-          TextButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Quitar')),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-
-    final auth = context.read<AuthProvider>();
-
-    try {
-      await FriendService.remove(auth, friend.id);
-      if (!mounted) return;
-      setState(() => _error = null);
-      await _load();
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _error = _message(e, 'No se ha podido quitar a tu amiga'));
-    }
-  }
-
-  // Su perfil, con sus entrenos. Al volver se refresca la lista, por si ha dejado de ser amiga
+  // Su ficha. Al volver se refresca la lista, por si ha dejado de ser amiga
   Future<void> _openProfile(Friend friend) async {
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => FriendProfileScreen(friend: friend)));
     if (mounted) await _load();
@@ -162,37 +102,27 @@ class _FriendsScreenState extends State<FriendsScreen> {
     final data = _data;
 
     return ChromeScaffold(
-      appBar: AppBar(title: const Text('Amigos')),
+      appBar: AppBar(title: Text('AMIGOS', semanticsLabel: 'Amigos', style: displayStyle(context, size: 24))),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.fromLTRB(16, 8, 16, 24 + MediaQuery.paddingOf(context).bottom),
         children: [
-          // Buscador: el usuario se escribe con o sin @ y el botón de la derecha envía la solicitud
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _usernameController,
-                  autocorrect: false,
-                  onSubmitted: (_) => _send(),
-                  decoration: const InputDecoration(hintText: 'Añadir por @usuario'),
-                ),
-              ),
-              const SizedBox(width: 8),
-              IconButton.filledTonal(
-                onPressed: _sending ? null : _send,
-                icon: const Icon(Icons.send_outlined),
-                tooltip: 'Añadir',
-              ),
-            ],
-          ),
+          MetalButton(
+              label: 'Añadir a alguien',
+              icon: Icons.person_add_alt,
+              // Con solicitudes por contestar, el oro es para «Aceptar»
+              kind: data != null && data.requests.isNotEmpty ? MetalButtonKind.steel : MetalButtonKind.gold,
+              onPressed: _add),
           if (_error != null) ...[
             const SizedBox(height: 12),
-            Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            Text(_error!, style: TextStyle(color: context.palette.danger)),
           ],
-          const SizedBox(height: 24),
           if (_loading)
             const Center(child: StateView.loading())
-          else if (data != null) ..._lists(data),
+          else if (data == null) ...[
+            const SizedBox(height: 8),
+            MetalButton(label: 'Reintentar', height: 44, onPressed: _load),
+          ] else
+            ..._lists(data),
         ],
       ),
     );
@@ -201,113 +131,44 @@ class _FriendsScreenState extends State<FriendsScreen> {
   // Las solicitudes y las amigas. Sin nada de eso, un mensaje en vez de las listas vacías
   List<Widget> _lists(FriendsData data) {
     if (data.isEmpty) {
-      // Sin el Center, la tarjeta ocupa el ancho de la pantalla como las demás
       return const [
-        StateView.empty(
-          title: 'Todavía no tienes amigos',
-          message: 'Añade a alguien con su nombre de usuario',
-        ),
+        SizedBox(height: 16),
+        StateView.empty(title: 'Todavía no tienes amigos', message: 'Añade a alguien con su nombre de usuario'),
       ];
     }
 
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-
     return [
-      // Solicitudes recibidas: cuadro destacado en amarillo, con el contador
       if (data.requests.isNotEmpty) ...[
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: scheme.secondaryContainer,
-            border: Border.all(color: scheme.primary),
-            borderRadius: BorderRadius.circular(16),
+        const SectionTitle('Solicitudes recibidas'),
+        for (final request in data.requests)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: FriendRequestTile(
+              request: request,
+              onReject: () => _deleteRequest(request, 'No se ha podido rechazar la solicitud'),
+              onAccept: () => _accept(request),
+            ),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(child: Text('Solicitudes recibidas', style: theme.textTheme.titleSmall)),
-                  CircleAvatar(
-                    radius: 10,
-                    backgroundColor: scheme.primary,
-                    child: Text('${data.requests.length}',
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: scheme.onPrimary)),
-                  ),
-                ],
-              ),
-              for (final request in data.requests) ...[
-                const SizedBox(height: 12),
-                FriendRequestTile(
-                  request: request,
-                  onReject: () => _deleteRequest(request, 'No se ha podido rechazar la solicitud'),
-                  onAccept: () => _accept(request),
-                ),
-              ],
-            ],
-          ),
-        ),
-        const SizedBox(height: 24),
       ],
       if (data.friends.isNotEmpty) ...[
-        Text('Tus amigos', style: theme.textTheme.titleLarge),
-        const SizedBox(height: 8),
-        ChromeCard(
-          margin: EdgeInsets.zero,
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            children: [
-              for (var i = 0; i < data.friends.length; i++) ...[
-                if (i > 0) const Divider(height: 1),
-                FriendTile(
-                  friend: data.friends[i],
-                  onOpen: () => _openProfile(data.friends[i]),
-                  onCompare: () =>
-                      Navigator.of(context).push(MaterialPageRoute(builder: (_) => CompareScreen(friend: data.friends[i]))),
-                  onRemove: () => _remove(data.friends[i]),
-                ),
-              ],
-            ],
-          ),
-        ),
-        const SizedBox(height: 24),
+        const SectionTitle('Tus amigos'),
+        for (final friend in data.friends) FriendTile(friend: friend, onOpen: () => _openProfile(friend)),
       ],
       if (data.sent.isNotEmpty) ...[
-        Text('Solicitudes enviadas', style: theme.textTheme.labelMedium?.copyWith(color: scheme.onSurfaceVariant)),
-        const SizedBox(height: 8),
-        ChromeCard(
-          margin: EdgeInsets.zero,
-          child: Column(
-            children: [
-              for (final request in data.sent)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  child: Row(
-                    children: [
-                      FriendAvatar(name: request.user.name),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(request.user.username == null ? request.user.name : '@${request.user.username}',
-                                style: theme.textTheme.titleSmall),
-                            Text('Pendiente', style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
-                          ],
-                        ),
-                      ),
-                      OutlinedButton(
-                        onPressed: () => _deleteRequest(request, 'No se ha podido cancelar la solicitud'),
-                        style: OutlinedButton.styleFrom(shape: const StadiumBorder(), foregroundColor: scheme.onSurface),
-                        child: const Text('Cancelar'),
-                      ),
-                    ],
-                  ),
-                ),
-            ],
+        const SectionTitle('Solicitudes enviadas'),
+        for (final request in data.sent)
+          KitRow(
+            leading: FriendAvatar(name: request.user.name),
+            title: request.user.username == null ? request.user.name : '@${request.user.username}',
+            subtitle: 'Pendiente',
+            trailing: MetalButton(
+              label: 'Cancelar',
+              expand: false,
+              height: 44,
+              fontSize: 14,
+              onPressed: () => _deleteRequest(request, 'No se ha podido cancelar la solicitud'),
+            ),
           ),
-        ),
       ],
     ];
   }

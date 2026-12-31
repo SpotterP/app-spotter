@@ -136,6 +136,8 @@ void main() {
 
       await tester.tap(find.text('Finalizar'));
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Ver el resumen'));
+      await tester.pumpAndSettle();
     }
 
     // Elige un nivel en el selector de un grupo
@@ -149,7 +151,7 @@ void main() {
     testWidgets('Marta marca Pecho con un 4 y se guarda solo el pecho', (tester) async {
       await openAndDoOneSet(tester);
 
-      expect(find.text('¿Qué músculos te duelen?'), findsOneWidget);
+      expect(find.text('¿Te molesta algo?'), findsOneWidget);
       await marcar(tester, 'CHEST', '4');
       await tester.tap(find.text('Guardar entreno'));
       await tester.pumpAndSettle();

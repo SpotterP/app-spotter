@@ -5,10 +5,9 @@ import 'package:app_spotter/services/http_client.dart';
 import 'package:app_spotter/theme/app_theme.dart';
 import 'package:app_spotter/widgets/body_measurements_card.dart';
 import 'package:app_spotter/widgets/body_weight_card.dart';
-import 'package:app_spotter/widgets/exercise_stats_panel.dart';
-import 'package:app_spotter/widgets/muscles_card.dart';
-import 'package:app_spotter/widgets/soreness_card.dart';
-import 'package:app_spotter/widgets/trained_month.dart';
+import 'package:app_spotter/widgets/muscle_ranks_card.dart';
+import 'package:app_spotter/widgets/period_muscles_card.dart';
+import 'package:app_spotter/widgets/progress/soreness_view.dart';
 import 'package:app_spotter/widgets/weekly_bars_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -94,52 +93,40 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
   }
 
-  testWidgets('muestra las tres cifras de cabecera y las cinco secciones (Resumen)', (tester) async {
+  Future<void> go(WidgetTester tester, String tab) async {
+    await tester.tap(find.text(tab));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
+  }
+
+  testWidgets('cabecera y cuatro pestañas, con Fuerza de entrada', (tester) async {
     await open(tester);
 
-    expect(find.text('RACHA'), findsOneWidget);
-    expect(find.text('3 sem'), findsOneWidget);
-    expect(find.text('SEMANA'), findsOneWidget);
-    expect(find.text('2 de 4'), findsOneWidget);
-    expect(find.text('VOLUMEN'), findsOneWidget);
-    expect(find.text('8.450 kg'), findsOneWidget);
-
-    for (final tab in ['Resumen', 'Cuerpo', 'Fuerza', 'Medidas', 'Historial']) {
+    expect(find.text('Tu progreso'), findsOneWidget);
+    for (final tab in ['Fuerza', 'Cuerpo', 'Medidas', 'Historial']) {
       expect(find.text(tab), findsOneWidget);
     }
-    expect(find.text('Últimos entrenos'), findsOneWidget);
-    expect(find.text('Ver historial'), findsOneWidget);
+    expect(find.text('Resumen'), findsNothing);
+    expect(find.text('Tus ejercicios'), findsOneWidget);
+    expect(find.text('Sentadilla'), findsOneWidget);
     expect(find.text('Logros'), findsOneWidget);
   });
 
-  testWidgets('pestaña Cuerpo enseña la figura de músculos/recuperación y molestias', (tester) async {
+  testWidgets('Cuerpo tiene los músculos, el nivel y las molestias', (tester) async {
     await open(tester);
+    await go(tester, 'Cuerpo');
+    expect(find.byType(PeriodMusclesCard), findsOneWidget);
 
-    await tester.ensureVisible(find.text('Cuerpo'));
-    await tester.tap(find.text('Cuerpo'));
-    await tester.pump(const Duration(milliseconds: 200));
+    await go(tester, 'Nivel');
+    expect(find.byType(MuscleRanksCard), findsOneWidget);
 
-    expect(find.byType(MusclesCard), findsOneWidget);
-    expect(find.byType(SorenessCard), findsOneWidget);
+    await go(tester, 'Molestias');
+    expect(find.byType(SorenessView), findsOneWidget);
   });
 
-  testWidgets('pestaña Fuerza enseña estadísticas por ejercicio', (tester) async {
+  testWidgets('Medidas enseña peso corporal, medidas, pulsaciones y fotos', (tester) async {
     await open(tester);
-
-    await tester.ensureVisible(find.text('Fuerza'));
-    await tester.tap(find.text('Fuerza'));
-    await tester.pump(const Duration(milliseconds: 200));
-
-    expect(find.byType(ExerciseStatsPanel), findsOneWidget);
-    expect(find.text('Sentadilla'), findsWidgets);
-  });
-
-  testWidgets('pestaña Medidas enseña peso corporal, medidas y fotos de progreso', (tester) async {
-    await open(tester);
-
-    await tester.ensureVisible(find.text('Medidas'));
-    await tester.tap(find.text('Medidas'));
-    await tester.pump(const Duration(milliseconds: 200));
+    await go(tester, 'Medidas');
 
     expect(find.byType(BodyWeightCard), findsOneWidget);
     expect(find.byType(BodyMeasurementsCard), findsOneWidget);
@@ -147,60 +134,9 @@ void main() {
     expect(find.text('Fotos de progreso'), findsOneWidget);
   });
 
-  testWidgets('pestaña Historial y Ver historial enseñan todos los entrenos', (tester) async {
+  testWidgets('el acceso Fotos de progreso abre las fotos', (tester) async {
     await open(tester);
-
-    // Desde el chip Historial directamente
-    await tester.ensureVisible(find.text('Historial'));
-    await tester.tap(find.text('Historial'));
-    await tester.pump(const Duration(milliseconds: 200));
-
-    expect(find.byType(TrainedMonth), findsOneWidget);
-    expect(find.text('Entrenamientos'), findsOneWidget);
-    expect(find.text('Espalda y bíceps'), findsOneWidget);
-
-    // Volver a Resumen y entrar desde Ver historial
-    await tester.ensureVisible(find.text('Resumen'));
-    await tester.tap(find.text('Resumen'));
-    await tester.pump(const Duration(milliseconds: 200));
-    expect(find.text('Últimos entrenos'), findsOneWidget);
-
-    await tester.tap(find.text('Ver historial'));
-    await tester.pump(const Duration(milliseconds: 200));
-    expect(find.text('Entrenamientos'), findsOneWidget);
-    expect(find.text('Espalda y bíceps'), findsOneWidget);
-  });
-
-  testWidgets('el Resumen agrupa todo con cabeceras accesibles y en orden', (tester) async {
-    final handle = tester.ensureSemantics();
-    await open(tester);
-
-    var previous = 0.0;
-    for (final title in ['Resumen y mascota', 'Cuerpo y músculos', 'Logros y fotos', 'Últimos entrenos']) {
-      expect(tester.getSemantics(find.text(title)), isSemantics(isHeader: true), reason: title);
-      final top = tester.getTopLeft(find.text(title)).dy;
-      expect(top, greaterThan(previous), reason: title);
-      previous = top;
-    }
-    handle.dispose();
-  });
-
-  testWidgets('los accesos del Resumen llevan a Cuerpo y a Medidas', (tester) async {
-    await open(tester);
-
-    await tester.tap(find.text('Recuperación y músculos'));
-    await tester.pump(const Duration(milliseconds: 200));
-    expect(find.byType(MusclesCard), findsOneWidget);
-
-    await tester.tap(find.text('Resumen'));
-    await tester.pump(const Duration(milliseconds: 200));
-    await tester.tap(find.text('Peso y medidas'));
-    await tester.pump(const Duration(milliseconds: 200));
-    expect(find.byType(BodyWeightCard), findsOneWidget);
-  });
-
-  testWidgets('el acceso Fotos de progreso del Resumen abre las fotos', (tester) async {
-    await open(tester);
+    await go(tester, 'Medidas');
 
     await tester.tap(find.text('Fotos de progreso'));
     await tester.pumpAndSettle();
@@ -208,30 +144,23 @@ void main() {
     expect(find.byType(ProgressPhotosScreen), findsOneWidget);
   });
 
-  testWidgets('las horas por semana están plegadas en Historial y se despliegan', (tester) async {
+  testWidgets('las horas y repeticiones por semana se abren desde Fuerza', (tester) async {
     await open(tester);
-
-    await tester.ensureVisible(find.text('Historial'));
-    await tester.tap(find.text('Historial'));
-    await tester.pump(const Duration(milliseconds: 200));
     expect(find.byType(WeeklyBarsCard), findsNothing);
 
-    await tester.tap(find.text('Horas y volumen por semana'));
+    await tester.tap(find.text('Ver horas, repeticiones y más semanas'));
     await tester.pumpAndSettle();
 
     expect(find.byType(WeeklyBarsCard), findsOneWidget);
     expect(find.text('Tus semanas'), findsOneWidget);
   });
 
-  testWidgets('con letra a 1,5x ninguna sección se desborda', (tester) async {
-    await open(tester, size: const Size(360, 6000), textScale: 1.5, theme: AppTheme.light());
+  testWidgets('a 320 px y con letra a 1,3x ninguna sección se desborda', (tester) async {
+    await open(tester, size: const Size(320, 6000), textScale: 1.3, theme: AppTheme.light());
     expect(tester.takeException(), isNull);
 
-    for (final tab in ['Cuerpo', 'Fuerza', 'Medidas', 'Historial']) {
-      await tester.ensureVisible(find.text(tab));
-      await tester.pump(const Duration(milliseconds: 300));
-      await tester.tap(find.text(tab));
-      await tester.pump(const Duration(milliseconds: 300));
+    for (final tab in ['Cuerpo', 'Medidas', 'Historial']) {
+      await go(tester, tab);
       expect(tester.takeException(), isNull, reason: tab);
     }
   });

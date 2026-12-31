@@ -7,8 +7,10 @@ import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
 import '../services/usage_tracker.dart';
 import '../services/workout_service.dart';
-import '../widgets/chrome_card.dart';
 import '../widgets/chrome_scaffold.dart';
+import '../widgets/kit/kit.dart';
+import '../widgets/plan/routine_info.dart';
+import '../widgets/plan/routine_thumb.dart';
 
 // Plantillas de mentira. Solo sirven para dibujar el esqueleto mientras llegan las de verdad
 final _fakeTemplates = List.filled(
@@ -116,53 +118,56 @@ class _TemplatePickerScreenState extends State<TemplatePickerScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   for (final template in templates ?? _fakeTemplates)
-                    ChromeCard(
+                    MetalSurface(
+                      metal: Metal.plain,
+                      radius: 28,
                       margin: const EdgeInsets.only(bottom: 12),
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Row(
-                              children: [
-                                Expanded(child: Text(template.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
-                                Text(
-                                  template.exercises.length == 1 ? '1 ejercicio' : '${template.exercises.length} ejercicios',
-                                  style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
-                                ),
-                              ],
-                            ),
-                            if (template.description.isNotEmpty) ...[
-                              const SizedBox(height: 4),
-                              Text(template.description, style: TextStyle(color: scheme.onSurfaceVariant)),
-                            ],
-                            const SizedBox(height: 10),
-                            for (final item in template.exercises.take(5))
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 4),
-                                child: Row(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              RoutineThumb(workout: Workout(id: template.id, name: template.name, days: const [], exercises: template.exercises)),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Expanded(child: Text(item.exercise.displayName(), maxLines: 1, overflow: TextOverflow.ellipsis)),
-                                    const SizedBox(width: 8),
-                                    Text('${item.sets} × ${item.reps}', style: TextStyle(color: scheme.onSurfaceVariant)),
+                                    Text(template.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                                    Text(countLabel(template.exercises.length, 'ejercicio', 'ejercicios'), style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant)),
                                   ],
                                 ),
                               ),
-                            if (template.exercises.length > 5)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 2),
-                                child: Text(
-                                  'y ${template.exercises.length - 5} ejercicios más',
-                                  style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
-                                ),
-                              ),
-                            const SizedBox(height: 12),
-                            FilledButton(
-                              onPressed: _copying == null && templates != null ? () => _copy(template) : null,
-                              child: Text(_copying == template.id ? 'Copiando…' : 'Copiar a mis rutinas'),
-                            ),
+                            ],
+                          ),
+                          if (template.description.isNotEmpty) ...[
+                            const SizedBox(height: 8),
+                            Text(template.description, style: TextStyle(color: scheme.onSurfaceVariant)),
                           ],
-                        ),
+                          const SizedBox(height: 10),
+                          for (final item in template.exercises.take(5))
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 4),
+                              child: Row(
+                                children: [
+                                  Expanded(child: Text(item.exercise.displayName(), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                                  const SizedBox(width: 8),
+                                  Text('${item.sets} × ${item.reps}', style: TextStyle(color: scheme.onSurfaceVariant)),
+                                ],
+                              ),
+                            ),
+                          if (template.exercises.length > 5)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 2),
+                              child: Text('y ${template.exercises.length - 5} ejercicios más', style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant)),
+                            ),
+                          const SizedBox(height: 12),
+                          MetalButton(
+                            label: _copying == template.id ? 'Copiando…' : 'Copiar a mis rutinas',
+                            onPressed: _copying == null && templates != null ? () => _copy(template) : null,
+                          ),
+                        ],
                       ),
                     ),
                 ],

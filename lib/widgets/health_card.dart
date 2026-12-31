@@ -1,13 +1,9 @@
-// Este archivo usa widgets de material.dart, que Flutter 3.50 marca como obsoleto (el mismo aviso que
-// tiene el resto de la app). Se silencia aquí para que este widget no sume incidencias nuevas.
-// ignore_for_file: deprecated_member_use
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../services/health_platform_adapter.dart';
 import '../services/health_sync_service.dart';
-import 'chrome_card.dart';
+import 'profile/connection_row.dart';
 
 // La tarjeta de salud del Perfil: conectar o desconectar Health Connect (Android) o Apple Salud (iPhone).
 // Si la app de salud no se puede usar, dice qué hace falta. Si algo falla, nunca bloquea Spotter.
@@ -90,59 +86,31 @@ class _HealthCardState extends State<HealthCard> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final muted = TextStyle(fontSize: 13, color: scheme.onSurfaceVariant);
     final status = _status;
     // Solo se puede conectar o desconectar si la app de salud está lista en este móvil
-    final usable = status != null && status.availability == HealthAvailability.available;
+    final usable = !_loading && status != null && status.availability == HealthAvailability.available;
 
-    Widget info;
+    final String info;
     if (_loading || status == null) {
-      info = Text('Cargando…', style: muted);
+      info = 'Cargando…';
     } else if (!usable) {
-      info = Text(healthUnavailableMessage(status.availability, ios: _ios), style: muted);
+      info = healthUnavailableMessage(status.availability, ios: _ios);
+    } else if (_busy) {
+      info = status.connected ? 'Desconectando…' : 'Conectando…';
     } else if (status.connected) {
-      info = Row(
-        children: [
-          Icon(Icons.check_circle, color: scheme.primary),
-          const SizedBox(width: 8),
-          Expanded(child: Text('Conectado: los entrenamientos que guardes se envían a $_appName como entrenamientos de fuerza.')),
-        ],
-      );
+      info = 'Conectado: envía tus entrenos y lee tu sueño';
     } else {
-      info = Text('Envía tus entrenamientos a $_appName con su fecha y su duración.', style: muted);
+      info = 'Envía tus entrenos y lee tu sueño';
     }
 
-    return ChromeCard(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(_appName, style: const TextStyle(fontWeight: FontWeight.bold)),
-            const SizedBox(height: 12),
-            info,
-            if (!_loading && usable) ...[
-              const SizedBox(height: 12),
-              if (status.connected)
-                OutlinedButton(
-                  onPressed: _busy ? null : _disconnect,
-                  child: Text(_busy ? 'Desconectando…' : 'Desconectar'),
-                )
-              else
-                FilledButton.icon(
-                  onPressed: _busy ? null : _connect,
-                  icon: const Icon(Icons.favorite_border),
-                  label: Text(_busy ? 'Conectando…' : 'Conectar'),
-                ),
-            ],
-            if (_notice != null) ...[
-              const SizedBox(height: 12),
-              Text(_notice!, style: TextStyle(color: _noticeIsError ? scheme.error : scheme.onSurfaceVariant)),
-            ],
-          ],
-        ),
-      ),
+    return ConnectionRow(
+      icon: Icons.favorite_border,
+      title: _appName,
+      status: info,
+      connected: usable ? status.connected : null,
+      onChanged: _busy ? null : (on) => on ? _connect() : _disconnect(),
+      notice: _notice,
+      noticeIsError: _noticeIsError,
     );
   }
 }

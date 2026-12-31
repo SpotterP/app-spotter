@@ -1,6 +1,5 @@
 import 'package:app_spotter/models/body_muscles.dart';
 import 'package:app_spotter/models/period_muscles.dart';
-import 'package:app_spotter/models/progress.dart';
 import 'package:app_spotter/models/training.dart';
 import 'package:app_spotter/models/workout.dart';
 import 'package:app_spotter/screens/session_summary_screen.dart';
@@ -9,16 +8,14 @@ import 'package:app_spotter/utils/meal_math.dart';
 import 'package:app_spotter/widgets/body_figure.dart';
 import 'package:app_spotter/widgets/health_buffer_bar.dart';
 import 'package:app_spotter/widgets/macros_card.dart';
+import 'package:app_spotter/widgets/meals/meal_bar.dart';
 import 'package:app_spotter/widgets/odometer_text.dart';
-import 'package:app_spotter/widgets/profile_stats.dart';
 import 'package:app_spotter/widgets/recovery_card.dart';
-import 'package:app_spotter/widgets/streak_pet.dart';
-import 'package:app_spotter/widgets/tactile_press.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-// T13 (S12): las barras de buffer y los odómetros de RecoveryCard, MacrosCard,
-// SessionSummaryScreen y ProfileStats: cada cifra y barra nueva con su animación, su semántica
+// T13 (S12): las barras de buffer y los odómetros de RecoveryCard, MacrosCard y
+// SessionSummaryScreen: cada cifra y barra nueva con su animación, su semántica
 // y su comportamiento con "menos movimiento" y en los dos temas.
 void main() {
   Widget host(Widget child, {ThemeData? theme, bool disableAnimations = false}) => MaterialApp(
@@ -35,6 +32,8 @@ void main() {
 
   List<double> barValues(WidgetTester tester) =>
       tester.widgetList<HealthBufferBar>(find.byType(HealthBufferBar)).map((b) => b.value).toList();
+
+  List<double> mealValues(WidgetTester tester) => tester.widgetList<MealBar>(find.byType(MealBar)).map((b) => b.value).toList();
 
   group('RecoveryCard', () {
     // Jueves 3 de diciembre de 2026 a las 18:00
@@ -117,8 +116,8 @@ void main() {
       await tester.pumpWidget(host(const MacrosCard(macros: MacroTotals(protein: 46.5, carbs: 0, fat: 5.4))));
       await tester.pumpAndSettle();
 
-      expect(barValues(tester), [closeTo(0.9, 0.01), 0, closeTo(0.1, 0.01)]);
-      expect(odometerValues(tester), ['46,5 g', '0 g', '5,4 g']);
+      expect(mealValues(tester), [closeTo(0.9, 0.01), 0, closeTo(0.1, 0.01)]);
+      expect(odometerValues(tester), ['46,5', '0', '5,4']);
       expect(tester.takeException(), isNull);
     });
 
@@ -126,10 +125,10 @@ void main() {
       await tester.pumpWidget(host(const MacrosCard(macros: MacroTotals(protein: 46.5, carbs: 0, fat: 5.4))));
       await tester.pumpAndSettle();
 
-      // El contrato de semántica viaja en la widget HealthBufferBar; el nodo suelto bajo
-      // Card se cubre en health_buffer_bar_test, y el de la franja en StreakPet más abajo
+      // El contrato de semántica viaja en la widget MealBar; el nodo suelto bajo
+      // Card se cubre en health_buffer_bar_test
       expect(
-        tester.widgetList<HealthBufferBar>(find.byType(HealthBufferBar)).map((b) => b.semanticsLabel),
+        tester.widgetList<MealBar>(find.byType(MealBar)).map((b) => b.semanticsLabel),
         ['Proteína 46,5 gramos', 'Hidratos 0 gramos', 'Grasas 5,4 gramos'],
       );
     });
@@ -145,7 +144,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(tester.hasRunningAnimations, isFalse, reason: '$theme');
-        expect(barValues(tester), [closeTo(0.9, 0.01), 0, closeTo(0.1, 0.01)]);
+        expect(mealValues(tester), [closeTo(0.9, 0.01), 0, closeTo(0.1, 0.01)]);
         expect(tester.takeException(), isNull, reason: '$theme');
       }
     });
@@ -171,29 +170,29 @@ void main() {
           ),
         );
 
-    testWidgets('las 3 cifras entran escalonadas y el KPI roda en odómetro', (tester) async {
+    Future<void> openSummary(WidgetTester tester) async {
+      await tester.tap(find.text('Ver el resumen'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('la mancuerna se carga con movimiento y acaba con las cifras del entreno', (tester) async {
       await tester.pumpWidget(screen());
       await tester.pump(const Duration(milliseconds: 150));
-      // Las entradas escalonadas siguen en marcha
       expect(tester.hasRunningAnimations, isTrue);
 
       await tester.pumpAndSettle();
       expect(tester.hasRunningAnimations, isFalse);
-      expect(odometerValues(tester), containsAll(['2', '2.000 kg']));
-      expect(find.text('TIEMPO'), findsOneWidget);
-      expect(find.text('SERIES'), findsOneWidget);
-      expect(find.text('VOLUMEN'), findsOneWidget);
+      expect(find.textContaining('2.000', findRichText: true), findsOneWidget);
+      expect(find.text('45 min, 2 series'), findsOneWidget);
     });
 
-    testWidgets('las tarjetas de récord y logro entran con resorte y su brillo se asienta', (tester) async {
+    testWidgets('en el resumen salen el récord y el logro, sin nada en marcha', (tester) async {
       await tester.pumpWidget(screen());
-      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pumpAndSettle();
+      await openSummary(tester);
+
       expect(find.text('Nuevo récord'), findsOneWidget);
       expect(find.text('Nuevo logro'), findsOneWidget);
-      // Resorte + shimmer en marcha
-      expect(tester.hasRunningAnimations, isTrue);
-
-      await tester.pumpAndSettle();
       expect(tester.hasRunningAnimations, isFalse);
       expect(tester.takeException(), isNull);
     });
@@ -201,10 +200,10 @@ void main() {
     testWidgets('con movimiento reducido todo aparece quieto', (tester) async {
       await tester.pumpWidget(screen(disableAnimations: true));
       await tester.pump(const Duration(milliseconds: 120));
-      await tester.pumpAndSettle();
 
       expect(tester.hasRunningAnimations, isFalse);
-      expect(odometerValues(tester), containsAll(['2', '2.000 kg']));
+      expect(find.textContaining('2.000', findRichText: true), findsOneWidget);
+      await openSummary(tester);
       expect(find.text('Nuevo récord'), findsOneWidget);
     });
 
@@ -212,43 +211,6 @@ void main() {
       for (final theme in [AppTheme.light(), AppTheme.dark()]) {
         await tester.pumpWidget(screen(theme: theme));
         await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull, reason: '$theme');
-      }
-    });
-  });
-
-  group('ProfileStats', () {
-    testWidgets('los KPI rodan en odómetro y las fichas tienen feedback táctil', (tester) async {
-      await tester.pumpWidget(host(const ProfileStats(streakWeeks: 3, weeklyGoal: 4, sessions: 42)));
-      await tester.pumpAndSettle();
-
-      expect(odometerValues(tester), ['3', '4', '42']);
-      expect(find.byType(TactilePress), findsNWidgets(3));
-      expect(find.text('RACHA'), findsOneWidget);
-      expect(find.text('sem'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('sin datos las cifras salen como guion', (tester) async {
-      await tester.pumpWidget(host(const ProfileStats()));
-      await tester.pumpAndSettle();
-
-      expect(find.text('—'), findsNWidgets(3));
-      expect(find.byType(OdometerText), findsNothing);
-    });
-
-    testWidgets('con movimiento reducido y en los dos temas no queda nada en marcha', (tester) async {
-      for (final theme in [AppTheme.light(), AppTheme.dark()]) {
-        await tester.pumpWidget(host(
-          const ProfileStats(streakWeeks: 3, weeklyGoal: 4, sessions: 42),
-          theme: theme,
-          disableAnimations: true,
-        ));
-        await tester.pump(const Duration(milliseconds: 60));
-        await tester.pumpAndSettle();
-
-        expect(tester.hasRunningAnimations, isFalse, reason: '$theme');
-        expect(odometerValues(tester), ['3', '4', '42']);
         expect(tester.takeException(), isNull, reason: '$theme');
       }
     });

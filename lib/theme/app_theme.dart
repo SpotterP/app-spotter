@@ -282,10 +282,17 @@ class AppTheme {
           side: BorderSide(color: scheme.outlineVariant),
         ),
       ),
-      // El interruptor encendido con el acento del tema
+      // El interruptor: encendido con el acento del tema y, apagado, una bola de cromo en un hueco
       switchTheme: SwitchThemeData(
-        trackColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.selected) ? palette.accent : null),
-        thumbColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.selected) ? palette.onAccent : null),
+        trackColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.selected) ? palette.accent : palette.bg),
+        trackOutlineColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.selected) ? Colors.transparent : palette.borderStrong),
+        thumbColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return palette.onAccent;
+          if (states.contains(WidgetState.disabled) || palette.brightness == Brightness.light) return palette.inkMuted;
+          return const Color(0xFFDDE1E7);
+        }),
+        // Con un icono, aunque no se vea, la bola mide lo mismo encendida que apagada
+        thumbIcon: const WidgetStatePropertyAll(Icon(Icons.circle, color: Colors.transparent)),
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(color: scheme.primary),
     ).copyWith(extensions: [palette]);

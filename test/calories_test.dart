@@ -15,6 +15,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'session_detail_rows.dart';
+
 // Las calorías de un entreno: el peso del usuario, el campo de peso del perfil y el detalle del entreno.
 void main() {
   group('el peso del usuario', () {
@@ -93,6 +95,8 @@ void main() {
           routineName: 'Pierna',
         ),
       ));
+
+      await openExerciseRows(tester);
 
       expect(find.text('54 kcal'), findsOneWidget);
       expect(find.text('46 kcal'), findsOneWidget);

@@ -85,6 +85,8 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('plan-routines')));
+    await tester.pumpAndSettle();
   }
 
   testWidgets('tocar una rutina de la lista entra directo en su edición, sin segundo clic', (tester) async {
@@ -95,14 +97,13 @@ void main() {
 
     // Con un solo toque ya se está dentro de la edición de esa rutina
     expect(find.byType(RoutineEditScreen), findsOneWidget);
-    expect(find.text('Editar rutina'), findsOneWidget);
     expect(find.widgetWithText(TextFormField, 'Pierna'), findsOneWidget);
     expect(called, contains('GET /users/me/workouts/1'));
   });
 
   testWidgets('desde la lista con varias rutinas, tocar una abre la edición de esa rutina', (tester) async {
     await open(tester);
-    expect(find.text('TUS RUTINAS'), findsOneWidget);
+    expect(find.text('2 rutinas'), findsOneWidget);
 
     await tester.tap(find.text('TORSO'));
     await tester.pumpAndSettle();
@@ -119,11 +120,15 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextFormField), 'Pierna nueva');
+    await tester.pump();
     await tester.tap(find.text('Guardar cambios'));
     await tester.pumpAndSettle();
 
+    await tester.pump(const Duration(seconds: 7));
+
     // La rutina se actualiza con lo editado
     expect(puts.single['name'], 'Pierna nueva');
+    await tester.pump();
     expect(called, contains('PUT /users/me/workouts/1'));
 
     // Volver a la lista
@@ -138,25 +143,15 @@ void main() {
     expect(find.widgetWithText(TextFormField, 'Pierna nueva'), findsOneWidget);
   });
 
-  // PRESERVE: el cambio toca la tarjeta de la lista; empezar, editar y borrar siguen accesibles
-  testWidgets('siguen accesibles empezar, editar y borrar desde la tarjeta', (tester) async {
+  // PRESERVE: empezar y borrar siguen a mano, dentro de la rutina
+  testWidgets('siguen accesibles empezar y borrar desde la rutina', (tester) async {
     await open(tester);
-
-    // El botón de empezar sigue ahí en cada tarjeta y activo
-    expect(find.byTooltip('Empezar rutina'), findsNWidgets(2));
-    expect(
-      tester.widget<IconButton>(find.ancestor(of: find.byTooltip('Empezar rutina'), matching: find.bySubtype<IconButton>()).first).onPressed,
-      isNotNull,
-    );
-
-    // El lápiz sigue abriendo el menú con Editar y Borrar
-    await tester.tap(find.byTooltip('Opciones de la rutina').first);
+    await tester.tap(find.text('PIERNA'));
     await tester.pumpAndSettle();
-    expect(find.text('Editar'), findsOneWidget);
-    expect(find.text('Borrar'), findsOneWidget);
 
+    expect(find.text('Empezar'), findsOneWidget);
     // Y Borrar sigue pidiendo confirmación
-    await tester.tap(find.text('Borrar'));
+    await tester.tap(find.byTooltip('Borrar la rutina'));
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsOneWidget);
   });

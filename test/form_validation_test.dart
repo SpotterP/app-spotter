@@ -76,6 +76,7 @@ void main() {
     final access = find.descendant(of: find.widgetWithText(AccessField, label), matching: find.byType(TextFormField));
     final box = access.evaluate().isNotEmpty ? access : find.widgetWithText(TextFormField, label);
     await tester.enterText(box, text);
+    await tester.pump();
   }
 
   // Pulsa el botón con ese texto (el título de la pantalla puede llamarse igual) y espera a que se repinte

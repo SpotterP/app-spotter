@@ -13,7 +13,6 @@ import 'package:app_spotter/models/meal.dart';
 import 'package:app_spotter/models/workout.dart';
 import 'package:app_spotter/providers/auth_provider.dart';
 import 'package:app_spotter/screens/friend_profile_screen.dart';
-import 'package:app_spotter/theme/app_colors.dart';
 import 'package:app_spotter/theme/app_theme.dart';
 import 'package:app_spotter/widgets/friend_tile.dart';
 import 'package:app_spotter/widgets/meal_slot_card.dart';
@@ -112,37 +111,23 @@ void main() {
       expect(sizes.first.curve, Curves.easeOutCubic);
 
       // Al añadir una comida la franja crece suave; al borrarla, encoge
-      final heightBefore = tester.getSize(find.byType(Card)).height;
+      final heightBefore = tester.getSize(find.byType(MealSlotCard)).height;
       await tester.pumpWidget(slot([meal('m1', 'Avena', 195), meal('m2', 'Plátano', 90)]));
       await tester.pump(const Duration(milliseconds: 130)); // a mitad del crecimiento
-      final midHeight = tester.getSize(find.byType(Card)).height;
+      final midHeight = tester.getSize(find.byType(MealSlotCard)).height;
       expect(midHeight, greaterThan(heightBefore));
 
       await tester.pumpAndSettle();
-      final grownHeight = tester.getSize(find.byType(Card)).height;
+      final grownHeight = tester.getSize(find.byType(MealSlotCard)).height;
       expect(grownHeight, greaterThan(midHeight));
 
       await tester.pumpWidget(slot([meal('m1', 'Avena', 195)]));
       await tester.pumpAndSettle();
-      expect(tester.getSize(find.byType(Card)).height, lessThan(grownHeight));
+      expect(tester.getSize(find.byType(MealSlotCard)).height, lessThan(grownHeight));
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('el + y el borrar dan feedback táctil sin callbacks (no roban el tap)', (tester) async {
-      await tester.pumpWidget(slot([meal('m1', 'Avena', 195)]));
-      await tester.pumpAndSettle();
-
-      // El + de la franja y el borrado de cada fila llevan TactilePress sin callbacks
-      final addPress = find.ancestor(of: find.byTooltip('Apuntar en Desayuno'), matching: find.byType(TactilePress));
-      expect(addPress, findsOneWidget);
-      expect(tester.widget<TactilePress>(addPress).onTap, isNull);
-      expect(tester.widget<TactilePress>(addPress).onLongPress, isNull);
-
-      final deletePress = find.ancestor(of: find.byTooltip('Borrar'), matching: find.byType(TactilePress));
-      expect(deletePress, findsOneWidget);
-      expect(tester.widget<TactilePress>(deletePress).onTap, isNull);
-
-      // El tap llega igual al IconButton de dentro (ni doble ni cancelado)
+    testWidgets('el + da feedback táctil y deslizar un alimento lo quita', (tester) async {
       var added = 0;
       var deleted = 0;
       await tester.pumpWidget(host(MealSlotCard(
@@ -152,8 +137,14 @@ void main() {
         onDelete: (_) => deleted++,
       )));
       await tester.pumpAndSettle();
+
+      final addPress = find.ancestor(of: find.byTooltip('Apuntar en Desayuno'), matching: find.byType(TactilePress));
+      expect(addPress, findsOneWidget);
+      expect(tester.widget<TactilePress>(addPress).onTap, isNull);
+      expect(tester.widget<TactilePress>(addPress).onLongPress, isNull);
+
       await tester.tap(find.byTooltip('Apuntar en Desayuno'));
-      await tester.tap(find.byTooltip('Borrar'));
+      await tester.drag(find.text('Avena'), const Offset(-600, 0));
       await tester.pumpAndSettle();
       expect(added, 1);
       expect(deleted, 1);
@@ -190,33 +181,17 @@ void main() {
         await tester.pumpAndSettle();
         // El subtotal y la fila de la comida con la misma suma
         expect(find.text('195 kcal'), findsNWidgets(2));
-        expect(find.text('P 12'), findsOneWidget);
+        await tester.tap(find.text('Avena'));
+        await tester.pumpAndSettle();
+        expect(find.text('Proteína: 12 g'), findsOneWidget);
+        await tester.tap(find.text('Listo'));
+        await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
       }
     });
   });
 
   group('TodayCard', () {
-    testWidgets('lleva un borde luminoso Spotter (#FFD012) en claro y en oscuro', (tester) async {
-      for (final theme in [AppTheme.light(), AppTheme.dark()]) {
-        await tester.pumpWidget(host(TodayCard(workout: null, onStart: (_) {}), theme: theme));
-        await tester.pumpAndSettle();
-
-        final card = tester.widget<Card>(find.byType(Card));
-        final shape = card.shape as RoundedRectangleBorder;
-        // El borde de identidad es el amarillo Spotter con su alpha, en ambos temas
-        expect(shape.side.color, AppColors.spot.withValues(alpha: 0.55));
-        expect(shape.side.width, 1.2);
-        // Y la tarjeta lleva un halo suave del mismo color alrededor
-        final wrap = find.ancestor(of: find.byType(Card), matching: find.byType(Container));
-        expect(wrap, findsOneWidget);
-        final deco = tester.widget<Container>(wrap).decoration as BoxDecoration;
-        expect(deco.boxShadow, isNotEmpty);
-        expect((deco.boxShadow!.first).color, AppColors.spot.withValues(alpha: 0.16));
-        expect(tester.takeException(), isNull);
-      }
-    });
-
     testWidgets('entra con fundido y subida (260 ms, easeOutCubic)', (tester) async {
       await tester.pumpWidget(host(TodayCard(workout: null, onStart: (_) {})));
       // Justo después del primer frame la entrada va por detrás: opacidad < 1
@@ -233,7 +208,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('el CTA principal lleva TactilePress sin callbacks y el tap llega una sola vez', (tester) async {
+    testWidgets('el botón Empezar llega una sola vez', (tester) async {
       var started = 0;
       await tester.pumpWidget(host(TodayCard(
         workout: workout('w1', 'Pierna', days: const ['MONDAY']),
@@ -241,15 +216,9 @@ void main() {
       )));
       await tester.pumpAndSettle();
 
-      final cta = find.widgetWithText(FilledButton, 'Empezar Pierna');
-      expect(cta, findsOneWidget);
-      final press = find.ancestor(of: cta, matching: find.byType(TactilePress));
-      expect(press, findsOneWidget);
-      expect(tester.widget<TactilePress>(press).onTap, isNull);
-
-      await tester.tap(cta);
+      await tester.tap(find.text('Empezar'));
       await tester.pumpAndSettle();
-      expect(started, 1); // ni doble disparo ni tap robado
+      expect(started, 1);
       expect(tester.takeException(), isNull);
     });
 
@@ -354,8 +323,6 @@ void main() {
       await tester.pumpWidget(host(FriendTile(
         friend: friend('d1'),
         onOpen: () {},
-        onCompare: () {},
-        onRemove: () {},
       )));
       await tester.pumpAndSettle();
 
@@ -370,8 +337,6 @@ void main() {
       await tester.pumpWidget(host(FriendTile(
         friend: friend(''),
         onOpen: () {},
-        onCompare: () {},
-        onRemove: () {},
       )));
       await tester.pumpAndSettle();
       expect(find.byType(Hero), findsNothing);
@@ -384,8 +349,6 @@ void main() {
       await tester.pumpWidget(host(FriendTile(
         friend: friend('d1'),
         onOpen: () => opened++,
-        onCompare: () {},
-        onRemove: () {},
       )));
       await tester.pumpAndSettle();
 
@@ -402,6 +365,7 @@ void main() {
     testWidgets('el perfil de la amiga lleva el mismo Hero que su ficha en la lista', (tester) async {
       final auth = AuthProvider(
         httpRequest: (path, {method = 'GET', body, token}) async {
+          if (path.contains('/workouts')) return {'workouts': <dynamic>[]};
           return {'sessions': <dynamic>[], 'pagination': {'page': 1, 'hasNextPage': false}};
         },
       );

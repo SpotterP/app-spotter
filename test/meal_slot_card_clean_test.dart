@@ -32,7 +32,7 @@ void main() {
       );
 
   testWidgets('muestra cada alimento limpio en una línea sin códigos USDA, con macros y total completo', (tester) async {
-    tester.view.physicalSize = const Size(360, 800);
+    tester.view.physicalSize = const Size(320, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
@@ -59,49 +59,22 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    // Escenario 1 y 2: no sale el texto largo de códigos USDA
+    // No sale el texto largo de códigos USDA
     expect(find.textContaining('USDA FoodData Central'), findsNothing);
     expect(find.textContaining('FNDDS'), findsNothing);
     expect(find.text('Bread, white, toasted'), findsOneWidget);
-    expect(find.text('50 g'), findsOneWidget);
     expect(find.text('145 kcal'), findsOneWidget);
-
-    // Macros legibles sin códigos
-    expect(find.text('P 1,9 · H 1,7 · G 10,3'), findsOneWidget);
-
-    // Escenario 3: el total 789 kcal se ve completo a la derecha sin recortes ni overflow
+    // El total se ve completo, sin recortes ni overflow
     expect(find.text('789 kcal'), findsOneWidget);
-
-    // Escenario 4: en pantalla estrecha el resumen nunca corta a mitad de un alimento
-    expect(find.text('6 alimentos'), findsOneWidget);
-    expect(find.textContaining('...'), findsNothing);
     expect(tester.takeException(), isNull);
-  });
 
-  testWidgets('el resumen muestra los nombres completos que caben seguidos de +N más sin cortar ninguno', (tester) async {
-    tester.view.physicalSize = const Size(420, 800);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-
-    final meals = [
-      item('1', 'Pan', grams: 50, calories: 145),
-      item('2', 'Pasta with tomato-based sauce and cheese', grams: 300, calories: 372),
-      item('3', 'Cheese, cream', grams: 30, calories: 102),
-    ];
-
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(
-        body: MealSlotCard(
-          time: 'comida',
-          meals: meals,
-          onAdd: () {},
-          onDelete: (_) {},
-        ),
-      ),
-    ));
+    // La cantidad y los macros están al tocar el alimento
+    await tester.tap(find.text('Cheese, cream'));
     await tester.pumpAndSettle();
-
-    expect(find.text('Pan · +2 más'), findsOneWidget);
+    expect(find.text('30 g, 102 kcal'), findsOneWidget);
+    for (final line in ['Proteína: 1,9 g', 'Hidratos: 1,7 g', 'Grasa: 10,3 g']) {
+      expect(find.text(line), findsOneWidget, reason: line);
+    }
     expect(tester.takeException(), isNull);
   });
 }

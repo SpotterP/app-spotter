@@ -2,19 +2,23 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/progress.dart';
-import '../models/workout.dart';
+import '../models/soreness.dart';
 import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
 import '../services/share_service.dart';
 import '../services/usage_tracker.dart';
+import '../theme/app_palette.dart';
 import '../utils/session_stats.dart';
+import '../widgets/finish/finish_pet.dart';
+import '../widgets/finish/rating_picker.dart';
+import '../widgets/finish/record_card.dart';
+import '../widgets/kit/kit.dart';
+import '../widgets/mascot_art.dart';
+import '../widgets/chrome_scaffold.dart';
 import '../widgets/session_detail_exercise.dart';
 import '../widgets/session_detail_stats.dart';
 import '../widgets/session_photos.dart';
 import '../widgets/session_tracks.dart';
-
-import '../widgets/chrome_scaffold.dart';
-const _months = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 
 // Detalle de un entrenamiento: sus ejercicios con las series que se hicieron.
 // Recibe el entrenamiento ya cargado, porque la lista de la API ya trae los ejercicios y las series.
@@ -48,11 +52,21 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
   // Dejar de compartir aunque se haya reiniciado la app. Luego cambia con lo que se hace en esta pantalla
   late bool _shared = widget.session.shared;
   bool _busy = false;
+  // La mascota que pone la cara de cómo le fue
+  FinishPet _pet = defaultFinishPet;
 
   @override
   void initState() {
     super.initState();
     UsageTracker.instance.screen('Detalle del entreno');
+    _loadPet();
+  }
+
+  Future<void> _loadPet() async {
+    final userId = context.read<AuthProvider?>()?.user?.id;
+    if (userId == null || session.rating == null) return;
+    final pet = await loadFinishPet(userId);
+    if (mounted) setState(() => _pet = pet);
   }
 
   void _say(String message) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
@@ -100,74 +114,150 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
     }
   }
 
+  // El menú «⋯»: compartir con un enlace o dejar de hacerlo
+  Future<void> _options() async {
+    final share = await showKitSheet<bool>(
+      context,
+      title: 'Este entreno',
+      builder: (sheet) => KitRow(
+        leading: Icon(_shared ? Icons.link_off : Icons.share),
+        title: _shared ? 'Dejar de compartir' : 'Compartir con un enlace',
+        subtitle: _shared ? 'El enlace que mandaste dejará de funcionar' : 'Lo ve quien tenga el enlace, sin tu nota ni tus fotos',
+        last: true,
+        onTap: () => Navigator.of(sheet).pop(true),
+      ),
+    );
+    if (share != true || !mounted) return;
+    await (_shared ? _unshare() : _share());
+  }
+
+  // El mejor peso de ese ejercicio en los entrenos anteriores. null si no se sabe
+  num? _previousBest(SessionExercise exercise) {
+    num? best;
+    for (final other in widget.allSessions) {
+      if (!other.startedAt.isBefore(session.startedAt)) continue;
+      for (final e in other.exercises.where((e) => e.id == exercise.id)) {
+        for (final set in e.sets.where((s) => s.type != 'WARMUP')) {
+          if (best == null || set.weight > best) best = set.weight;
+        }
+      }
+    }
+    return best;
+  }
+
+  // Una tarjeta por cada ejercicio con récord, con su mejor serie de récord
+  List<Widget> _records() {
+    final cards = <Widget>[];
+    for (final exercise in session.exercises) {
+      final records = exercise.sets.where((s) => s.isRecord).toList();
+      if (records.isEmpty) continue;
+      final best = records.reduce((a, b) => b.weight > a.weight ? b : a);
+      final before = _previousBest(exercise);
+      cards.add(RecordCard(
+        title: 'Récord en ${exercise.displayName()}',
+        detail: before != null && before < best.weight
+            ? 'Antes, ${formatThousands(before)} kg.'
+            : 'Tu mejor marca hasta ese día.',
+        coin: formatThousands(best.weight),
+      ));
+    }
+    return cards;
+  }
+
+  // La cara que eligió, la nota y lo que le molestaba. Solo lo que haya
+  List<Widget> _howItWent(BuildContext context) {
+    final rating = session.rating;
+    final note = session.note;
+    final soreness = sortedSoreness(session.soreness);
+    if (rating == null && note == null && soreness.isEmpty) return const [];
+    final muted = TextStyle(color: context.palette.inkMuted);
+    final hasFace = rating != null && rating >= 1 && rating <= ratingNames.length;
+
+    return [
+      const SectionTitle('Cómo te fue'),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (hasFace) ...[
+              ExcludeSemantics(child: MascotFace(species: _pet.species, stage: _pet.stage, mood: rating, size: 56)),
+              const SizedBox(width: 12),
+            ],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (hasFace) Text(ratingNames[rating - 1], style: const TextStyle(fontWeight: FontWeight.w700)),
+                  if (note != null) Text(note),
+                  if (soreness.isNotEmpty)
+                    Text(
+                      'Te molestaba: ${soreness.map((s) => '${sorenessGroupName(s.category).toLowerCase()}, ${s.level} de $maxSorenessLevel').join('; ')}.',
+                      style: muted,
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
-    final minutes = sessionMinutes(session);
-    final start = session.startedAt;
-    // "Miércoles 9 de diciembre", y la duración al lado si se conoce
-    final dateText = '${weekDays[start.weekday - 1].$2} ${start.day} de ${_months[start.month - 1]}';
-    final dateLine = minutes == null ? dateText : '$dateText · $minutes min';
+    // Sin la lista de entrenos no se sabe si es la primera vez
+    final comparison = widget.allSessions.isEmpty ? null : comparisonText(session, widget.allSessions);
+    final muted = TextStyle(fontSize: 14, color: context.palette.inkMuted);
     // Sin AuthProvider (el detalle pintado suelto, como en algunos tests) no hay nada que compartir
-    AuthProvider? auth;
-    try {
-      auth = context.read<AuthProvider>();
-    } catch (_) {
-      auth = null;
-    }
-    final canShare = auth != null;
+    final canShare = context.read<AuthProvider?>() != null;
 
     return ChromeScaffold(
       appBar: AppBar(
-        title: Text(widget.routineName.toUpperCase(),
-            style: const TextStyle(fontWeight: FontWeight.w800, letterSpacing: 0.5)),
+        title: Text(widget.routineName.toUpperCase(), semanticsLabel: widget.routineName, style: displayStyle(context, size: 24)),
         actions: [
           if (canShare)
             IconButton(
-              tooltip: _shared ? 'Dejar de compartir' : 'Compartir',
-              icon: Icon(_shared ? Icons.link_off : Icons.share),
-              onPressed: _busy ? null : (_shared ? _unshare : _share),
+              tooltip: 'Opciones del entreno',
+              icon: const Icon(Icons.more_horiz),
+              onPressed: _busy ? null : _options,
             ),
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
         children: [
-          Text(dateLine, style: const TextStyle(fontSize: 14)),
-          if (session.location != null) ...[
-            const SizedBox(height: 6),
-            Row(
-              children: [
-                Icon(Icons.place_outlined, size: 18, color: Theme.of(context).colorScheme.primary),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    session.location!,
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurfaceVariant),
-                  ),
+          Wrap(
+            spacing: 10,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(sessionDateLine(session), style: muted),
+              if (session.location != null)
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.place_outlined, size: 16, color: context.palette.inkMuted),
+                    const SizedBox(width: 4),
+                    Flexible(child: Text(session.location!, style: muted)),
+                  ],
                 ),
-              ],
-            ),
-          ],
+            ],
+          ),
           const SizedBox(height: 12),
           SessionDetailStats(session: session),
-          if (session.note != null) ...[
-            const SizedBox(height: 12),
-            Row(children: [
-              const Text('Nota:', style: TextStyle(fontWeight: FontWeight.bold)),
-              const SizedBox(width: 4),
-              Expanded(child: Text(session.note!)),
-            ]),
-          ],
-          const SizedBox(height: 16),
+          // La frase de comparación trae los decimales con punto: aquí van con coma
+          if (comparison != null)
+            Text(comparison.replaceAll('.', ','), textAlign: TextAlign.center, style: muted),
+          const SizedBox(height: 14),
+          ..._records(),
+          const SectionTitle('Lo que hiciste'),
+          SessionDetailExercises(session: session),
+          ..._howItWent(context),
+          // Las canciones que sonaron, si el entrenamiento tiene
+          if (session.tracks.isNotEmpty) SessionTracks(tracks: session.tracks),
           // Las fotos del entrenamiento
           SessionPhotos(sessionId: session.id),
-          const SizedBox(height: 16),
-          // Las canciones que sonaron, si el entrenamiento tiene
-          if (session.tracks.isNotEmpty) ...[
-            SessionTracks(tracks: session.tracks),
-            const SizedBox(height: 16),
-          ],
-          SessionDetailExercises(session: session),
         ],
       ),
     );

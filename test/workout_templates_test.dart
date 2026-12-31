@@ -5,6 +5,7 @@ import 'package:app_spotter/providers/auth_provider.dart';
 import 'package:app_spotter/widgets/routines_section.dart';
 import 'package:app_spotter/screens/template_picker_screen.dart';
 import 'package:app_spotter/services/http_client.dart';
+import 'package:app_spotter/widgets/kit/kit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -192,10 +193,10 @@ void main() {
             ],
           }));
 
-      final widths = tester.widgetList<Card>(find.byType(Card)).map((card) => tester.getSize(find.byWidget(card)).width).toList();
+      // La pieza de acero de cada plantilla: la que envuelve su descripción
+      double width(String text) => tester.getSize(find.ancestor(of: find.textContaining(text), matching: find.byType(MetalSurface)).first).width;
 
-      expect(widths.length, 2);
-      expect(widths.first, widths.last);
+      expect(width('Todo el cuerpo'), width('Corta'));
     });
 
     testWidgets('si no hay plantillas, lo dice', (tester) async {

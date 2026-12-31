@@ -6,6 +6,7 @@ import 'package:app_spotter/models/meal.dart';
 import 'package:app_spotter/models/user.dart';
 import 'package:app_spotter/providers/auth_provider.dart';
 import 'package:app_spotter/screens/meals_screen.dart';
+import 'package:app_spotter/widgets/kit/kit.dart';
 import 'package:app_spotter/utils/meal_math.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -14,6 +15,12 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 // Apuntar lo que se come: las cuentas, el modelo y la pantalla Comidas, con una API falsa.
+// A las 17:30 no toca ninguna comida: salen las cuatro franjas sin la tarjeta dorada
+DateTime quietHour() {
+  final today = DateTime.now();
+  return DateTime(today.year, today.month, today.day, 17, 30);
+}
+
 void main() {
   group('las cuentas', () {
     test('165 kcal por 100 g y 150 g son 248 kcal (se redondea)', () {
@@ -110,28 +117,25 @@ void main() {
       addTearDown(tester.view.reset);
 
       await tester.pumpWidget(
-        ChangeNotifierProvider<AuthProvider>.value(value: session(), child: const MaterialApp(home: MealsScreen())),
+        ChangeNotifierProvider<AuthProvider>.value(value: session(), child: const MaterialApp(home: MealsScreen(now: quietHour))),
       );
       await tester.pumpAndSettle();
     }
 
-    // Escribe en el buscador y espera a que pase la pausa antes de buscar
+    // Abre Apuntar en una franja, escribe y espera a que pase la pausa antes de buscar
     Future<void> search(WidgetTester tester, String text) async {
-      // El bloque de apuntar solo sale al pulsar Apuntar comida
-      if (find.byIcon(Icons.search).evaluate().isEmpty) {
-        await tester.tap(find.widgetWithText(FilledButton, 'Apuntar comida'));
-        await tester.pumpAndSettle();
-      }
-      await tester.enterText(find.widgetWithText(TextField, 'Buscar alimento').first, text);
+      await tester.tap(find.byTooltip('Apuntar en Snack'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('meal-text')), text);
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pumpAndSettle();
     }
 
-    testWidgets('día sin comidas: un mensaje en vez de la lista vacía', (tester) async {
+    testWidgets('día sin comidas: cada franja lo dice y tiene su +', (tester) async {
       await open(tester);
 
-      expect(find.text('Todavía no has apuntado nada este día'), findsOneWidget);
-      expect(find.textContaining('Total del día'), findsNothing);
+      expect(find.text('Sin apuntar'), findsNWidgets(4));
+      expect(find.byTooltip('Apuntar en Snack'), findsOneWidget);
     });
 
     testWidgets('Marta escribe pollo, elige Pollo a la plancha, pone 150 g y ve 248 kcal en su día', (tester) async {
@@ -141,22 +145,22 @@ void main() {
       expect(find.text('Pollo a la plancha'), findsOneWidget);
       expect(find.text('165 kcal por 100 g'), findsOneWidget);
 
-      await tester.tap(find.text('Elegir'));
+      await tester.tap(find.text('Pollo a la plancha'));
       await tester.pumpAndSettle();
       await tester.enterText(find.widgetWithText(TextField, 'Gramos'), '150');
       await tester.pump();
-      expect(find.text('248 kcal'), findsOneWidget);
 
-      await tester.ensureVisible(find.text('Guardar en merienda'));
-      await tester.tap(find.text('Guardar en merienda'));
+      await tester.ensureVisible(find.text('Añadir 248 kcal'));
+      await tester.tap(find.text('Añadir 248 kcal'));
       await tester.pumpAndSettle();
 
       expect(called.any((c) => c == 'POST /users/me/meals'), isTrue);
-      // La comida sale en el día, con su total
-      expect(find.text('150 g'), findsOneWidget);
-      // La kcal sale en la cabecera de la franja y en la comida
+      // Sin objetivo se ve lo comido, y la kcal sale en la franja y en la comida
+      expect(find.text('248'), findsOneWidget);
       expect(find.text('248 kcal'), findsNWidgets(2));
-      expect(find.text('Total del día: 248 kcal'), findsOneWidget);
+      await tester.tap(find.text('Pollo a la plancha'));
+      await tester.pumpAndSettle();
+      expect(find.text('150 g, 248 kcal'), findsOneWidget);
     });
 
     testWidgets('un alimento que no existe enseña un mensaje', (tester) async {
@@ -170,26 +174,48 @@ void main() {
     testWidgets('con unos gramos que no valen no se puede añadir', (tester) async {
       await open(tester);
       await search(tester, 'pollo');
-      await tester.tap(find.text('Elegir'));
+      await tester.tap(find.text('Pollo a la plancha'));
       await tester.pumpAndSettle();
 
       await tester.enterText(find.widgetWithText(TextField, 'Gramos'), '0');
       await tester.pump();
 
       expect(find.text('Escribe los gramos, entre 1 y 5000'), findsOneWidget);
-      expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Guardar en merienda')).onPressed, isNull);
+      expect(tester.widget<MetalButton>(find.widgetWithText(MetalButton, 'Añadir')).onPressed, isNull);
     });
 
-    testWidgets('borrar una comida la quita y baja el total', (tester) async {
+    testWidgets('deslizar una comida la quita, baja el total y se borra al pasar el aviso', (tester) async {
       meals.add({'_id': 'm1', 'food': pollo, 'grams': 150, 'date': 'hoy', 'calories': 248});
       await open(tester);
-      expect(find.text('Total del día: 248 kcal'), findsOneWidget);
+      expect(find.text('248'), findsOneWidget);
 
-      await tester.tap(find.byTooltip('Borrar'));
+      await tester.drag(find.text('Pollo a la plancha'), const Offset(-600, 0));
+      await tester.pumpAndSettle();
+
+      expect(find.text('248'), findsNothing);
+      expect(find.text('Sin apuntar'), findsNWidgets(3));
+      expect(called.any((c) => c.startsWith('DELETE')), isFalse);
+
+      await tester.pump(const Duration(seconds: 7));
       await tester.pumpAndSettle();
 
       expect(called.any((c) => c.startsWith('DELETE /users/me/meals/m1')), isTrue);
-      expect(find.text('Todavía no has apuntado nada este día'), findsOneWidget);
+      expect(find.text('Sin apuntar'), findsNWidgets(4));
+    });
+
+    testWidgets('con Deshacer la comida vuelve y no se borra', (tester) async {
+      meals.add({'_id': 'm1', 'food': pollo, 'grams': 150, 'date': 'hoy', 'calories': 248});
+      await open(tester);
+
+      await tester.drag(find.text('Pollo a la plancha'), const Offset(-600, 0));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Deshacer'));
+      await tester.pump(const Duration(seconds: 7));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Pollo a la plancha'), findsOneWidget);
+      expect(find.text('248'), findsOneWidget);
+      expect(called.any((c) => c.startsWith('DELETE')), isFalse);
     });
   });
 }

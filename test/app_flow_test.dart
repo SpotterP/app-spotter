@@ -12,6 +12,7 @@ import 'package:app_spotter/providers/auth_provider.dart';
 import 'package:app_spotter/services/http_client.dart';
 import 'package:app_spotter/screens/session_detail_screen.dart';
 import 'package:app_spotter/widgets/access_field.dart';
+import 'package:app_spotter/widgets/kit/kit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -265,12 +266,12 @@ void main() {
 
     // Entra con su cuenta
     await logIn(tester, 'seminari7');
-    await waitFor(tester, find.text('Empezar entrenamiento vacío'));
+    await waitFor(tester, find.text('Tu semana', skipOffstage: false));
 
     // Empieza la rutina Pierna
     await waitFor(tester, find.text('PIERNA'));
     await tester.pump(const Duration(seconds: 1));
-    final empezar = find.text('Empezar Pierna');
+    final empezar = find.text('Empezar');
     await tester.ensureVisible(empezar);
     await tester.tap(empezar);
     // "Sentadilla" también sale en la tarjeta Hoy toca: se espera a que se abra el entrenamiento
@@ -285,6 +286,8 @@ void main() {
 
     // Termina: el resumen y Guardar entreno
     await tester.tap(find.text('Finalizar'));
+    await waitFor(tester, find.text('Ver el resumen'));
+    await tester.tap(find.text('Ver el resumen'));
     await waitFor(tester, find.text('Guardar entreno'));
     await tester.tap(find.text('Guardar entreno'));
     // Al venir de una rutina se pregunta qué hacer con ella: se mantiene la original
@@ -299,16 +302,18 @@ void main() {
         await tester.pump(const Duration(seconds: 1));
       }
     }
-    await waitFor(tester, find.text('Empezar entrenamiento vacío'));
+    await waitFor(tester, find.text('Tu semana', skipOffstage: false));
 
     // Cierra la app y la vuelve a abrir: la sesión sigue y el entreno está guardado
     await closeApp(tester);
     await openApp(tester);
-    await waitFor(tester, find.text('Empezar entrenamiento vacío'));
+    await waitFor(tester, find.text('Tu semana', skipOffstage: false));
 
     // En Progreso sale su entreno de Pierna
     await goToTab(tester, 'Progreso');
-    final entrenos = find.widgetWithText(ListTile, 'Pierna');
+    await waitFor(tester, find.text('Historial'));
+    await tester.tap(find.text('Historial'));
+    final entrenos = find.widgetWithText(KitRow, 'Pierna');
     await waitFor(tester, entrenos);
     // El más reciente: contra la API de verdad puede haber otros de antes
     final entreno = entrenos.first;
@@ -331,7 +336,7 @@ void main() {
       (tester) async {
     await openApp(tester);
     await logIn(tester, 'seminari7');
-    await waitFor(tester, find.text('Empezar entrenamiento vacío'));
+    await waitFor(tester, find.text('Tu semana', skipOffstage: false));
 
     final bar = find.byKey(navBarKey);
     final labels = tester
@@ -350,7 +355,7 @@ void main() {
 
     // Comidas desde la barra: la pantalla de Comidas, sin flecha de volver
     await goToTab(tester, 'Comidas');
-    await waitFor(tester, find.text('Todavía no has apuntado nada este día'));
+    await waitFor(tester, find.byTooltip('Día anterior'));
     expect(find.byType(BackButton), findsNothing);
     expect(find.byKey(navBarKey), findsOneWidget);
 
@@ -371,7 +376,7 @@ void main() {
     await waitFor(tester, find.text('Email o contraseña incorrectos'));
 
     expect(find.widgetWithText(FilledButton, 'Entrar'), findsOneWidget);
-    expect(find.text('Empezar entrenamiento vacío'), findsNothing);
+    expect(find.text('Tu semana', skipOffstage: false), findsNothing);
 
     await closeApp(tester);
   });

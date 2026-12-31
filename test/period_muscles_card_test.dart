@@ -54,7 +54,7 @@ void main() {
   testWidgets('la semana con pierna y pecho: la leyenda los nombra una sola vez, con sus series', (tester) async {
     await pump(tester, (range) async => answer(range, [group('LEGS', 7), group('CHEST', 3)]));
 
-    expect(find.text('Pierna'), findsOneWidget);
+    expect(find.text('Piernas'), findsOneWidget);
     expect(find.text('7 series'), findsOneWidget);
     expect(find.text('Pecho'), findsOneWidget);
     expect(find.text('3 series'), findsOneWidget);
@@ -76,9 +76,9 @@ void main() {
       return answer(range, [group('LEGS', 7)]);
     });
 
-    await tester.tap(find.text('Mes'));
+    await tester.tap(find.textContaining('Ver todo'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Semana'));
+    await tester.tap(find.text('Ver solo esta semana'));
     await tester.pumpAndSettle();
 
     expect(asked.map((r) => r.from), [DateTime(2026, 11, 30), DateTime(2026, 12, 1), DateTime(2026, 11, 30)]);
@@ -98,11 +98,11 @@ void main() {
 
   testWidgets('un periodo sin entrenamientos: mensaje y sin lista de grupos', (tester) async {
     await pump(tester, (range) async => answer(range, []));
-    await tester.tap(find.text('Mes'));
+    await tester.tap(find.textContaining('Ver todo'));
     await tester.pumpAndSettle();
 
     expect(find.text('No has entrenado este mes.'), findsOneWidget);
-    expect(find.text('Pierna'), findsNothing);
+    expect(find.text('Piernas'), findsNothing);
   });
 
   testWidgets('el cardio sale en la lista y no tiene músculo en la figura', (tester) async {
@@ -120,17 +120,17 @@ void main() {
     });
 
     // Se cargan los dos periodos con conexión
-    await tester.tap(find.text('Mes'));
+    await tester.tap(find.textContaining('Ver todo'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Semana'));
+    await tester.tap(find.text('Ver solo esta semana'));
     await tester.pumpAndSettle();
 
     // Se cae la conexión y se vuelve a cambiar
     offline = true;
-    await tester.tap(find.text('Mes'));
+    await tester.tap(find.textContaining('Ver todo'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Pierna'), findsOneWidget);
+    expect(find.text('Piernas'), findsOneWidget);
     expect(find.text('Sin conexión: se ven los últimos datos cargados.'), findsOneWidget);
     expect(find.text('Reintentar'), findsNothing);
   });
@@ -201,7 +201,7 @@ void main() {
 
     expect(figure, findsNWidgets(2));
     expect(find.text('Frente'), findsOneWidget);
-    expect(find.text('Espalda'), findsOneWidget);
+    expect(find.descendant(of: find.byType(BodyFigure), matching: find.text('Espalda')), findsOneWidget);
 
     final front = tester.getRect(figure.at(0));
     final back = tester.getRect(figure.at(1));

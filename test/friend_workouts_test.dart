@@ -8,7 +8,7 @@ import 'dart:async';
 
 import 'package:app_spotter/models/friend.dart';
 import 'package:app_spotter/providers/auth_provider.dart';
-import 'package:app_spotter/screens/friend_workouts_screen.dart';
+import 'package:app_spotter/widgets/profile/friend_routines.dart';
 import 'package:app_spotter/screens/friends_screen.dart';
 import 'package:app_spotter/services/http_client.dart';
 import 'package:flutter/material.dart';
@@ -133,13 +133,16 @@ void main() {
   Future<void> openScreen(WidgetTester tester) async {
     await tester.pumpWidget(ChangeNotifierProvider<AuthProvider>.value(
       value: fakeApi(),
-      child: MaterialApp(home: FriendWorkoutsScreen(friend: _dora)),
+      child: MaterialApp(home: Scaffold(body: SingleChildScrollView(child: FriendRoutines(friend: _dora)))),
     ));
     await tester.pumpAndSettle();
   }
 
-  // Entra en sus rutinas desde la ficha de la amiga, como hace Marta
+  // Entra en la ficha de la amiga, donde están sus rutinas, como hace Marta
   Future<void> openFromProfile(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(ChangeNotifierProvider<AuthProvider>.value(
       value: fakeApi(),
       child: const MaterialApp(home: FriendsScreen()),
@@ -147,14 +150,12 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Dora'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Sus rutinas'));
-    await tester.pumpAndSettle();
   }
 
   testWidgets('desde la ficha de una amiga se ven sus rutinas con ejercicios, series y repeticiones, en solo lectura', (tester) async {
     await openFromProfile(tester);
 
-    expect(find.text('Rutinas de Dora'), findsOneWidget);
+    expect(find.text('Sus rutinas'), findsOneWidget);
     expect(find.text('Pierna'), findsOneWidget);
     expect(find.text('Sentadilla'), findsOneWidget);
     expect(find.text('3 × 10'), findsOneWidget);
@@ -170,7 +171,7 @@ void main() {
   testWidgets('al copiar sale el aviso y la copia se pide a la API con el nombre que devuelve', (tester) async {
     await openScreen(tester);
 
-    await tester.tap(find.text('Copiar a mis rutinas'));
+    await tester.tap(find.text('Copiar rutina'));
     await tester.pumpAndSettle();
 
     expect(calls, contains('POST /users/me/friends/d/workouts/w1/copy'));
@@ -181,7 +182,7 @@ void main() {
     copyName = 'Pierna (2)';
     await openScreen(tester);
 
-    await tester.tap(find.text('Copiar a mis rutinas'));
+    await tester.tap(find.text('Copiar rutina'));
     await tester.pumpAndSettle();
 
     expect(find.text('«Pierna (2)» copiada a tus rutinas'), findsOneWidget);
@@ -191,7 +192,6 @@ void main() {
     workouts = [];
     await openScreen(tester);
 
-    expect(find.text('Todavía no hay rutinas'), findsOneWidget);
     expect(find.text('Dora no tiene ninguna rutina.'), findsOneWidget);
   });
 
@@ -199,7 +199,7 @@ void main() {
     copyStatus = 0;
     await openScreen(tester);
 
-    await tester.tap(find.text('Copiar a mis rutinas'));
+    await tester.tap(find.text('Copiar rutina'));
     await tester.pumpAndSettle();
 
     expect(find.text('No se puede conectar con la API'), findsOneWidget);
@@ -217,14 +217,14 @@ void main() {
     listStatus = 404;
     await openScreen(tester);
 
-    expect(find.text('Ya no puedes ver las rutinas de Dora: no sois amigas.'), findsOneWidget);
+    expect(find.text('No puedes ver las rutinas de Dora porque ya no está entre tus amigos.'), findsOneWidget);
   });
 
   testWidgets('mientras cargan las rutinas sale el indicador de carga', (tester) async {
     listGate = Completer<void>();
     await tester.pumpWidget(ChangeNotifierProvider<AuthProvider>.value(
       value: fakeApi(),
-      child: MaterialApp(home: FriendWorkoutsScreen(friend: _dora)),
+      child: MaterialApp(home: Scaffold(body: SingleChildScrollView(child: FriendRoutines(friend: _dora)))),
     ));
     await tester.pump();
 
@@ -246,17 +246,17 @@ void main() {
     onCopyNotFound = () => workouts = [];
     await openScreen(tester);
 
-    await tester.tap(find.text('Copiar a mis rutinas'));
+    await tester.tap(find.text('Copiar rutina'));
     await tester.pumpAndSettle();
 
     // Se vuelve a pedir la lista, que sigue siendo suya
     expect(calls.where((c) => c == 'GET /users/me/friends/d/workouts').length, 2);
     expect(find.text('«Pierna» ya no está disponible: no se puede copiar.'), findsOneWidget);
     // No es que hayan dejado de ser amigas, así que no se dice eso
-    expect(find.text('Ya no puedes ver las rutinas de Dora: no sois amigas.'), findsNothing);
+    expect(find.text('No puedes ver las rutinas de Dora porque ya no está entre tus amigos.'), findsNothing);
     // La rutina no está en la lista recargada: ni su tarjeta ni su botón
     expect(find.text('Sentadilla'), findsNothing);
-    expect(find.text('Copiar a mis rutinas'), findsNothing);
+    expect(find.text('Copiar rutina'), findsNothing);
     expect(find.text('Copiando…'), findsNothing);
     // Para esa copia no hay Reintentar
     expect(find.text('Reintentar'), findsNothing);
@@ -267,13 +267,13 @@ void main() {
     onCopyNotFound = () => listStatus = 404;
     await openScreen(tester);
 
-    await tester.tap(find.text('Copiar a mis rutinas'));
+    await tester.tap(find.text('Copiar rutina'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Ya no puedes ver las rutinas de Dora: no sois amigas.'), findsOneWidget);
+    expect(find.text('No puedes ver las rutinas de Dora porque ya no está entre tus amigos.'), findsOneWidget);
     expect(find.text('Pierna'), findsNothing);
     expect(find.text('Sentadilla'), findsNothing);
-    expect(find.text('Copiar a mis rutinas'), findsNothing);
+    expect(find.text('Copiar rutina'), findsNothing);
     expect(find.text('Copiando…'), findsNothing);
   });
 
@@ -283,13 +283,13 @@ void main() {
     await openScreen(tester);
 
     // La primera tarjeta es la de Pierna
-    await tester.tap(find.text('Copiar a mis rutinas').first);
+    await tester.tap(find.text('Copiar rutina').first);
     await tester.pumpAndSettle();
     expect(find.text('«Pierna» ya no está disponible: no se puede copiar.'), findsOneWidget);
 
     // El botón no se queda en "Copiando…" desactivado: se puede copiar la otra
     copyStatus = 200;
-    await tester.tap(find.text('Copiar a mis rutinas').last);
+    await tester.tap(find.text('Copiar rutina').last);
     await tester.pumpAndSettle();
 
     expect(calls, contains('POST /users/me/friends/d/workouts/w2/copy'));
@@ -302,7 +302,7 @@ void main() {
     onCopyNotFound = () => listStatus = 0;
     await openScreen(tester);
 
-    await tester.tap(find.text('Copiar a mis rutinas'));
+    await tester.tap(find.text('Copiar rutina'));
     await tester.pumpAndSettle();
 
     expect(find.text('No se puede conectar con la API'), findsOneWidget);

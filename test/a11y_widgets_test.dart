@@ -5,7 +5,8 @@ import 'package:app_spotter/models/workout.dart';
 import 'package:app_spotter/providers/auth_provider.dart';
 import 'package:app_spotter/widgets/body_figure.dart';
 import 'package:app_spotter/widgets/exercise_media.dart';
-import 'package:app_spotter/widgets/plan_routine_card.dart';
+import 'package:app_spotter/widgets/plan/routine_grid.dart';
+import 'package:app_spotter/widgets/plan/routine_overview.dart';
 import 'package:app_spotter/widgets/readiness_card.dart';
 import 'package:app_spotter/widgets/trained_month.dart';
 import 'package:flutter/foundation.dart';
@@ -33,9 +34,6 @@ Workout pierna() => Workout(
         WorkoutExercise(exercise: Exercise(id: 'e1', name: 'Sentadilla', category: 'LEGS', muscle: 'Isquiotibiales'), sets: 4, reps: 10),
       ],
     );
-
-Widget routineCard({ValueChanged<String>? onToggleDay}) =>
-    PlanRoutineCard(workout: pierna(), onStart: () {}, onEdit: () {}, onDelete: () {}, onToggleDay: onToggleDay ?? (_) {});
 
 Widget readiness() {
   SharedPreferences.setMockInitialValues({});
@@ -176,31 +174,34 @@ void main() {
     });
   });
 
-  group('PlanRoutineCard', () {
+  group('Rutina y rejilla de rutinas', () {
     testWidgets('los días se anuncian completos, con selección, y se pueden activar', (tester) async {
       final semantics = tester.ensureSemantics();
       final toggled = <String>[];
-      await pumpNarrow(tester, routineCard(onToggleDay: toggled.add), width: 360, scale: 1);
+      await pumpNarrow(tester, RoutineDaysPicker(days: pierna().days, onToggle: toggled.add), width: 360, scale: 1);
 
-      expect(tester.getSemantics(find.bySemanticsLabel('Lunes')), containsSemantics(isButton: true, isSelected: true, hasTapAction: true));
-      expect(tester.getSemantics(find.bySemanticsLabel('Martes')), containsSemantics(isButton: true, isSelected: false, hasTapAction: true));
-      tester.semantics.tap(find.semantics.byLabel('Martes'));
+      Finder day(String key) => find.byKey(Key('day-$key'));
+      expect(tester.getSemantics(day('MONDAY')), containsSemantics(isButton: true, isSelected: true, hasTapAction: true));
+      expect(tester.getSemantics(day('TUESDAY')), containsSemantics(isButton: true, isSelected: false, hasTapAction: true));
+      tester.semantics.tap(find.semantics.byLabel(RegExp(r'^Martes \d+$')));
       expect(toggled, ['TUESDAY']);
-      expect(find.byTooltip('Empezar rutina'), findsOneWidget);
-      expect(find.byTooltip('Opciones de la rutina'), findsOneWidget);
       semantics.dispose();
     });
 
     testWidgets('cada día tiene al menos 44x48 dp en 360 dp con margen de pantalla', (tester) async {
-      await pumpNarrow(tester, Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: routineCard()), width: 360, scale: 1);
+      await pumpNarrow(tester, Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: RoutineDaysPicker(days: const [], onToggle: (_) {})), width: 360, scale: 1);
 
-      final size = tester.getSize(find.byKey(const Key('Pierna y glúteo-TUESDAY')));
+      final size = tester.getSize(find.byKey(const Key('day-TUESDAY')));
       expect(size.width, greaterThanOrEqualTo(44));
       expect(size.height, greaterThanOrEqualTo(48));
     });
 
     testWidgets('no desborda con el texto a 1.5x en 320 dp', (tester) async {
-      await pumpNarrow(tester, routineCard());
+      await pumpNarrow(tester, Column(children: [
+        RoutineSummary(workout: pierna()),
+        RoutineDaysPicker(days: pierna().days, onToggle: (_) {}),
+        RoutineGrid(workouts: [pierna()], onOpen: (_) {}, onNew: () {}),
+      ]));
       expect(tester.takeException(), isNull);
     });
   });

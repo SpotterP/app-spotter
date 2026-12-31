@@ -52,6 +52,8 @@ void main() {
 
     await tester.tap(find.text('Abrir'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Ver el resumen'));
+    await tester.pumpAndSettle();
 
     // Desplaza hasta la sección del lugar (debajo de Nota) y comprueba opciones que no se limitan a gimnasios
     await tester.scrollUntilVisible(
