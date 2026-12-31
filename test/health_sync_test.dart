@@ -331,18 +331,17 @@ void main() {
       adapter = FakeHealthAdapter();
     });
 
-    testWidgets('la tarjeta de salud sale en Perfil, en CONEXIONES, junto a Strava', (tester) async {
+    testWidgets('la tarjeta de salud sale en Perfil, en CONEXIONES, sin Strava', (tester) async {
       tester.view.physicalSize = const Size(390, 3600);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
 
+      final paths = <String>[];
       final auth = AuthProvider(
         httpRequest: (path, {method = 'GET', body, token}) async {
+          paths.add(path);
           if (path == '/users/me') {
             return {'user': {'_id': 'u1', 'name': 'Marta Robles', 'email': 'marta@example.com', 'role': 'USER'}};
-          }
-          if (path == '/users/me/strava') {
-            return {'connected': false, 'configured': true, 'authorizeUrl': 'https://www.strava.com/oauth/authorize?client_id=1'};
           }
           if (path.startsWith('/users/me/sessions')) {
             return {'sessions': [], 'pagination': {'page': 1, 'limit': 20, 'total': 0}};
@@ -365,7 +364,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Conexiones'), findsOneWidget);
-      expect(find.text('Strava'), findsOneWidget);
+      expect(find.text('Strava'), findsNothing);
+      expect(paths.contains('/users/me/strava'), isFalse);
       expect(find.text('Health Connect'), findsOneWidget);
       expect(tester.widget<Switch>(healthSwitch()).value, isFalse);
     });

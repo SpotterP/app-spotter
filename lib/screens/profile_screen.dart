@@ -15,7 +15,6 @@ import '../services/local_reminder_notifier.dart';
 import '../services/progress_service.dart';
 import '../services/reminder_service.dart';
 import '../services/spotify_sign_in_service.dart';
-import '../services/strava_service.dart';
 import '../services/workout_service.dart';
 import '../utils/avatar_image.dart';
 import '../widgets/chrome_scaffold.dart';
@@ -29,7 +28,6 @@ import '../widgets/profile/goals_section.dart';
 import '../widgets/profile/pet_card.dart';
 import '../widgets/profile/profile_header.dart';
 import '../widgets/reminder_card.dart';
-import '../widgets/strava_card.dart';
 import '../widgets/theme_mode_picker.dart';
 import '../widgets/visual_theme_picker.dart';
 import 'friend_profile_screen.dart';
@@ -49,8 +47,6 @@ class ProfileScreen extends StatefulWidget {
   final FileSharer? shareFile;
   // Cómo se elige el archivo a importar. Por defecto, el selector de archivos del móvil; los tests ponen el suyo
   final ImportPicker? pickImport;
-  // Cómo se abre Strava al conectar la cuenta. Por defecto, el navegador del móvil; los tests ponen el suyo
-  final StravaBrowser? stravaBrowser;
   // Cómo se abre Spotify al conectar la cuenta de música. Por defecto, el navegador del móvil; los tests ponen el suyo
   final SpotifyBrowser? musicBrowser;
   // El servicio de Health Connect / Apple Salud. Por defecto, el real; los tests ponen uno falso
@@ -60,7 +56,7 @@ class ProfileScreen extends StatefulWidget {
   // o comidas apuntadas en otras pestañas): al cambiar se piden otra vez las cifras
   final int reload;
 
-  const ProfileScreen({super.key, this.reload = 0, this.pickAvatar, this.reminders, this.shareFile, this.pickImport, this.stravaBrowser, this.musicBrowser, this.healthService});
+  const ProfileScreen({super.key, this.reload = 0, this.pickAvatar, this.reminders, this.shareFile, this.pickImport, this.musicBrowser, this.healthService});
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -264,11 +260,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ThemeModePicker(selected: theme.mode, onChanged: context.read<ThemeProvider>().setMode),
             const SizedBox(height: 10),
             VisualThemePicker(selected: theme.visualTheme, onChanged: context.read<ThemeProvider>().setVisual),
-            // Strava manda los entrenos desde el servidor; la app de salud los envía desde el móvil
+            // La app de salud del móvil y la cuenta de música (Spotify)
             const SectionTitle('Conexiones'),
             HealthCard(service: widget.healthService),
             MusicCard(browser: widget.musicBrowser),
-            StravaCard(browser: widget.stravaBrowser),
             AccountSection(shareFile: widget.shareFile, pickImport: widget.pickImport),
           ],
         ),

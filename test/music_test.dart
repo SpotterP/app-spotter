@@ -151,7 +151,6 @@ void main() {
         if (path == '/users/me') {
           return {'user': {'_id': 'u1', 'name': 'Marta Ruiz', 'email': 'marta@example.com', 'role': 'USER'}};
         }
-        if (path == '/users/me/strava') return {'connected': false, 'configured': false};
         if (path.startsWith('/users/me/music')) return api.answer(method, path, body);
         if (path.startsWith('/users/me/sessions')) {
           return {'sessions': [], 'pagination': {'page': 1, 'limit': 20, 'total': 0}};
