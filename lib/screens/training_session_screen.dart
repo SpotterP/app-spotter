@@ -13,6 +13,7 @@ import '../models/training_draft.dart';
 import '../models/workout.dart';
 import '../providers/auth_provider.dart';
 import '../services/health_sync_service.dart';
+import '../services/home_widget_service.dart';
 import '../services/music_service.dart';
 import '../services/http_client.dart';
 import '../services/pending_session_store.dart';
@@ -152,18 +153,31 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
       if (_lockState == null) return;
       _lockState = null;
       unawaited(WorkoutLockScreen.clear());
+      unawaited(HomeWidgetService.clear());
       return;
     }
     if (state == _lockState) return;
     _lockState = state;
     unawaited(WorkoutLockScreen.show(state));
+    // El widget de la pantalla de inicio enseña el mismo entreno en curso
+    unawaited(HomeWidgetService.publishWorkout(state));
   }
 
-  // Al guardar o descartar el entreno se quita de la pantalla de bloqueo
+  // Al guardar o descartar el entreno se quita de la pantalla de bloqueo y el widget de inicio
+  // vuelve a la rutina de hoy (la del entreno si venía de una rutina; al volver a Entrenar se refresca)
   void _clearLock() {
     _lockState = null;
     _lockCleared = true;
     unawaited(WorkoutLockScreen.clear());
+    unawaited(_publishHomePlanned());
+  }
+
+  // El widget de inicio vuelve a planned: con la rutina del entreno (si venía de una), o con su nombre
+  // si se continúa un borrador; sin ninguno, planned sin rutina
+  Future<void> _publishHomePlanned() async {
+    final workout = widget.workout;
+    if (workout != null) return HomeWidgetService.publishPlanned(workout);
+    await HomeWidgetService.publish(HomeWidgetState.planned(routineName: _workoutName));
   }
 
   // Pide si hay cuenta de música conectada y su playlist del entreno (GET /users/me/music).
