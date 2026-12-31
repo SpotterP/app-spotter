@@ -9,6 +9,7 @@ import '../services/local_reminder_notifier.dart';
 import '../services/progress_service.dart';
 import '../services/reminder_service.dart';
 import '../services/training_draft_store.dart';
+import '../services/usage_tracker.dart';
 import '../services/workout_service.dart';
 import '../widgets/plan_day_panel.dart';
 import '../widgets/plan_routine_card.dart';
@@ -295,6 +296,7 @@ class _PlanScreenState extends State<PlanScreen> {
         }
       }
       if (choice != 'discard') return;
+      UsageTracker.instance.workoutDiscarded();
       await TrainingDraftStore.clear();
       if (!mounted) return;
     }

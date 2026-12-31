@@ -17,6 +17,7 @@ import '../services/pending_session_store.dart';
 import '../services/pending_session_sync.dart';
 import '../services/progress_service.dart';
 import '../services/training_draft_store.dart';
+import '../services/usage_tracker.dart';
 import '../services/workout_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
@@ -249,6 +250,7 @@ class _TrainingScreenState extends State<TrainingScreen> with WidgetsBindingObse
     );
 
     if (choice == 'discard') {
+      UsageTracker.instance.workoutDiscarded();
       await TrainingDraftStore.clear();
       return true;
     }
