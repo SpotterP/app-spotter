@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 
 import '../services/health_platform_adapter.dart';
 import '../services/health_sync_service.dart';
+import 'chrome_card.dart';
 
 // La tarjeta de salud del Perfil: conectar o desconectar Health Connect (Android) o Apple Salud (iPhone).
 // Si la app de salud no se puede usar, dice qué hace falta. Si algo falla, nunca bloquea Spotter.
@@ -112,7 +113,7 @@ class _HealthCardState extends State<HealthCard> {
       info = Text('Envía tus entrenamientos a $_appName con su fecha y su duración.', style: muted);
     }
 
-    return Card(
+    return ChromeCard(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(

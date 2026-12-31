@@ -10,6 +10,7 @@ import '../services/exercise_service.dart';
 import '../services/http_client.dart';
 import '../services/meal_photo_picker.dart';
 import '../utils/camera_permission.dart';
+import '../widgets/chrome_card.dart';
 
 // Cómo se elige la foto (con la cámara o de la galería). Los tests ponen la suya, igual que el
 // picker de la comida
@@ -297,8 +298,9 @@ class _ExerciseFromPhotoSheetState extends State<_ExerciseFromPhotoSheet> {
     final multiple = (_suggestions?.length ?? 0) > 1;
     final chosen = _chosen == index;
 
-    return Card(
-      shape: Border.all(color: chosen ? Theme.of(context).colorScheme.primary : Colors.transparent, width: 2),
+    // La sugerencia elegida se marca con el borde amarillo de lo destacado
+    return ChromeCard(
+      borderColor: chosen ? Theme.of(context).colorScheme.primary : null,
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(

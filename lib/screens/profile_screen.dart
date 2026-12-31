@@ -325,7 +325,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           const SizedBox(height: 8),
           // Las gráficas y el resumen viven en Progreso; aquí solo queda el acceso a la lista
-          Card(
+          ChromeCard(
             margin: EdgeInsets.zero,
             child: ListTile(
               leading: const Icon(Icons.history),
@@ -388,7 +388,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           const SizedBox(height: 8),
           // Decidir si se comparten los datos de uso (lo mismo que se pregunta al entrar)
-          Card(
+          ChromeCard(
             child: SwitchListTile(
               title: const Text('Compartir datos de uso', style: TextStyle(fontWeight: FontWeight.bold)),
               subtitle: const Text('Nos ayuda a mejorar la app. No incluye tu nombre ni tus datos de salud'),

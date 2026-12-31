@@ -12,6 +12,7 @@ import '../services/http_client.dart';
 import '../services/usage_tracker.dart';
 import '../widgets/state_view.dart';
 import '../widgets/superset_mark.dart';
+import '../widgets/chrome_card.dart';
 
 // Las rutinas de una amiga (GET /users/me/friends/:friendId/workouts), en solo lectura:
 // cada una con sus ejercicios, series y repeticiones, y el botón para copiarla a las mías
@@ -180,7 +181,7 @@ class _FriendWorkoutsScreenState extends State<FriendWorkoutsScreen> {
   Widget _workoutCard(Workout workout) {
     final scheme = Theme.of(context).colorScheme;
 
-    return Card(
+    return ChromeCard(
       margin: const EdgeInsets.only(bottom: 12),
       child: Padding(
         padding: const EdgeInsets.all(16),

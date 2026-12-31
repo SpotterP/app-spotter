@@ -371,7 +371,7 @@ class _TrainingScreenState extends State<TrainingScreen> with WidgetsBindingObse
     final upcoming = upcomingWorkouts(workouts, _today);
     final next = upcoming.isEmpty ? null : upcoming.first;
 
-    return Card(
+    return ChromeCard(
       margin: const EdgeInsets.only(top: 8),
       child: ListTile(
         leading: const Icon(Icons.event_outlined),

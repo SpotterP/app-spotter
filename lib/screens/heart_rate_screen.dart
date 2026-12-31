@@ -13,6 +13,7 @@ import '../services/usage_tracker.dart';
 import '../utils/camera_permission.dart';
 import '../utils/heart_rate_math.dart';
 import '../utils/meal_math.dart';
+import '../widgets/chrome_card.dart';
 
 // En qué punto está la medición
 enum _Step { ready, opening, measuring, done, unreliable }
@@ -201,7 +202,7 @@ class _HeartRateScreenState extends State<HeartRateScreen> with WidgetsBindingOb
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Card(
+          ChromeCard(
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(

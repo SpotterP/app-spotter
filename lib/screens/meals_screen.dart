@@ -1048,7 +1048,7 @@ class _MealsScreenState extends State<MealsScreen> {
   Widget _summaryCard(DayMeals data, int? goal) {
     final theme = Theme.of(context);
 
-    return Card(
+    return ChromeCard(
       margin: EdgeInsets.zero,
       child: Padding(
         padding: const EdgeInsets.only(top: 16),

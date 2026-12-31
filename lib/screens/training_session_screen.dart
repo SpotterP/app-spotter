@@ -33,6 +33,7 @@ import '../widgets/session_muscles_card.dart';
 import '../widgets/session_progress_header.dart';
 import 'exercise_picker_screen.dart';
 import 'session_summary_screen.dart';
+import '../widgets/chrome_card.dart';
 
 // Entrenamiento en curso. Si recibe una rutina, enseña sus ejercicios en orden con las series y
 // repeticiones previstas. Si no (workout null), empieza vacío y se van añadiendo ejercicios.
@@ -572,7 +573,7 @@ class _PlaylistCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
 
-    return Card(
+    return ChromeCard(
       margin: EdgeInsets.zero,
       child: ListTile(
         leading: Icon(Icons.music_note, color: scheme.primary),

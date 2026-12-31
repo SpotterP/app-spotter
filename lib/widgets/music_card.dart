@@ -10,6 +10,7 @@ import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
 import '../services/music_service.dart';
 import '../services/spotify_sign_in_service.dart';
+import 'chrome_card.dart';
 
 // La tarjeta de música del Perfil: conectar la cuenta (Spotify), ver cuál está conectada, elegir la
 // playlist del entreno y desconectar. Los tokens viven solo en el servidor.
@@ -207,7 +208,7 @@ class _MusicCardState extends State<MusicCard> {
     final status = _status;
     final playlist = status?.playlist;
 
-    return Card(
+    return ChromeCard(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(

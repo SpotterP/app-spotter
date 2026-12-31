@@ -9,6 +9,7 @@ import '../models/strava_status.dart';
 import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
 import '../services/strava_service.dart';
+import 'chrome_card.dart';
 
 // La tarjeta de Strava del Perfil: conectar la cuenta, ver el atleta y desconectar (issue #195).
 // Si algo falla, enseña el error y un botón para reintentarlo.
@@ -153,7 +154,7 @@ class _StravaCardState extends State<StravaCard> {
     final muted = TextStyle(fontSize: 13, color: scheme.onSurfaceVariant);
     final status = _status;
 
-    return Card(
+    return ChromeCard(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
