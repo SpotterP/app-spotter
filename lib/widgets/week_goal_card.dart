@@ -15,6 +15,8 @@ class WeekGoalCard extends StatefulWidget {
   final int done;
   final int goal;
   final VoidCallback onChange;
+  // Abre la pantalla de la mascota; null mientras no haya llegado el resumen
+  final VoidCallback? onOpenPet;
   // Semanas de racha, para la mascota y la frase de debajo (0 = sin racha)
   final int weeklyStreak;
   // Sin especie se usa la guardada del usuario (el de userId o el de la sesión), y si no hay, Osi
@@ -31,6 +33,7 @@ class WeekGoalCard extends StatefulWidget {
     required this.done,
     required this.goal,
     required this.onChange,
+    this.onOpenPet,
     this.weeklyStreak = 0,
     this.species,
     this.userId,
@@ -162,10 +165,10 @@ class _WeekGoalCardState extends State<WeekGoalCard> {
         ],
         Semantics(
           button: true,
-          hint: 'Cambiar objetivo semanal',
+          hint: 'Ver tu mascota',
           child: InkWell(
             borderRadius: BorderRadius.circular(16),
-            onTap: widget.onChange,
+            onTap: widget.onOpenPet,
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
               child: Row(
@@ -181,7 +184,7 @@ class _WeekGoalCardState extends State<WeekGoalCard> {
                       ],
                     ),
                   ),
-                  Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
+                  if (widget.onOpenPet != null) Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
                 ],
               ),
             ),

@@ -29,6 +29,8 @@ import '../widgets/training_header.dart';
 import '../widgets/upcoming_workouts_card.dart';
 import '../widgets/week_goal_card.dart';
 import '../utils/meal_math.dart';
+import 'pet_growth_screen.dart';
+import 'pet_screen.dart';
 import 'profile_edit_screen.dart';
 import 'routine_edit_screen.dart';
 import 'template_picker_screen.dart';
@@ -50,7 +52,10 @@ class TrainingScreen extends StatefulWidget {
   // Se avisa cuando se termina un entrenamiento: cambian los días entrenados y las cifras
   final VoidCallback? onSessionCompleted;
 
-  const TrainingScreen({super.key, this.reload = 0, this.onOpenPlan, this.onWorkoutsChanged, this.onSessionCompleted});
+  // Si es la pestaña que se está viendo (la app las tiene todas vivas a la vez)
+  final bool visible;
+
+  const TrainingScreen({super.key, this.visible = true, this.reload = 0, this.onOpenPlan, this.onWorkoutsChanged, this.onSessionCompleted});
 
   @override
   State<TrainingScreen> createState() => _TrainingScreenState();
@@ -69,6 +74,8 @@ class _TrainingScreenState extends State<TrainingScreen> with WidgetsBindingObse
   // Los días entrenados de esta semana (AAAA-MM-DD)
   Set<String> _trainedDays = {};
   ProgressSummary? _summary;
+  // Para no abrir dos veces la celebración de la mascota
+  bool _celebrating = false;
 
   late final DateTime _today = DateTime.now();
   // El lunes de la semana de hoy
@@ -78,6 +85,8 @@ class _TrainingScreenState extends State<TrainingScreen> with WidgetsBindingObse
   void didUpdateWidget(TrainingScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.reload != widget.reload) _loadPlan();
+    // Se crece la primera vez que se vuelve a mirar Entrenar
+    if (widget.visible && !oldWidget.visible) unawaited(_celebrateGrowth());
   }
 
   // Pide las rutinas y los días entrenados de la semana. Si fallan las rutinas se avisa (no se puede saber qué toca hoy);
@@ -127,8 +136,24 @@ class _TrainingScreenState extends State<TrainingScreen> with WidgetsBindingObse
     final auth = context.read<AuthProvider>();
     try {
       final summary = await ProgressService.summary(auth);
-      if (mounted) setState(() => _summary = summary);
+      if (!mounted) return;
+      setState(() => _summary = summary);
+      await _celebrateGrowth();
     } catch (_) {}
+  }
+
+  // Si la mascota ha crecido se enseña, solo cuando Entrenar es lo que se ve
+  Future<void> _celebrateGrowth() async {
+    final summary = _summary;
+    if (summary == null || _celebrating || !widget.visible || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    _celebrating = true;
+    await showPetGrowthIfNeeded(context, summary: summary, userId: context.read<AuthProvider>().user?.id);
+    _celebrating = false;
+  }
+
+  void _openPet(ProgressSummary summary) {
+    final userId = context.read<AuthProvider>().user?.id;
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => PetScreen(summary: summary, userId: userId)));
   }
 
   @override
@@ -281,7 +306,7 @@ class _TrainingScreenState extends State<TrainingScreen> with WidgetsBindingObse
           children: [
             Text(rejected ? 'Entrenamiento rechazado por el servidor' : 'Entrenamiento pendiente de subir', style: const TextStyle(fontWeight: FontWeight.bold)),
             const SizedBox(height: 4),
-            Text('${session.workoutName ?? 'Entrenamiento libre'} · ${formatDate(session.startedAt)} a las ${formatTime(session.startedAt)}'),
+            Text('${session.workoutName ?? 'Entrenamiento libre'}, ${formatDate(session.startedAt)} a las ${formatTime(session.startedAt)}'),
             const SizedBox(height: 4),
             Text(rejected ? session.error! : 'Se subirá cuando vuelva la red'),
             const SizedBox(height: 8),
@@ -350,10 +375,12 @@ class _TrainingScreenState extends State<TrainingScreen> with WidgetsBindingObse
 
   // La rutina de hoy aún no tiene ejercicios: se abre para añadirlos
   Future<void> _editRoutine(Workout workout) async {
-    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => RoutineEditScreen(workoutId: workout.id)));
+    final start = await Navigator.of(context).push<Workout>(MaterialPageRoute(builder: (_) => RoutineEditScreen(workoutId: workout.id)));
     if (!mounted) return;
     await _loadPlan();
     widget.onWorkoutsChanged?.call();
+    // Allí se ha pulsado "Empezar"
+    if (start != null && mounted) await _start(start);
   }
 
   // Lo siguiente que hay planeado, en una frase
@@ -453,6 +480,7 @@ class _TrainingScreenState extends State<TrainingScreen> with WidgetsBindingObse
                     if ((workouts ?? const <Workout>[]).any((w) => w.days.contains(weekDays[i].$1))) i + 1,
                 },
                 onChange: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProfileEditScreen())),
+                onOpenPet: _summary == null ? null : () => _openPet(_summary!),
               ),
               if (showMood && !moodFirst) mood,
             ],
