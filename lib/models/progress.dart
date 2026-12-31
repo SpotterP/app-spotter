@@ -171,6 +171,8 @@ class TrainingSession {
   // Cómo se sintió el usuario: una nota y una valoración de 1 a 5. Son null en los entrenamientos que no las tienen
   final String? note;
   final int? rating;
+  // Dónde se entrenó (gimnasio, parque de calistenia, calle, ruta de running...). Es null si no se indicó
+  final String? location;
   // Calorías aproximadas del entreno. Es null si el usuario no ha puesto su peso
   final int? caloriesBurned;
   // Los grupos que dolían al terminar. Va vacía en los entrenamientos que no tienen molestias
@@ -188,6 +190,7 @@ class TrainingSession {
     this.finishedAt,
     this.note,
     this.rating,
+    this.location,
     this.caloriesBurned,
     this.soreness = const [],
     this.shared = false,
@@ -204,6 +207,7 @@ class TrainingSession {
         exercises: exercises,
         note: note,
         rating: rating,
+        location: location,
         caloriesBurned: caloriesBurned,
         soreness: soreness,
         shared: shared,
@@ -222,6 +226,7 @@ class TrainingSession {
       finishedAt: json['finishedAt'] == null ? null : DateTime.parse(json['finishedAt']).toLocal(),
       note: json['note'],
       rating: json['rating'],
+      location: json['location'] is String && (json['location'] as String).trim().isNotEmpty ? (json['location'] as String).trim() : null,
       soreness: Soreness.listFromJson(json['soreness']),
       shared: json['shared'] == true,
       tracks: MusicTrack.listFromJson(json['tracks']),

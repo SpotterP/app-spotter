@@ -141,6 +141,7 @@ class WorkoutService {
     required List<ActiveExercise> exercises,
     String? note,
     int? rating,
+    String? location,
     List<Soreness> soreness = const [],
   }) async {
     // Los ejercicios que se mandan, en este orden: así sabemos a cuál corresponde cada serie de la respuesta
@@ -153,9 +154,10 @@ class WorkoutService {
         if (workoutId != null) 'workout': workoutId,
         'startedAt': startedAt.toUtc().toIso8601String(),
         'finishedAt': (finishedAt ?? DateTime.now()).toUtc().toIso8601String(),
-        // La nota y la valoración son opcionales: si el usuario no las pone, no se mandan
+        // La nota, la valoración y el lugar son opcionales: si el usuario no los pone, no se mandan
         if (note != null) 'note': note,
         if (rating != null) 'rating': rating,
+        if (location != null && location.trim().isNotEmpty) 'location': location.trim(),
         // Las molestias solo se mandan si hay alguna
         if (soreness.isNotEmpty) 'soreness': [for (final s in soreness) s.toJson()],
         'exercises': [

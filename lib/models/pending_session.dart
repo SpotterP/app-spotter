@@ -14,6 +14,7 @@ class PendingSession {
   final List<ActiveExercise> exercises;
   final String? note;
   final int? rating;
+  final String? location;
   final List<Soreness> soreness;
   // Si el servidor lo ha rechazado, lo que dijo. Entonces no se vuelve a intentar solo
   String? error;
@@ -27,6 +28,7 @@ class PendingSession {
     required this.exercises,
     this.note,
     this.rating,
+    this.location,
     this.soreness = const [],
     this.error,
   });
@@ -43,6 +45,7 @@ class PendingSession {
         'exercises': exercisesToJson(exercises),
         'note': note,
         'rating': rating,
+        'location': location,
         'soreness': [for (final s in soreness) s.toJson()],
         'error': error,
       };
@@ -65,6 +68,7 @@ class PendingSession {
       exercises: exercises,
       note: json['note'] as String?,
       rating: json['rating'] as int?,
+      location: json['location'] as String?,
       soreness: Soreness.listFromJson(json['soreness']),
       error: json['error'] as String?,
     );

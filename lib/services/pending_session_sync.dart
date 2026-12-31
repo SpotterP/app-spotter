@@ -58,6 +58,7 @@ class PendingSessionSync {
           exercises: session.exercises,
           note: session.note,
           rating: session.rating,
+          location: session.location,
           soreness: session.soreness,
         );
         await PendingSessionStore.remove(session);
