@@ -49,6 +49,8 @@ class CurrentExerciseCard extends StatelessWidget {
           margin: const EdgeInsets.only(bottom: 12),
           tint: AppColors.spot.withValues(alpha: 0.06),
           borderColor: AppColors.spot.withValues(alpha: 0.55 + 0.45 * lit),
+          // El borde sube de grosor a la vez que de color, como antes
+          borderWidth: 1 + 0.8 * lit,
           child: Padding(padding: const EdgeInsets.all(14), child: CurrentExerciseBody(exercise: exercise, data: data)),
         );
 

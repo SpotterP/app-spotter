@@ -36,6 +36,7 @@ class TodayCard extends StatelessWidget {
         // La chapa Cromo, con el borde amarillo: es la tarjeta de hoy
         child: ChromeCard(
           borderColor: AppColors.spot.withValues(alpha: 0.55),
+          borderWidth: 1.2,
           child: Padding(
             padding: const EdgeInsets.all(18),
             child: w == null ? _rest(context) : _routine(context, w),

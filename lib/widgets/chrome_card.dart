@@ -17,8 +17,10 @@ class ChromeCard extends StatelessWidget {
   final Color? tint;
   // Si se pasa, la tarjeta se puede pulsar y se hunde al tocarla
   final VoidCallback? onTap;
-  // El borde, cuando la tarjeta es lo destacado de la pantalla (el ejercicio que toca, un récord): amarillo
+  // El borde, cuando la tarjeta es lo destacado de la pantalla (el ejercicio que toca, un récord): amarillo.
+  // El grosor existe para las tarjetas que lo suben con una animación al aparecer
   final Color? borderColor;
+  final double borderWidth;
   // Igual que en Card: el degradado se recorta siempre con el radio, esto solo decide si además
   // se recorta el contenido (una foto, un InkWell)
   final Clip? clipBehavior;
@@ -31,6 +33,7 @@ class ChromeCard extends StatelessWidget {
     this.tint,
     this.onTap,
     this.borderColor,
+    this.borderWidth = 1,
     this.clipBehavior,
   });
 
@@ -58,12 +61,17 @@ class ChromeCard extends StatelessWidget {
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       clipBehavior: clipBehavior ?? Clip.antiAlias,
-      shape: RoundedRectangleBorder(borderRadius: borderRadius),
+      // El borde va también en la forma del Card (el mismo sitio y color que el del degradado), para que
+      // quien mire la tarjeta por dentro vea el borde que tiene
+      shape: RoundedRectangleBorder(
+        borderRadius: borderRadius,
+        side: BorderSide(color: borderColor ?? (dark ? AppColors.chromeEdge : AppColors.chromeLightEdge), width: borderWidth),
+      ),
       child: DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: borderRadius,
           gradient: gradient,
-          border: Border.all(color: borderColor ?? (dark ? AppColors.chromeEdge : AppColors.chromeLightEdge)),
+          border: Border.all(color: borderColor ?? (dark ? AppColors.chromeEdge : AppColors.chromeLightEdge), width: borderWidth),
         ),
         // El bisel va encima de todo, debajo del contenido: 1px claro arriba y oscuro abajo
         child: CustomPaint(
