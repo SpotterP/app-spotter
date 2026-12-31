@@ -11,6 +11,7 @@ import '../services/http_client.dart';
 import '../services/meal_photo_picker.dart';
 import '../utils/camera_permission.dart';
 import '../widgets/chrome_card.dart';
+import '../widgets/exercise_media.dart';
 
 // Cómo se elige la foto (con la cámara o de la galería). Los tests ponen la suya, igual que el
 // picker de la comida
@@ -306,6 +307,12 @@ class _ExerciseFromPhotoSheetState extends State<_ExerciseFromPhotoSheet> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // La animación del ejercicio del catálogo, la misma que tendrá al guardarlo.
+            // Sin imagen no se enseña nada (el nombre ya está debajo)
+            if (suggestion.hasMedia) ...[
+              ExerciseMedia(exercise: suggestion.toPreviewExercise(), height: 160),
+              const SizedBox(height: 8),
+            ],
             Text(suggestion.name, style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 4),
             Text('Músculo: ${_categoryLabel(suggestion.category)}${suggestion.muscle == null ? '' : ' · ${suggestion.muscle}'}'),

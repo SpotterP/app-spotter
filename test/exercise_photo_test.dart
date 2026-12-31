@@ -79,6 +79,14 @@ void main() {
       expect(suggestions.single.category, 'BACK');
     });
 
+    test('la propuesta trae la imagen del catálogo si la API la manda', () {
+      final withMedia = ExerciseSuggestion.fromJson({...suggestionJson(), 'mediaUrl': 'http://x/lat.gif', 'mediaType': 'GIF'});
+      expect(withMedia.hasMedia, isTrue);
+      expect(withMedia.toPreviewExercise().mediaUrl, 'http://x/lat.gif');
+      expect(withMedia.toPreviewExercise().mediaType, 'GIF');
+      expect(ExerciseSuggestion.fromJson(suggestionJson()).hasMedia, isFalse);
+    });
+
     test('el tipo de contenido sigue la extensión de la foto', () async {
       await ExerciseService.suggestExercisesFromPhoto(auth, bytes: [4], filename: 'foto.png');
       expect(uploadArgs!['contentType'], 'image/png');
@@ -314,6 +322,51 @@ void main() {
       expect(saved?.name, 'Jalón al pecho');
       expect(find.textContaining('Guardar y añadir'), findsNothing);
     });
+    testWidgets('cada propuesta enseña la imagen del catálogo si la tiene, y la otra no enseña ninguna', (tester) async {
+      tester.view.physicalSize = const Size(800, 2000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      const gif = 'http://localhost:9000/exercise-media/catalog-lat-pulldown.gif';
+      final auth = AuthProvider(
+        httpRequest: (path, {method = 'GET', body, token}) async => {'exercise': {'_id': 'x1', 'name': body?['name'] ?? ''}},
+        httpUpload: (path, {method = 'PUT', required bytes, required filename, required contentType, field = 'file', token}) async => {
+          'suggestions': [
+            {...suggestionJson(difference: 'Agarre ancho'), 'mediaUrl': gif, 'mediaType': 'GIF'},
+            {'name': 'Remo en polea baja', 'category': 'BACK', 'difference': 'Agarre cerrado'},
+          ],
+        },
+      );
+      auth.token = 't';
+      auth.refreshToken = 'r';
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider<AuthProvider>.value(
+          value: auth,
+          child: MaterialApp(
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => showExerciseFromPhoto(context, pick: fakePick),
+                  child: const Text('abrir'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('abrir'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Hacer una foto'));
+      await tester.pump();
+      await tester.pump();
+
+      // Solo una imagen: la de la propuesta que tiene GIF, con su dirección del catálogo
+      final images = tester.widgetList<Image>(find.byType(Image)).where((image) => image.image is NetworkImage).toList();
+      expect(images.length, 1);
+      expect((images.single.image as NetworkImage).url, gif);
+      expect(find.text('Remo en polea baja'), findsOneWidget);
+    });
+
     testWidgets('si la foto no se reconoce lo dice y deja volver al catálogo sin crear nada', (tester) async {
       uploadError = ApiException('No se ha reconocido ningún ejercicio en la foto: no se ve ninguna máquina', 422);
 
