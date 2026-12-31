@@ -377,9 +377,9 @@ void main() {
       await tester.tap(find.byKey(navSlotKey('plan')));
       await tester.pumpAndSettle();
 
-      expect(find.ancestor(of: find.text('PLAN'), matching: find.byType(SafeArea)), findsNothing);
-      // El título PLAN queda por debajo del inset superior (59 + 12)
-      expect(tester.getTopLeft(find.text('PLAN')).dy, greaterThanOrEqualTo(59 + 12));
+      expect(find.ancestor(of: find.text('TU PLAN'), matching: find.byType(SafeArea)), findsNothing);
+      // El título queda por debajo del inset superior (59 + 12)
+      expect(tester.getTopLeft(find.text('TU PLAN')).dy, greaterThanOrEqualTo(59 + 12));
       expect(tester.takeException(), isNull);
     });
 
