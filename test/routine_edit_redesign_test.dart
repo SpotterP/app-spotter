@@ -77,7 +77,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('enseña las dos figuras con las series, los minutos, los músculos, los días y los ejercicios', (tester) async {
+  testWidgets('enseña las dos figuras con las series, los minutos, los días y los ejercicios', (tester) async {
     await open(tester, ['Sentadilla', 'Prensa']);
 
     expect(find.byType(BodyFigure), findsWidgets);
