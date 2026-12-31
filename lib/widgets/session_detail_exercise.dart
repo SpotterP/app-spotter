@@ -200,6 +200,7 @@ class _SetRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = context.palette;
     final mark = _mark(context, set.type);
+    final small = TextStyle(fontSize: 12, color: palette.inkMuted);
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),
@@ -212,7 +213,8 @@ class _SetRow extends StatelessWidget {
           Flexible(
             child: Text.rich(TextSpan(children: [
               TextSpan(text: '${formatThousands(set.weight)} kg × ${set.reps}'),
-              if (mark.word != null) TextSpan(text: ' ${mark.word}', style: TextStyle(fontSize: 12, color: palette.inkMuted)),
+              if (mark.word != null) TextSpan(text: ' ${mark.word}', style: small),
+              if (set.rpe != null) TextSpan(text: ', esfuerzo ${set.rpe}', style: small),
             ])),
           ),
           // La insignia de récord, solo en las series que baten una marca
