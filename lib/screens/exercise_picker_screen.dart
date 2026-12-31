@@ -62,6 +62,11 @@ class _ExercisePickerScreenState extends State<ExercisePickerScreen> {
   // no cambia el dato _hasNextPage de la búsqueda actual
   int _requestId = 0;
 
+  // Las búsquedas sin resultados, para las estadísticas de uso: la que falta por apuntar y la última apuntada
+  Timer? _notFoundTimer;
+  String? _notFound;
+  String? _lastNotFound;
+
   // El paquete infinite_scroll_pagination se encarga del scroll: vigila cuándo se llega al final,
   // pide la página siguiente y guarda las páginas. Nosotros solo le decimos qué página toca pedir
   // y cómo pedirla. Si llega una respuesta de una petición que se canceló con refresh(), el paquete
@@ -81,6 +86,9 @@ class _ExercisePickerScreenState extends State<ExercisePickerScreen> {
   @override
   void dispose() {
     _debounce?.cancel();
+    _notFoundTimer?.cancel();
+    // Si se cierra el selector antes de los 2 segundos, la búsqueda cuenta igual
+    _sendNotFound();
     _pagingController.dispose();
     super.dispose();
   }
@@ -93,9 +101,30 @@ class _ExercisePickerScreenState extends State<ExercisePickerScreen> {
     final result = await WorkoutService.exercises(auth, page: page, search: _search, category: _category);
 
     // Si mientras tanto se empezó otra búsqueda, esta respuesta ya no vale y no toca _hasNextPage
-    if (requestId == _requestId) _hasNextPage = result.hasNextPage;
+    if (requestId == _requestId) {
+      _hasNextPage = result.hasNextPage;
+      // Con una categoría elegida no se apunta: el ejercicio puede estar en otra
+      if (page == 1 && result.exercises.isEmpty && _search.isNotEmpty && _category == null) _waitNotFound();
+    }
 
     return result.exercises;
+  }
+
+  // Espera 2 segundos sin que se escriba nada más, para apuntar "hip thrust" y no "hip th"
+  void _waitNotFound() {
+    if (!mounted) return;
+    _notFound = _search;
+    _notFoundTimer?.cancel();
+    _notFoundTimer = Timer(const Duration(seconds: 2), _sendNotFound);
+  }
+
+  void _sendNotFound() {
+    final search = _notFound;
+    _notFound = null;
+    // La misma búsqueda seguida (por ejemplo, al quitar una categoría) no se apunta otra vez
+    if (search == null || search == _lastNotFound) return;
+    _lastNotFound = search;
+    UsageTracker.instance.exerciseNotFound(search);
   }
 
   // Empieza una búsqueda nueva: vuelve a la primera página y deja de esperar a las respuestas anteriores
@@ -117,6 +146,8 @@ class _ExercisePickerScreenState extends State<ExercisePickerScreen> {
   // Busca cuando el usuario deja de escribir, para no llamar a la API con cada letra
   void _onSearchChanged(String text) {
     _debounce?.cancel();
+    _notFoundTimer?.cancel();
+    _notFound = null;
     _debounce = Timer(const Duration(milliseconds: 400), () {
       _search = text.trim();
       _restart();

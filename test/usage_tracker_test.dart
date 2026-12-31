@@ -5,7 +5,9 @@ import 'package:app_spotter/models/user.dart';
 import 'package:app_spotter/providers/auth_provider.dart';
 import 'package:app_spotter/providers/theme_provider.dart';
 import 'package:app_spotter/providers/usage_provider.dart';
+import 'package:app_spotter/screens/exercise_picker_screen.dart';
 import 'package:app_spotter/screens/home_screen.dart';
+import 'package:app_spotter/services/http_client.dart' show ApiException;
 import 'package:app_spotter/services/usage_tracker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -18,7 +20,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'nav_bar_helpers.dart';
 
-// Las pantallas que se mandan a Matomo, con el paquete de verdad y un servidor falso
+// Las pantallas y las búsquedas sin resultados que se mandan a Matomo, con el paquete de verdad y un servidor falso
 void main() {
   late MatomoTracker matomo;
   // Lo que ha llegado al Matomo falso, un mapa por pantalla
@@ -36,7 +38,8 @@ void main() {
       matomo: matomo,
       client: MockClient((request) async {
         if (matomoDown) throw http.ClientException('Matomo no responde');
-        expect(request.url.toString(), 'http://matomo.test/matomo.php');
+        // expectSync porque esto se ejecuta mientras el test avanza el reloj
+        expectSync(request.url.toString(), 'http://matomo.test/matomo.php');
         final requests = (jsonDecode(request.body) as Map<String, dynamic>)['requests'] as List;
         received.addAll(requests.map((r) => Uri.parse(r as String).queryParameters));
         return http.Response('', 200);
@@ -203,5 +206,115 @@ void main() {
     await send(tester);
 
     expect(received, isEmpty);
+  });
+
+  group('buscar un ejercicio', () {
+    // Abre el selector con un catálogo que solo tiene Sentadilla, en la categoría Pierna
+    Future<void> openPicker(WidgetTester tester, {bool share = true, bool offline = false}) async {
+      final squat = {'_id': 'e1', 'name': 'Sentadilla', 'category': 'LEGS'};
+      final auth = AuthProvider(
+        httpRequest: (path, {method = 'GET', body, token}) async {
+          final query = Uri.parse(path).queryParameters;
+          final search = query['search'] ?? '';
+          if (offline && search.isNotEmpty) throw ApiException('sin conexión', 0);
+          final found = 'sentadilla'.contains(search) && (query['category'] ?? 'LEGS') == 'LEGS';
+          return {
+            'exercises': found ? [squat] : <dynamic>[],
+            'pagination': {'hasNextPage': false},
+          };
+        },
+      );
+      addTearDown(auth.dispose);
+      await UsageTracker.instance.setSharing(share);
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider<AuthProvider>.value(value: auth, child: const MaterialApp(home: ExercisePickerScreen())),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    // Escribe y espera a que el buscador pregunte a la API (400 ms)
+    Future<void> type(WidgetTester tester, String text) async {
+      await tester.enterText(find.byType(TextField), text);
+      await tester.pump(const Duration(milliseconds: 450));
+      await tester.pumpAndSettle();
+    }
+
+    List<Map<String, String>> searches() => received.where((r) => r.containsKey('search')).toList();
+
+    testWidgets('si no sale ninguno se manda la búsqueda con 0 resultados', (tester) async {
+      await openPicker(tester);
+      await type(tester, 'hip thrust');
+      await send(tester);
+
+      expect(searches(), hasLength(1));
+      expect(searches().single['search'], 'hip thrust');
+      expect(searches().single['search_count'], '0');
+    });
+
+    testWidgets('si salen ejercicios no se manda', (tester) async {
+      await openPicker(tester);
+      await type(tester, 'sentadilla');
+      await send(tester);
+
+      expect(find.text('Sentadilla'), findsOneWidget);
+      expect(searches(), isEmpty);
+    });
+
+    testWidgets('aunque se pare a media palabra, solo se manda la búsqueda completa', (tester) async {
+      await openPicker(tester);
+      await type(tester, 'hi');
+      await tester.pump(const Duration(seconds: 1));
+      await type(tester, 'hip th');
+      await tester.pump(const Duration(seconds: 1));
+      await type(tester, 'hip thrust');
+      await send(tester);
+
+      expect(searches().map((s) => s['search']), ['hip thrust']);
+    });
+
+    testWidgets('si la búsqueda falla se ve el error y no se manda', (tester) async {
+      await openPicker(tester, offline: true);
+      await type(tester, 'hip thrust');
+      await send(tester);
+
+      expect(find.textContaining('sin conexión'), findsOneWidget);
+      expect(searches(), isEmpty);
+    });
+
+    testWidgets('sin permiso no se manda nada', (tester) async {
+      await openPicker(tester, share: false);
+      await type(tester, 'hip thrust');
+      await send(tester);
+
+      expect(received, isEmpty);
+    });
+
+    testWidgets('con una categoría elegida no se manda, y al quitarla se manda una sola vez', (tester) async {
+      await openPicker(tester);
+      await tester.tap(find.text('Espalda'));
+      await tester.pumpAndSettle();
+      await type(tester, 'sentadilla');
+      await tester.pump(const Duration(seconds: 3));
+      await type(tester, 'hip thrust');
+      await tester.pump(const Duration(seconds: 3));
+      for (final chip in ['Todos', 'Espalda', 'Todos']) {
+        await tester.tap(find.text(chip));
+        await tester.pumpAndSettle();
+        await tester.pump(const Duration(seconds: 3));
+      }
+      await send(tester);
+
+      expect(searches().map((s) => s['search']), ['hip thrust']);
+    });
+
+    testWidgets('si se cierra el selector enseguida, la búsqueda cuenta igual', (tester) async {
+      await openPicker(tester);
+      await type(tester, 'hip thrust');
+      await tester.pumpWidget(const SizedBox());
+      await send(tester);
+
+      expect(searches().map((s) => s['search']), ['hip thrust']);
+    });
   });
 }
