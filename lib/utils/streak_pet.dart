@@ -57,13 +57,13 @@ const petSpeciesNames = {
   PetSpecies.perro: 'Perro',
   PetSpecies.gato: 'Gato',
   PetSpecies.tigre: 'Tigre',
-  PetSpecies.zorro: 'Zorro',
+  PetSpecies.zorro: 'Fénec',
   PetSpecies.lobo: 'Lobo',
   PetSpecies.conejo: 'Conejo',
   PetSpecies.leon: 'León',
   PetSpecies.elefante: 'Elefante',
   PetSpecies.jirafa: 'Jirafa',
-  PetSpecies.mono: 'Mono',
+  PetSpecies.mono: 'Gorila',
   PetSpecies.rana: 'Rana',
   PetSpecies.tortuga: 'Tortuga',
   PetSpecies.buho: 'Búho',
@@ -82,39 +82,67 @@ const petSpeciesNames = {
   PetSpecies.mapache: 'Mapache',
 };
 
+// Cómo entrena cada una
 const petSpeciesDescriptions = {
-  PetSpecies.osi: 'Osito de gimnasio',
-  PetSpecies.zori: 'Zorrito ágil',
-  PetSpecies.michi: 'Gatito fuerte',
-  PetSpecies.dragon: 'Dragón valiente',
-  PetSpecies.panda: 'Panda tranquilo',
-  PetSpecies.perro: 'Perro alegre',
-  PetSpecies.gato: 'Gato elegante',
-  PetSpecies.tigre: 'Tigre veloz',
-  PetSpecies.zorro: 'Zorro listo',
-  PetSpecies.lobo: 'Lobo alerta',
-  PetSpecies.conejo: 'Conejo saltarín',
-  PetSpecies.leon: 'León valiente',
-  PetSpecies.elefante: 'Elefante fuerte',
-  PetSpecies.jirafa: 'Jirafa curiosa',
-  PetSpecies.mono: 'Mono travieso',
-  PetSpecies.rana: 'Rana saltarina',
-  PetSpecies.tortuga: 'Tortuga serena',
-  PetSpecies.buho: 'Búho sabio',
-  PetSpecies.pinguino: 'Pingüino simpático',
-  PetSpecies.ballena: 'Ballena gigante',
-  PetSpecies.delfin: 'Delfín juguetón',
-  PetSpecies.pulpo: 'Pulpo curioso',
-  PetSpecies.abeja: 'Abeja incansable',
-  PetSpecies.mariposa: 'Mariposa ligera',
-  PetSpecies.dinosaurio: 'Dinosaurio fortachón',
-  PetSpecies.unicornio: 'Unicornio mágico',
-  PetSpecies.koala: 'Koala mimoso',
-  PetSpecies.hipopotamo: 'Hipopótamo dormilón',
-  PetSpecies.canguro: 'Canguro animoso',
-  PetSpecies.erizo: 'Erizo espinoso',
-  PetSpecies.mapache: 'Mapache pillo',
+  PetSpecies.osi: 'Bruto y buenazo',
+  PetSpecies.zori: 'Siempre tiene un plan',
+  PetSpecies.michi: 'Viene, cumple y se va',
+  PetSpecies.dragon: 'Calienta echando fuego',
+  PetSpecies.panda: 'Entrena por la merienda',
+  PetSpecies.perro: 'Se apunta a todo',
+  PetSpecies.gato: 'A su aire',
+  PetSpecies.tigre: 'Siempre una más',
+  PetSpecies.zorro: 'Lo oye todo',
+  PetSpecies.lobo: 'No falla un día',
+  PetSpecies.conejo: 'Puro nervio',
+  PetSpecies.leon: 'Se mira en todos los espejos',
+  PetSpecies.elefante: 'No olvida una marca',
+  PetSpecies.jirafa: 'Estira antes y después',
+  PetSpecies.mono: 'Vive en la barra',
+  PetSpecies.rana: 'Hoy toca pierna',
+  PetSpecies.tortuga: 'Sin prisa, sin pausa',
+  PetSpecies.buho: 'Entrena de noche',
+  PetSpecies.pinguino: 'Haga frío o calor',
+  PetSpecies.ballena: 'Respira y empuja',
+  PetSpecies.delfin: 'Viene a pasarlo bien',
+  PetSpecies.pulpo: 'Ocho series a la vez',
+  PetSpecies.abeja: 'Poquito cada día',
+  PetSpecies.mariposa: 'Cada semana, distinta',
+  PetSpecies.dinosaurio: 'De la vieja escuela',
+  PetSpecies.unicornio: 'Con purpurina',
+  PetSpecies.koala: 'Le cuesta arrancar',
+  PetSpecies.hipopotamo: 'Pocas palabras, muchos kilos',
+  PetSpecies.canguro: 'Boxea y salta',
+  PetSpecies.erizo: 'Duro por fuera',
+  PetSpecies.mapache: 'Entrena a escondidas',
 };
+
+// Las tres familias, para que cada cual encuentre una con la que identificarse
+enum PetFamily { cute, strong, bold }
+
+const petFamilyNames = {
+  PetFamily.cute: 'Monas',
+  PetFamily.strong: 'Fuertes',
+  PetFamily.bold: 'Con carácter',
+};
+
+// Quién va en cada familia, en el orden en que se enseñan
+const petFamilies = {
+  PetFamily.cute: [
+    PetSpecies.conejo, PetSpecies.jirafa, PetSpecies.gato, PetSpecies.zorro, PetSpecies.panda,
+    PetSpecies.koala, PetSpecies.pinguino, PetSpecies.unicornio, PetSpecies.mariposa, PetSpecies.abeja,
+  ],
+  PetFamily.strong: [
+    PetSpecies.osi, PetSpecies.mono, PetSpecies.elefante, PetSpecies.dinosaurio, PetSpecies.tigre,
+    PetSpecies.leon, PetSpecies.lobo, PetSpecies.dragon, PetSpecies.hipopotamo, PetSpecies.canguro,
+  ],
+  PetFamily.bold: [
+    PetSpecies.rana, PetSpecies.zori, PetSpecies.michi, PetSpecies.perro, PetSpecies.buho, PetSpecies.erizo,
+    PetSpecies.pulpo, PetSpecies.tortuga, PetSpecies.delfin, PetSpecies.mapache, PetSpecies.ballena,
+  ],
+};
+
+PetFamily petFamily(PetSpecies species) => petFamilies.entries.firstWhere((e) => e.value.contains(species)).key;
 
 // Semanas de racha con las que empieza cada etapa, en el orden de PetStage
 const _stageWeeks = [0, 1, 2, 4, 8];
