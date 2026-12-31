@@ -8,6 +8,7 @@ import 'package:app_spotter/screens/register_screen.dart';
 import 'package:app_spotter/screens/routine_edit_screen.dart';
 import 'package:app_spotter/services/http_client.dart';
 import 'package:app_spotter/widgets/access_field.dart';
+import 'package:app_spotter/widgets/kit/kit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -79,7 +80,8 @@ void main() {
 
   // Pulsa el botón con ese texto (el título de la pantalla puede llamarse igual) y espera a que se repinte
   Future<void> tap(WidgetTester tester, String label) async {
-    final button = find.widgetWithText(FilledButton, label);
+    final metal = find.widgetWithText(MetalButton, label);
+    final button = metal.evaluate().isNotEmpty ? metal : find.widgetWithText(FilledButton, label);
     await tester.ensureVisible(button);
     await tester.tap(button);
     await tester.pumpAndSettle();

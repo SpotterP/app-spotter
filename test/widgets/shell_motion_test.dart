@@ -15,6 +15,7 @@ import 'package:app_spotter/screens/profile_screen.dart';
 import 'package:app_spotter/screens/training_screen.dart';
 import 'package:app_spotter/services/training_draft_store.dart';
 import 'package:app_spotter/theme/app_theme.dart';
+import 'package:app_spotter/widgets/kit/kit.dart';
 import 'package:app_spotter/widgets/access_field.dart';
 import 'package:app_spotter/widgets/spotter_logo.dart';
 import 'package:app_spotter/widgets/state_view.dart';
@@ -425,20 +426,20 @@ void main() {
       await tester.pumpAndSettle();
 
       final switcher = tester.widget<AnimatedSwitcher>(
-        find.descendant(of: find.byType(FilledButton), matching: find.byType(AnimatedSwitcher)),
+        find.ancestor(of: find.byType(MetalButton), matching: find.byType(AnimatedSwitcher)).first,
       );
       expect(switcher.duration, const Duration(milliseconds: 180));
 
       // "Entrar" a un lado y la rueda al otro: hay dos hijos conmutables
-      expect(find.widgetWithText(FilledButton, 'Entrar'), findsOneWidget);
+      expect(find.widgetWithText(MetalButton, 'Entrar'), findsOneWidget);
 
-      await tester.tap(find.widgetWithText(FilledButton, 'Entrar'));
+      await tester.tap(find.widgetWithText(MetalButton, 'Entrar'));
       // Se rellenan los campos y se pulsa de nuevo: la petición queda en vuelo
       final emailBox = find.descendant(of: find.widgetWithText(AccessField, 'Email'), matching: find.byType(TextFormField));
       await tester.enterText(emailBox, 'ana@example.com');
       final passBox = find.descendant(of: find.widgetWithText(AccessField, 'Contraseña'), matching: find.byType(TextFormField));
       await tester.enterText(passBox, 'secreta');
-      await tester.tap(find.widgetWithText(FilledButton, 'Entrar'));
+      await tester.tap(find.widgetWithText(MetalButton, 'Entrar'));
       // Un cuadro a mitad de la conmutación: la etiqueta se desvanece, aún no todo
       await tester.pump(const Duration(milliseconds: 60));
       final fadingOpacity = midTransitionWidgets(tester)
@@ -459,7 +460,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 250));
       await tester.pump(const Duration(milliseconds: 250));
-      expect(find.widgetWithText(FilledButton, 'Entrar'), findsOneWidget);
+      expect(find.widgetWithText(MetalButton, 'Entrar'), findsOneWidget);
       expect(find.text(auth.error!), findsOneWidget);
     });
 
@@ -504,7 +505,7 @@ void main() {
       await pumpLogin(tester, textScale: 1.3);
       await tester.pumpAndSettle();
 
-      expect(find.widgetWithText(FilledButton, 'Entrar'), findsOneWidget);
+      expect(find.widgetWithText(MetalButton, 'Entrar'), findsOneWidget);
       expect(tester.widget<Opacity>(find.ancestor(of: find.byType(SpotterLogo), matching: find.byType(Opacity)).first).opacity, 1.0);
     });
   });

@@ -6,6 +6,7 @@ import 'package:regex_ui/regex_ui.dart';
 import '../providers/auth_provider.dart';
 import '../utils/reset_token.dart';
 import '../widgets/access_field.dart';
+import '../widgets/kit/kit.dart';
 import '../widgets/spotter_logo.dart';
 import '../widgets/chrome_scaffold.dart';
 
@@ -77,17 +78,21 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
   @override
   Widget build(BuildContext context) {
     return ChromeScaffold(
-      appBar: AppBar(title: const Text('Contraseña nueva')),
+      // Solo la flecha para volver: el título va dentro, con el logo
+      appBar: AppBar(),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
           child: Form(
             key: _formKey,
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const SpotterLogo(height: 44),
+                const Center(child: SpotterLogo(height: 44)),
                 const SizedBox(height: 24),
-                const Text('Pega el código (o el enlace) del correo y elige tu contraseña nueva.'),
+                Text('CONTRASEÑA NUEVA', semanticsLabel: 'Contraseña nueva', textAlign: TextAlign.center, style: displayStyle(context, size: 28, height: 1.1)),
+                const SizedBox(height: 12),
+                const Text('Pega el código (o el enlace) del correo y elige tu contraseña nueva.', textAlign: TextAlign.center),
                 const SizedBox(height: 24),
                 AccessField(
                   label: 'Código del correo',
@@ -121,21 +126,9 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                   obscureText: true,
                   validator: RegexModel.validator([RegexModel.sameAs(_passwordController, title: 'Las contraseñas no coinciden')]),
                 ),
-                if (_error != null) ...[
-                  const SizedBox(height: 16),
-                  Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error), textAlign: TextAlign.center),
-                ],
+                if (_error != null) ...[const SizedBox(height: 16), FormMessage(_error!)],
                 const SizedBox(height: 24),
-                SizedBox(
-                  width: double.infinity,
-                  height: 48,
-                  child: FilledButton(
-                    onPressed: _saving ? null : _save,
-                    child: _saving
-                        ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                        : const Text('Cambiar contraseña'),
-                  ),
-                ),
+                MetalButton(label: 'Cambiar contraseña', kind: MetalButtonKind.gold, busy: _saving, onPressed: _save),
               ],
             ),
           ),
