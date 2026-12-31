@@ -30,8 +30,10 @@ class MascotIllustration extends StatefulWidget {
   final bool animate;
   final String? semanticLabel;
   final MascotMood mood;
+  // Cada vez que cambia, salta como si la hubieran tocado
+  final int cheer;
 
-  const MascotIllustration({super.key, required this.species, required this.stage, this.size = 88, this.animate = true, this.semanticLabel, this.mood = MascotMood.alive});
+  const MascotIllustration({super.key, required this.species, required this.stage, this.size = 88, this.animate = true, this.semanticLabel, this.mood = MascotMood.alive, this.cheer = 0});
 
   @override
   State<MascotIllustration> createState() => _MascotIllustrationState();
@@ -63,7 +65,11 @@ class _MascotIllustrationState extends State<MascotIllustration> with SingleTick
     super.didUpdateWidget(old);
     final other = old.species != widget.species || old.stage != widget.stage;
     if (other) _clearPictures();
-    if (other || old.animate != widget.animate || old.mood != widget.mood) _play();
+    if (old.cheer != widget.cheer) {
+      _play(tapped: true);
+    } else if (other || old.animate != widget.animate || old.mood != widget.mood) {
+      _play();
+    }
   }
 
   void _play({bool tapped = false}) {

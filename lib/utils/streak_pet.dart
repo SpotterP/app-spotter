@@ -147,6 +147,8 @@ PetFamily petFamily(PetSpecies species) => petFamilies.entries.firstWhere((e) =>
 // Semanas de racha con las que empieza cada etapa, en el orden de PetStage
 const _stageWeeks = [0, 1, 2, 4, 8];
 
+int stageWeeks(PetStage stage) => _stageWeeks[stage.index];
+
 PetStage petStage(int weeks) => PetStage.values[_stageWeeks.lastIndexWhere((start) => weeks >= start).clamp(0, 4)];
 
 // null cuando ya está en la última etapa
