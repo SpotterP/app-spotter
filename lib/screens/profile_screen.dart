@@ -32,6 +32,7 @@ import 'friends_screen.dart';
 import 'my_sessions_screen.dart';
 import 'onboarding_screen.dart';
 import 'profile_edit_screen.dart';
+import 'supplements_screen.dart';
 import '../widgets/chrome_card.dart';
 import '../widgets/chrome_scaffold.dart';
 
@@ -370,6 +371,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
           _sectionTitle('PREFERENCIAS'),
           // Avisar los días que hay rutina
           ReminderCard(service: _reminders, loadWorkouts: () => WorkoutService.myWorkouts(context.read<AuthProvider>())),
+          const SizedBox(height: 8),
+          // Suplementos del usuario con su hora diaria de recordatorio
+          ChromeCard(
+            child: ListTile(
+              leading: const Icon(Icons.medication_outlined),
+              title: const Text('Suplementos', style: TextStyle(fontWeight: FontWeight.bold)),
+              subtitle: const Text('Apunta lo que tomas y su hora de recordatorio'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SupplementsScreen())),
+            ),
+          ),
           const SizedBox(height: 8),
           // Elegir el tema de la app: claro, oscuro o el mismo que tenga el móvil
           ChromeCard(
