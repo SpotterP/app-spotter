@@ -19,9 +19,9 @@ class MeasuresTab extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const BodyWeightCard(),
-        const SizedBox(height: 16),
+        const SizedBox(height: 8),
         const BodyMeasurementsCard(),
-        const SizedBox(height: 16),
+        const SizedBox(height: 8),
         // Hace falta la cámara y el flash del móvil: en el navegador no sale
         if (!kIsWeb)
           KitRow(
