@@ -30,6 +30,17 @@ class Environment {
   static String get spotifyClientId => spotifyClientIdOverride ?? _envSpotifyClientId;
   static String get spotifyRedirectUri => spotifyRedirectUriOverride ?? _envSpotifyRedirectUri;
 
+  // Matomo, para las estadísticas de uso. Sin MATOMO_URL no se manda nada:
+  // flutter run --dart-define=MATOMO_URL=http://10.0.2.2:8080 --dart-define=MATOMO_SITE_ID=1
+  static const String _envMatomoUrl = String.fromEnvironment('MATOMO_URL');
+  static const String _envMatomoSiteId = String.fromEnvironment('MATOMO_SITE_ID');
+
+  @visibleForTesting
+  static String? matomoUrlOverride;
+
+  static String get matomoUrl => normalizeUrl(matomoUrlOverride ?? _envMatomoUrl);
+  static String get matomoSiteId => _envMatomoSiteId.isEmpty ? '1' : _envMatomoSiteId;
+
   @visibleForTesting
   static bool? keycloakEnabledOverride;
 

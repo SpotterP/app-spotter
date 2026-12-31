@@ -4,6 +4,7 @@ import 'package:flutter_rating_bar/flutter_rating_bar.dart';
 import '../models/period_muscles.dart';
 import '../models/soreness.dart';
 import '../models/training.dart';
+import '../services/usage_tracker.dart';
 import '../theme/app_colors.dart';
 import '../widgets/odometer_text.dart';
 import '../widgets/session_detail_stats.dart';
@@ -63,6 +64,12 @@ class _SessionSummaryScreenState extends State<SessionSummaryScreen> {
   int? _rating;
   // El nivel de molestia de cada grupo. Lo que no se toca es 0 (ninguna)
   final _soreness = <String, int>{};
+
+  @override
+  void initState() {
+    super.initState();
+    UsageTracker.instance.screen('Resumen del entreno');
+  }
 
   @override
   void dispose() {

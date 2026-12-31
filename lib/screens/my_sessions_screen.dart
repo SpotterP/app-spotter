@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
 import '../services/progress_service.dart';
+import '../services/usage_tracker.dart';
 import '../widgets/session_tile.dart';
 import '../widgets/state_view.dart';
 
@@ -28,6 +29,7 @@ class _MySessionsScreenState extends State<MySessionsScreen> {
   @override
   void initState() {
     super.initState();
+    UsageTracker.instance.screen('Mis entrenos');
     _scroll.addListener(_onScroll);
     _loadMore();
   }

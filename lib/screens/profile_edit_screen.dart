@@ -3,6 +3,7 @@ import 'package:form_builder_validators/form_builder_validators.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
+import '../services/usage_tracker.dart';
 import '../utils/calorie_goal.dart';
 import '../utils/weekly_goal.dart';
 import '../utils/weight_input.dart';
@@ -35,6 +36,12 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
 
   bool _saving = false;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    UsageTracker.instance.screen('Editar perfil');
+  }
 
   @override
   void dispose() {

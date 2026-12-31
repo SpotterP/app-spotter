@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../services/usage_tracker.dart';
 import '../widgets/training_bar.dart';
 import 'meals_screen.dart';
 import 'plan_screen.dart';
@@ -19,6 +20,8 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   // Pestaña que se está viendo (0 = Entrenar, 1 = Plan, 2 = Progreso, 3 = Comidas, 4 = Perfil)
   int _index = 0;
+  // El nombre con el que se apunta cada pestaña en las estadísticas de uso
+  static const _tabNames = ['Entrenar', 'Plan', 'Progreso', 'Comidas', 'Perfil'];
   // Contadores de recarga de cada pestaña. Solo suben cuando otra pestaña ha cambiado
   // datos de verdad (rutinas, entrenos terminados, comidas), nunca al tocar la barra:
   // cambiar de pestaña es instantáneo y sin peticiones de más. Al subir, la pestaña
@@ -26,6 +29,20 @@ class _HomeScreenState extends State<HomeScreen> {
   int _trainingReload = 0;
   int _planReload = 0;
   int _profileReload = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    UsageTracker.instance.screen(_tabNames[_index]);
+  }
+
+  // Las cinco pestañas están siempre vivas, así que se apuntan aquí, al cambiar, y no en cada pantalla.
+  // Tocar la pestaña que ya se está viendo no cuenta
+  void _openTab(int index) {
+    if (index == _index) return;
+    setState(() => _index = index);
+    UsageTracker.instance.screen(_tabNames[index]);
+  }
 
   // El contenido de cada pestaña se construye en cada pintado (las cinco pestañas
   // vivas a la vez): el IndexedStack nunca se desmonta, así que su estado sobrevive
@@ -35,7 +52,7 @@ class _HomeScreenState extends State<HomeScreen> {
     TrainingScreen(
       reload: _trainingReload,
       // "Ver plan" de Entrenar: lo mismo que tocar Plan en la barra de abajo
-      onOpenPlan: () => setState(() => _index = 1),
+      onOpenPlan: () => _openTab(1),
       // Si aquí se crean o cambian rutinas, Plan se entera y se refresca en silencio
       onWorkoutsChanged: () => setState(() => _planReload++),
       // Un entreno terminado cambia los días entrenados (Plan) y las cifras (Perfil)
@@ -141,7 +158,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: NavigationBar(
                   height: 62,
                   selectedIndex: _index,
-                  onDestinationSelected: (i) => setState(() => _index = i),
+                  onDestinationSelected: _openTab,
                   destinations: const [
                     NavigationDestination(icon: Icon(Icons.fitness_center_outlined), selectedIcon: Icon(Icons.fitness_center), label: 'Entrenar', tooltip: 'Entrenar: lo que toca hoy'),
                     NavigationDestination(icon: Icon(Icons.calendar_month_outlined), selectedIcon: Icon(Icons.calendar_month), label: 'Plan', tooltip: 'Plan: rutinas y calendario'),

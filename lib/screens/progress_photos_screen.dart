@@ -9,6 +9,7 @@ import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
 import '../services/progress_photo_picker.dart';
 import '../services/progress_photo_service.dart';
+import '../services/usage_tracker.dart';
 import '../widgets/state_view.dart';
 import 'progress_photo_compare_screen.dart';
 
@@ -38,6 +39,7 @@ class _ProgressPhotosScreenState extends State<ProgressPhotosScreen> {
   @override
   void initState() {
     super.initState();
+    UsageTracker.instance.screen('Fotos de progreso');
     _load();
   }
 
@@ -101,6 +103,7 @@ class _ProgressPhotosScreenState extends State<ProgressPhotosScreen> {
     if (chosen.length != 2) return;
     chosen.sort((a, b) => a.date.compareTo(b.date));
 
+    UsageTracker.instance.screen('Comparar fotos');
     Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => ProgressPhotoCompareScreen(
         older: chosen[0],

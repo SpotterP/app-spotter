@@ -9,6 +9,7 @@ import '../providers/auth_provider.dart';
 import '../services/heart_rate_service.dart';
 import '../services/http_client.dart';
 import '../services/pulse_camera.dart';
+import '../services/usage_tracker.dart';
 import '../utils/camera_permission.dart';
 import '../utils/heart_rate_math.dart';
 import '../utils/meal_math.dart';
@@ -60,6 +61,7 @@ class _HeartRateScreenState extends State<HeartRateScreen> with WidgetsBindingOb
   @override
   void initState() {
     super.initState();
+    UsageTracker.instance.screen('Pulsaciones');
     WidgetsBinding.instance.addObserver(this);
     _loadHistory();
   }

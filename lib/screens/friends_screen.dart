@@ -5,6 +5,7 @@ import '../models/friend.dart';
 import '../providers/auth_provider.dart';
 import '../services/friend_service.dart';
 import '../services/http_client.dart';
+import '../services/usage_tracker.dart';
 import '../widgets/friend_request_tile.dart';
 import '../widgets/friend_tile.dart';
 import '../widgets/state_view.dart';
@@ -31,6 +32,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
   @override
   void initState() {
     super.initState();
+    UsageTracker.instance.screen('Amigos');
     _load();
   }
 

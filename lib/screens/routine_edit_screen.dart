@@ -7,6 +7,7 @@ import '../models/body_muscles.dart';
 import '../models/workout.dart';
 import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
+import '../services/usage_tracker.dart';
 import '../services/workout_service.dart';
 import '../theme/app_colors.dart';
 import '../utils/supersets.dart';
@@ -50,6 +51,7 @@ class _RoutineEditScreenState extends State<RoutineEditScreen> {
   @override
   void initState() {
     super.initState();
+    UsageTracker.instance.screen('Editar rutina');
     _load();
   }
 

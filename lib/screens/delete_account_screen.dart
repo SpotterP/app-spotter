@@ -3,6 +3,7 @@ import 'package:form_builder_validators/form_builder_validators.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
+import '../services/usage_tracker.dart';
 
 // Pantalla para borrar la cuenta (DELETE /users/me). Pide la contraseña y luego una confirmación más,
 // para no borrarla sin querer. Si va bien, el servidor cierra todas las sesiones y la app vuelve al login con un aviso.
@@ -24,6 +25,12 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
 
   // Cualquier otro error de la API (sin conexión, único administrador...)
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    UsageTracker.instance.screen('Borrar mi cuenta');
+  }
 
   @override
   void dispose() {

@@ -7,6 +7,7 @@ import 'package:skeletonizer/skeletonizer.dart';
 
 import '../models/workout.dart';
 import '../providers/auth_provider.dart';
+import '../services/usage_tracker.dart';
 import '../services/workout_service.dart';
 import 'exercise_photo_sheet.dart';
 import '../widgets/exercise_media.dart';
@@ -69,6 +70,12 @@ class _ExercisePickerScreenState extends State<ExercisePickerScreen> {
     getNextPageKey: (state) => _hasNextPage ? state.nextIntPageKey : null,
     fetchPage: _fetchPage,
   );
+
+  @override
+  void initState() {
+    super.initState();
+    UsageTracker.instance.screen('Añadir ejercicio');
+  }
 
   @override
   void dispose() {

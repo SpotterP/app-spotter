@@ -5,6 +5,7 @@ import 'package:skeletonizer/skeletonizer.dart';
 import '../models/workout.dart';
 import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
+import '../services/usage_tracker.dart';
 import '../services/workout_service.dart';
 
 // Plantillas de mentira. Solo sirven para dibujar el esqueleto mientras llegan las de verdad
@@ -41,6 +42,7 @@ class _TemplatePickerScreenState extends State<TemplatePickerScreen> {
   @override
   void initState() {
     super.initState();
+    UsageTracker.instance.screen('Plantillas');
     _load();
   }
 

@@ -8,6 +8,7 @@ import '../models/meal_estimate.dart';
 import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
 import '../services/meal_service.dart';
+import '../services/usage_tracker.dart';
 import '../utils/meal_math.dart';
 import '../widgets/meal_slot_card.dart';
 import '../widgets/state_view.dart';
@@ -70,6 +71,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
   @override
   void initState() {
     super.initState();
+    UsageTracker.instance.screen('Apuntar comida');
     _habituals = widget.habituals;
     if (_habituals.isEmpty) _loadHabituals();
   }
