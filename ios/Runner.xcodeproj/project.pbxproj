@@ -21,6 +21,7 @@
 		5E771D9A00000000000000A3 /* SpotterWidgetsBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E771D9A00000000000000B2 /* SpotterWidgetsBundle.swift */; };
 		5E771D9A00000000000000A4 /* WorkoutLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E771D9A00000000000000B3 /* WorkoutLiveActivity.swift */; };
 		5E771D9A00000000000000A5 /* SpotterWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 5E771D9A00000000000000B5 /* SpotterWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		5E771D9A00000000000000A6 /* HomeWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E771D9A00000000000000B6 /* HomeWidget.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -88,6 +89,8 @@
 		5E771D9A00000000000000B3 /* WorkoutLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutLiveActivity.swift; sourceTree = "<group>"; };
 		5E771D9A00000000000000B4 /* SpotterWidgets Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		5E771D9A00000000000000B5 /* SpotterWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = SpotterWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		5E771D9A00000000000000B6 /* HomeWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeWidget.swift; sourceTree = "<group>"; };
+		5E771D9A00000000000000B7 /* SpotterWidgets.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = SpotterWidgets.entitlements; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -173,7 +176,9 @@
 			children = (
 				5E771D9A00000000000000B2 /* SpotterWidgetsBundle.swift */,
 				5E771D9A00000000000000B3 /* WorkoutLiveActivity.swift */,
+				5E771D9A00000000000000B6 /* HomeWidget.swift */,
 				5E771D9A00000000000000B4 /* SpotterWidgets Info.plist */,
+				5E771D9A00000000000000B7 /* SpotterWidgets.entitlements */,
 			);
 			path = SpotterWidgets;
 			sourceTree = "<group>";
@@ -375,6 +380,7 @@
 				5E771D9A00000000000000A2 /* WorkoutActivityAttributes.swift in Sources */,
 				5E771D9A00000000000000A3 /* SpotterWidgetsBundle.swift in Sources */,
 				5E771D9A00000000000000A4 /* WorkoutLiveActivity.swift in Sources */,
+				5E771D9A00000000000000A6 /* HomeWidget.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -696,6 +702,7 @@
 		5E771D9A00000000000000F6 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = SpotterWidgets/SpotterWidgets.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				INFOPLIST_FILE = SpotterWidgets/Info.plist;
@@ -717,6 +724,7 @@
 		5E771D9A00000000000000F7 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = SpotterWidgets/SpotterWidgets.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				INFOPLIST_FILE = SpotterWidgets/Info.plist;
@@ -738,6 +746,7 @@
 		5E771D9A00000000000000F8 /* Profile */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = SpotterWidgets/SpotterWidgets.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				INFOPLIST_FILE = SpotterWidgets/Info.plist;

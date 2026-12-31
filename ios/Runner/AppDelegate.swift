@@ -2,6 +2,7 @@ import ActivityKit
 import Flutter
 import UIKit
 import UserNotifications
+import WidgetKit
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
@@ -26,6 +27,14 @@ import UserNotifications
     workoutLockChannel.setMethodCallHandler { call, result in
       AppDelegate.handleWorkoutLock(call, result: result)
     }
+    // Canal del widget de la pantalla de inicio: Dart publica aquí la rutina de hoy o el entreno en curso
+    let homeWidgetChannel = FlutterMethodChannel(
+      name: "spotter/home_widget",
+      binaryMessenger: engineBridge.applicationRegistrar.messenger()
+    )
+    homeWidgetChannel.setMethodCallHandler { call, result in
+      AppDelegate.handleHomeWidget(call, result: result)
+    }
   }
 
   // 'update' con el estado del entreno (arranca o actualiza la Live Activity) y 'clear' para quitarla
@@ -41,6 +50,36 @@ import UserNotifications
       result(nil)
     case "clear", "end":
       WorkoutLiveActivityController.shared.clear()
+      result(nil)
+    default:
+      result(FlutterMethodNotImplemented)
+    }
+  }
+
+  // App Group compartido con la extensión SpotterWidgets y clave del JSON del estado del widget
+  private static let homeWidgetAppGroup = "group.com.example.eaSeminari9Flutter"
+  private static let homeWidgetStateKey = "homeWidgetState"
+
+  // 'update' con el estado del widget (la rutina de hoy o el entreno en curso) y 'clear' para borrarlo.
+  // El widget lee el JSON del UserDefaults del App Group y se recargan sus líneas de tiempo al momento.
+  private static func handleHomeWidget(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    let defaults = UserDefaults(suiteName: homeWidgetAppGroup)
+    switch call.method {
+    case "update":
+      let state = (call.arguments as? [String: Any]) ?? [:]
+      if !state.isEmpty, JSONSerialization.isValidJSONObject(state),
+         let data = try? JSONSerialization.data(withJSONObject: state),
+         let json = String(data: data, encoding: .utf8) {
+        defaults?.set(json, forKey: homeWidgetStateKey)
+      } else {
+        // Sin estado o mal formado: se borra el anterior para no enseñar un entreno viejo
+        defaults?.removeObject(forKey: homeWidgetStateKey)
+      }
+      WidgetCenter.shared.reloadAllTimelines()
+      result(nil)
+    case "clear":
+      defaults?.removeObject(forKey: homeWidgetStateKey)
+      WidgetCenter.shared.reloadAllTimelines()
       result(nil)
     default:
       result(FlutterMethodNotImplemented)
