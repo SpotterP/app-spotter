@@ -296,7 +296,7 @@ void main() {
       }
 
       // Solo el elegido lleva la marca de check
-      expect(find.byIcon(Icons.check_circle), findsOneWidget);
+      expect(find.byIcon(Icons.check), findsOneWidget);
       handle.dispose();
     });
 
@@ -456,7 +456,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Tema visual'), findsOneWidget);
+      expect(find.text('Aspecto'), findsOneWidget);
       await tester.tap(find.text('Océano'));
       await tester.pumpAndSettle();
       expect(theme.visualTheme, VisualTheme.oceano);
