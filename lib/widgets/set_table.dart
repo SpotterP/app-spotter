@@ -1,8 +1,10 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../models/progress.dart';
 import '../models/training.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_palette.dart';
 import 'numeric_keypad.dart';
 
 // Las letras que salen en la casilla de la serie según su tipo. Una serie normal enseña su número
@@ -19,20 +21,23 @@ class _SetRow {
   final TextEditingController weight;
   final TextEditingController reps;
   String type;
+  int? rpe;
   ActiveSet? saved;
 
   _SetRow({this.saved})
       : weight = TextEditingController(text: saved == null ? '' : formatWeight(saved.weight)),
         reps = TextEditingController(text: saved?.reps.toString() ?? ''),
-        type = saved?.type ?? 'NORMAL';
+        type = saved?.type ?? 'NORMAL',
+        rpe = saved?.rpe;
 
   _SetRow.from(TableRowData data)
       : weight = TextEditingController(text: data.weight),
         reps = TextEditingController(text: data.reps),
         type = data.type,
+        rpe = data.rpe,
         saved = data.saved;
 
-  TableRowData get data => (weight: weight.text, reps: reps.text, type: type, saved: saved);
+  TableRowData get data => (weight: weight.text, reps: reps.text, type: type, rpe: rpe, saved: saved);
 
   void dispose() {
     weight.dispose();
@@ -112,6 +117,16 @@ class _SetTableState extends State<SetTable> with AutomaticKeepAliveClientMixin 
     return weight == null || weight < 0 ? null : weight;
   }
 
+  // El último peso escrito en una fila de arriba (la más cercana con kg anotado).
+  // Es la base del ±2,5 en un campo kg vacío; lo gris de "Anterior" no cuenta
+  double? _lastWeightBefore(int i) {
+    for (var j = i - 1; j >= 0; j--) {
+      final weight = _parseWeight(_rows[j].weight.text);
+      if (weight != null) return weight;
+    }
+    return null;
+  }
+
   int? _parseReps(String text) {
     final reps = int.tryParse(text.trim());
     return reps == null || reps < 1 ? null : reps;
@@ -143,7 +158,7 @@ class _SetTableState extends State<SetTable> with AutomaticKeepAliveClientMixin 
     final weight = row.weight.text.trim().isEmpty ? _weightHint(i) : _parseWeight(row.weight.text);
     final reps = row.reps.text.trim().isEmpty ? _repsHint(i) : _parseReps(row.reps.text);
     if (weight == null || reps == null) return null;
-    return ActiveSet(reps: reps, weight: weight, type: row.type);
+    return ActiveSet(reps: reps, weight: weight, type: row.type, rpe: row.rpe);
   }
 
   // Deja en el ejercicio las filas marcadas, en el orden de la tabla
@@ -181,6 +196,9 @@ class _SetTableState extends State<SetTable> with AutomaticKeepAliveClientMixin 
       _error = null;
       _sync();
     });
+    // Al marcar la serie se cierra el teclado para dejar visible el temporizador y el resto de series
+    _setKeypad(null);
+    FocusManager.instance.primaryFocus?.unfocus();
     widget.onSetDone();
   }
 
@@ -199,7 +217,7 @@ class _SetTableState extends State<SetTable> with AutomaticKeepAliveClientMixin 
     if (changed != null) widget.onChanged();
   }
 
-  // El menú de la casilla de la serie: elegir su tipo o quitarla
+  // El menú de la casilla de la serie: elegir su tipo, su RPE o quitarla
   Future<void> _openSetMenu(int i) async {
     final row = _rows[i];
 
@@ -218,6 +236,26 @@ class _SetTableState extends State<SetTable> with AutomaticKeepAliveClientMixin 
                   trailing: row.type == type.key ? const Icon(Icons.check) : null,
                   onTap: () => Navigator.of(sheetContext).pop(type.key),
                 ),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: Align(alignment: Alignment.centerLeft, child: Text('Esfuerzo (RPE), de 1 a 10')),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Wrap(
+                  spacing: 6,
+                  children: [
+                    for (var rpe = 1; rpe <= 10; rpe++)
+                      ChoiceChip(
+                        key: ValueKey('rpe-$rpe'),
+                        label: Text('$rpe'),
+                        selected: row.rpe == rpe,
+                        // Pulsar el que ya está elegido lo quita
+                        onSelected: (_) => Navigator.of(sheetContext).pop(row.rpe == rpe ? 'RPE:' : 'RPE:$rpe'),
+                      ),
+                  ],
+                ),
+              ),
               ListTile(
                 leading: const Icon(Icons.delete_outline),
                 title: const Text('Quitar serie'),
@@ -236,10 +274,14 @@ class _SetTableState extends State<SetTable> with AutomaticKeepAliveClientMixin 
         _rows.remove(row);
         // Se liberan cuando la fila ya no está en pantalla
         WidgetsBinding.instance.addPostFrameCallback((_) => row.dispose());
+      } else if (choice.startsWith('RPE:')) {
+        row.rpe = int.tryParse(choice.substring(4));
+        final saved = row.saved;
+        if (saved != null) row.saved = ActiveSet(reps: saved.reps, weight: saved.weight, type: saved.type, rpe: row.rpe);
       } else {
         row.type = choice;
         final saved = row.saved;
-        if (saved != null) row.saved = ActiveSet(reps: saved.reps, weight: saved.weight, type: choice);
+        if (saved != null) row.saved = ActiveSet(reps: saved.reps, weight: saved.weight, type: choice, rpe: saved.rpe);
       }
       _error = null;
       _sync();
@@ -260,6 +302,7 @@ class _SetTableState extends State<SetTable> with AutomaticKeepAliveClientMixin 
           ? 'Kg de la serie ${rowIndex + 1} · «Siguiente» pasa a reps'
           : 'Reps de la serie ${rowIndex + 1} · «Siguiente» pasa a la siguiente',
       onChanged: () => _onTyped(rowIndex),
+      baseWeight: () => _lastWeightBefore(rowIndex),
       onNext: () {
         if (isKg) {
           _selectField(rowIndex, isKg: false);
@@ -331,15 +374,20 @@ class _SetTableState extends State<SetTable> with AutomaticKeepAliveClientMixin 
     final row = _rows[i];
     final done = row.saved != null;
     final scheme = Theme.of(context).colorScheme;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final success = dark ? AppColors.darkSuccess : AppColors.lightSuccess;
+    final success = context.palette.success;
     final previous = _previous(i);
     final weightHint = _weightHint(i);
+    final reduce = MediaQuery.disableAnimationsOf(context);
 
-    return Container(
+    return AnimatedContainer(
       key: ObjectKey(row),
-      // La fila hecha se tiñe del color de "conseguido"
-      color: done ? success.withValues(alpha: 0.18) : null,
+      // La fila hecha se tiñe del color de "conseguido" con un fundido corto
+      duration: reduce ? Duration.zero : const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+      decoration: BoxDecoration(
+        color: done ? success.withValues(alpha: 0.18) : success.withValues(alpha: 0),
+        borderRadius: BorderRadius.circular(10),
+      ),
       padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(
         children: [
@@ -349,7 +397,14 @@ class _SetTableState extends State<SetTable> with AutomaticKeepAliveClientMixin 
               tooltip: 'Opciones de la serie',
               padding: EdgeInsets.zero,
               onPressed: () => _openSetMenu(i),
-              icon: Text(label, style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: row.type == 'NORMAL' ? scheme.onSurface : scheme.primary)),
+              icon: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(label, style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: row.type == 'NORMAL' ? scheme.onSurface : scheme.primary)),
+                  // Si tiene RPE, sale debajo del número de la serie
+                  if (row.rpe != null) Text('RPE ${row.rpe}', style: TextStyle(fontSize: 9, color: scheme.onSurfaceVariant)),
+                ],
+              ),
             ),
           ),
           Expanded(
@@ -365,16 +420,7 @@ class _SetTableState extends State<SetTable> with AutomaticKeepAliveClientMixin 
           _buildField(const ValueKey('reps'), row.reps, _repsWidth, _repsHint(i)?.toString() ?? '-', false, () => _onTyped(i), () => _selectField(i, isKg: false)),
           SizedBox(
             width: _tickWidth,
-            child: IconButton.filled(
-              tooltip: done ? 'Desmarcar serie' : 'Serie hecha',
-              visualDensity: VisualDensity.compact,
-              onPressed: () => _toggle(i),
-              icon: const Icon(Icons.check, size: 20),
-              style: IconButton.styleFrom(
-                backgroundColor: done ? success : scheme.surfaceContainerHighest,
-                foregroundColor: done ? scheme.surface : scheme.onSurfaceVariant,
-              ),
-            ),
+            child: _SetTickButton(done: done, onPressed: () => _toggle(i)),
           ),
         ],
       ),
@@ -402,6 +448,75 @@ class _SetTableState extends State<SetTable> with AutomaticKeepAliveClientMixin 
           ),
         ),
       ),
+    );
+  }
+}
+
+// El tick de la serie: al marcar o desmarcar da un salto elástico (1.0 -> 1.18 -> 1.0)
+// y el color pasa suave del gris de la casilla vacía al color de "conseguido".
+// Con `MediaQuery.disableAnimationsOf` ni salta ni hace fundidos.
+class _SetTickButton extends StatefulWidget {
+  final bool done;
+  final VoidCallback onPressed;
+
+  const _SetTickButton({required this.done, required this.onPressed});
+
+  @override
+  State<_SetTickButton> createState() => _SetTickButtonState();
+}
+
+class _SetTickButtonState extends State<_SetTickButton> with SingleTickerProviderStateMixin {
+  late final AnimationController _pop = AnimationController(vsync: this, duration: const Duration(milliseconds: 320));
+
+  @override
+  void didUpdateWidget(covariant _SetTickButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.done != oldWidget.done && !MediaQuery.disableAnimationsOf(context)) {
+      _pop.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _pop.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final success = context.palette.success;
+    final reduce = MediaQuery.disableAnimationsOf(context);
+    final duration = reduce ? Duration.zero : const Duration(milliseconds: 220);
+
+    // 1.0 en reposo, 1.18 en el pico del salto y otra vez 1.0 al final
+    Widget button(double done) => IconButton.filled(
+          tooltip: widget.done ? 'Desmarcar serie' : 'Serie hecha',
+          visualDensity: VisualDensity.compact,
+          onPressed: widget.onPressed,
+          icon: const Icon(Icons.check, size: 20),
+          style: IconButton.styleFrom(
+            backgroundColor: Color.lerp(scheme.surfaceContainerHighest, success, done)!,
+            foregroundColor: Color.lerp(scheme.onSurfaceVariant, scheme.surface, done)!,
+          ),
+        );
+
+    final colors = reduce
+        ? button(widget.done ? 1 : 0)
+        : TweenAnimationBuilder<double>(
+            tween: Tween<double>(end: widget.done ? 1 : 0),
+            duration: duration,
+            curve: Curves.easeOutCubic,
+            builder: (context, done, _) => button(done),
+          );
+
+    return AnimatedBuilder(
+      animation: _pop,
+      builder: (context, child) {
+        final t = Curves.easeOutBack.transform(_pop.value).clamp(0.0, 1.0);
+        return Transform.scale(scale: reduce ? 1.0 : 1.0 + 0.18 * math.sin(math.pi * t), child: child);
+      },
+      child: colors,
     );
   }
 }

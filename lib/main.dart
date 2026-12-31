@@ -6,16 +6,70 @@ import 'package:skeletonizer/skeletonizer.dart';
 
 import 'providers/auth_provider.dart';
 import 'providers/theme_provider.dart';
+import 'providers/usage_provider.dart';
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/register_screen.dart';
 import 'theme/app_theme.dart';
+import 'widgets/chrome_card.dart';
+import 'widgets/onboarding_gate.dart';
+import 'widgets/usage_question.dart';
 
 // Punto de entrada de la app. main() es lo primero que se ejecuta y runApp() pinta el widget raíz.
 void main() {
   // Los textos que escribe regex_ui solo (el indicador de la contraseña) salen en español
   RegexLabels.current = RegexLabels.es;
   runApp(const MyApp());
+}
+
+// Ajuste responsive de toda la app (app-spotter#264 / S4), sin tocar lib/theme:
+//
+// 1. La escala de texto del sistema se recorta a un rango seguro. Con la letra del
+//    móvil muy grande las pantallas se rompían (textos que desbordaban filas y
+//    tarjetas); con la letra muy pequeña se hacía ilegible. El recorte se aplica en
+//    el builder de la app, así que alcanza a todas las pantallas y diálogos.
+// 2. En pantallas anchas (tabletas y landscape en web) el contenido no se estira a
+//    todo el ancho: se limita y se centra. Los móviles (<= 640 px) siguen a ancho
+//    completo. El resto de MediaQuery (padding, viewPadding, tamaño) se conserva tal
+//    cual, así los SafeArea siguen respetando el notch y el indicador de inicio.
+class SpotterResponsiveLayout extends StatelessWidget {
+  final Widget child;
+
+  const SpotterResponsiveLayout({super.key, required this.child});
+
+  // A partir de este ancho el contenido se limita y se centra en vez de Ocupar todo
+  static const double maxContentWidth = 640;
+  // La escala de texto del sistema se recorta a este rango para toda la app
+  static const double minTextScale = 0.85;
+  static const double maxTextScale = 1.25;
+
+  @override
+  Widget build(BuildContext context) {
+    // MediaQuery.withClampedTextScaling solo toca el textScaler: el resto de datos
+    // (padding, viewPadding, size) pasa intacto a las pantallas
+    final content = MediaQuery.withClampedTextScaling(
+      minScaleFactor: minTextScale,
+      maxScaleFactor: maxTextScale,
+      child: child,
+    );
+
+    final width = MediaQuery.of(context).size.width;
+    if (width <= maxContentWidth) return content;
+
+    // Pantalla ancha: el contenido vive en una franja centrada de como mucho 640 px.
+    // El fondo sigue ocupando la pantalla entera, con el mismo color de superficie
+    // que usa el tema, para que no se vea un borde de otro color a los lados
+    return ColoredBox(
+      color: Theme.of(context).colorScheme.surface,
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: maxContentWidth),
+          child: content,
+        ),
+      ),
+    );
+  }
 }
 
 class MyApp extends StatelessWidget {
@@ -27,13 +81,14 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // MultiProvider deja disponibles para toda la app el AuthProvider (la sesión) y el ThemeProvider
-    // (el tema elegido). Los ".." llaman a loadSession y loadTheme nada más crearlos, para leer
-    // lo que se guardó la última vez.
+    // MultiProvider deja disponibles para toda la app el AuthProvider (la sesión), el ThemeProvider
+    // (el tema elegido) y el UsageProvider (si se comparten los datos de uso). Los ".." llaman a
+    // loadSession, loadTheme y loadChoice nada más crearlos, para leer lo que se guardó la última vez.
     return MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => (auth ?? AuthProvider())..loadSession()),
         ChangeNotifierProvider(create: (_) => ThemeProvider()..loadTheme()),
+        ChangeNotifierProvider(create: (_) => UsageProvider()..loadChoice()),
       ],
       // Consumer vuelve a pintar la app cada vez que el usuario cambia de tema
       child: Consumer<ThemeProvider>(
@@ -41,10 +96,11 @@ class MyApp extends StatelessWidget {
         builder: (_, themeProvider, __) => GetMaterialApp(
           title: 'Spotter',
           debugShowCheckedModeBanner: false,
-          // Tema claro y tema oscuro, con los colores y las letras de Spotter (lib/theme/app_theme.dart).
+          // Tema claro y tema oscuro del tema visual elegido (Cromo, Neón, Pastel u Océano), con los
+          // colores y las letras de Spotter (lib/theme/app_theme.dart).
           // themeMode dice cuál se usa: el elegido o el del móvil
-          theme: AppTheme.light(),
-          darkTheme: AppTheme.dark(),
+          theme: AppTheme.theme(themeProvider.visualTheme, Brightness.light),
+          darkTheme: AppTheme.theme(themeProvider.visualTheme, Brightness.dark),
           themeMode: themeProvider.mode,
           // Le dice a Skeletonizer (el esqueleto que se ve mientras cargan los datos) qué tema usar. Sin
           // esto usaría siempre el del móvil, aunque el usuario haya elegido otro en Perfil.
@@ -57,7 +113,7 @@ class MyApp extends StatelessWidget {
                 ThemeMode.system => null,
               },
             ),
-            child: child!,
+            child: SpotterResponsiveLayout(child: child!),
           ),
           // Pantalla de inicio: depende de si hay sesión o no
           home: const AuthGate(),
@@ -88,7 +144,7 @@ class AuthGate extends StatelessWidget {
       );
     }
 
-    return auth.isLoggedIn ? const HomeScreen() : const LoginScreen();
+    return auth.isLoggedIn ? const OnboardingGate(child: UsageQuestion(child: HomeScreen())) : const LoginScreen();
   }
 }
 
@@ -105,7 +161,7 @@ class StartingSkeleton extends StatelessWidget {
         const Text('Cargando', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
         const SizedBox(height: 16),
         for (var i = 0; i < 4; i++) ...[
-          const Card(
+          const ChromeCard(
             child: ListTile(
               title: Text('Entrenamiento'),
               subtitle: Text('Hace un rato'),

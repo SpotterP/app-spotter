@@ -7,8 +7,11 @@ import '../models/body_muscles.dart';
 import '../models/workout.dart';
 import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
+import '../services/usage_tracker.dart';
 import '../services/workout_service.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_palette.dart';
+import '../widgets/chrome_card.dart';
+import '../widgets/chrome_scaffold.dart';
 import '../utils/supersets.dart';
 import '../widgets/body_figure.dart';
 import '../widgets/plan_routine_card.dart';
@@ -50,6 +53,7 @@ class _RoutineEditScreenState extends State<RoutineEditScreen> {
   @override
   void initState() {
     super.initState();
+    UsageTracker.instance.screen('Editar rutina');
     _load();
   }
 
@@ -151,7 +155,7 @@ class _RoutineEditScreenState extends State<RoutineEditScreen> {
     // Mientras carga se pintan los ejercicios de mentira, y Skeletonizer deja la pantalla como esqueleto
     final rows = _loading ? _fakeRows : _rows;
 
-    return Scaffold(
+    return ChromeScaffold(
       appBar: AppBar(title: const Text('Editar rutina')),
       body: Skeletonizer(
         enabled: _loading,
@@ -192,7 +196,7 @@ class _RoutineEditScreenState extends State<RoutineEditScreen> {
                 // ignore: deprecated_member_use
                 onReorder: _reorder,
                 children: [
-                  for (var i = 0; i < rows.length; i++) _buildRow(rows[i], i),
+                  for (var i = 0; i < rows.length; i++) _buildRow(context, rows[i], i),
                 ],
               ),
               const SizedBox(height: 8),
@@ -221,10 +225,9 @@ class _RoutineEditScreenState extends State<RoutineEditScreen> {
     final hasLitMuscles = levels.values.any((v) => v > 0);
     final muscles = routineMuscles(Workout(id: widget.workoutId, name: _nameController.text, days: const [], exercises: rows));
 
-    return Card(
-      margin: EdgeInsets.zero,
+    return ChromeCard(
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -252,17 +255,16 @@ class _RoutineEditScreenState extends State<RoutineEditScreen> {
 
   // Un ejercicio de la rutina: asa para arrastrar, nombre, botón de quitar y series y repeticiones.
   // La key tiene que ser única para que Flutter sepa qué ejercicio se ha movido
-  Widget _buildRow(WorkoutExercise row, int index) {
+  Widget _buildRow(BuildContext context, WorkoutExercise row, int index) {
     final links = supersetLinks([for (final r in _loading ? _fakeRows : _rows) r.supersetGroup]);
     final linked = links[index];
+    final accent = context.palette.accent;
 
-    return Card(
+    return ChromeCard(
       key: ValueKey(row.exercise.id),
-      // Los ejercicios de una superserie llevan el borde amarillo
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: row.supersetGroup != null ? AppColors.spot : Theme.of(context).dividerColor),
-      ),
+      // Los ejercicios de una superserie van con el tinte del acento de la chapa
+      tint: row.supersetGroup != null ? accent.withValues(alpha: 0.06) : null,
+      borderColor: row.supersetGroup != null ? accent.withValues(alpha: 0.45) : null,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
         child: Column(

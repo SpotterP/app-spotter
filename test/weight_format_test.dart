@@ -17,6 +17,9 @@ import 'set_helpers.dart';
 // el entrenamiento y en el detalle de un entrenamiento ya guardado. Un peso entero se ve "60 kg",
 // nunca "60.0 kg", y uno con decimales se ve tal cual ("12.5 kg").
 void main() {
+  // En los tests no hay plugin de avisos: se simula uno disponible
+  useAvailableRestAlert();
+
   // El detalle de un entrenamiento con tres series: 60.0 (un entero que llega como decimal), 12.5 y 0
   Widget detail() {
     final session = TrainingSession(

@@ -9,9 +9,12 @@ import '../models/period_muscles.dart';
 import '../providers/auth_provider.dart';
 import '../services/friend_service.dart';
 import '../services/http_client.dart';
-import '../theme/app_colors.dart';
+import '../services/usage_tracker.dart';
+import '../theme/app_palette.dart';
 import '../widgets/friend_tile.dart';
 import 'friend_profile_screen.dart';
+import '../widgets/chrome_card.dart';
+import '../widgets/chrome_scaffold.dart';
 
 // Comparar con una amiga: Tú frente al amigo, selector Semana/Mes, y el volumen por grupo en barras enfrentadas.
 // Se llega desde Amigos o desde el perfil de la amiga.
@@ -36,6 +39,7 @@ class _CompareScreenState extends State<CompareScreen> {
   @override
   void initState() {
     super.initState();
+    UsageTracker.instance.screen('Comparar');
     _load();
   }
 
@@ -76,13 +80,13 @@ class _CompareScreenState extends State<CompareScreen> {
     final meName = context.watch<AuthProvider>().user?.name ?? 'Tú';
     final scheme = Theme.of(context).colorScheme;
 
-    return Scaffold(
+    return ChromeScaffold(
       appBar: AppBar(title: const Text('Comparar')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           // Cabecera Tú frente a <amigo>
-          Card(
+          ChromeCard(
             margin: EdgeInsets.zero,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -145,9 +149,9 @@ class _CompareScreenState extends State<CompareScreen> {
   // Leyenda y barras enfrentadas por grupo muscular
   List<Widget> _bars(BuildContext context, MuscleComparison data) {
     final scheme = Theme.of(context).colorScheme;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final meColor = dark ? AppColors.spot : AppColors.lightSpotText;
-    final friendColor = dark ? AppColors.darkSuccess : AppColors.lightSuccess;
+    final palette = context.palette;
+    final meColor = palette.accentText;
+    final friendColor = palette.success;
     final maxVal = data.muscles.fold<double>(1, (m, item) => math.max(m, math.max(item.me, item.friend)));
 
     return [

@@ -52,8 +52,9 @@ List<Map<String, dynamic>> exercisesToJson(List<ActiveExercise> exercises) => [
           'plannedSets': e.plannedSets,
           'plannedReps': e.plannedReps,
           if (e.supersetGroup != null) 'supersetGroup': e.supersetGroup,
+          if (e.height != null) 'height': e.height,
           'sets': [
-            for (final s in e.sets) {'reps': s.reps, 'weight': s.weight, 'type': s.type},
+            for (final s in e.sets) {'reps': s.reps, 'weight': s.weight, 'type': s.type, if (s.rpe != null) 'rpe': s.rpe},
           ],
         },
     ];
@@ -64,17 +65,22 @@ List<ActiveExercise>? exercisesFromJson(dynamic json) {
   for (final item in (json as List? ?? [])) {
     if (item is! Map || item['exercise'] is! Map) return null;
 
+    final rawHeight = item['height'];
+    final height = rawHeight is num && rawHeight >= 0 && rawHeight <= 500 ? rawHeight.toDouble() : null;
     final exercise = ActiveExercise(
       exercise: Exercise.fromJson(Map<String, dynamic>.from(item['exercise'] as Map)),
       plannedSets: item['plannedSets'] as int?,
       plannedReps: item['plannedReps'] as int?,
       supersetGroup: item['supersetGroup'] as int?,
+      height: height,
     );
     for (final set in (item['sets'] as List? ?? [])) {
       if (set is Map && set['reps'] is num && set['weight'] is num) {
         // Un borrador antiguo no trae el tipo: serie normal
         final type = setTypes.containsKey(set['type']) ? set['type'] as String : 'NORMAL';
-        exercise.sets.add(ActiveSet(reps: (set['reps'] as num).toInt(), weight: (set['weight'] as num).toDouble(), type: type));
+        // Un borrador antiguo tampoco trae el RPE: sin RPE
+        final rpe = set['rpe'] is int && set['rpe'] >= 1 && set['rpe'] <= 10 ? set['rpe'] as int : null;
+        exercise.sets.add(ActiveSet(reps: (set['reps'] as num).toInt(), weight: (set['weight'] as num).toDouble(), type: type, rpe: rpe));
       }
     }
     exercises.add(exercise);

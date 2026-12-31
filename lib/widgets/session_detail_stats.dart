@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/progress.dart';
 import '../utils/session_stats.dart';
+import 'chrome_card.dart';
 
 // Un número con puntos de miles y coma decimal, como se lee en español: 5120 -> "5.120", 62.5 -> "62,5"
 String formatThousands(num value) {
@@ -48,7 +49,7 @@ class _StatCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
 
-    return Card(
+    return ChromeCard(
       margin: EdgeInsets.zero,
       child: Padding(
         padding: const EdgeInsets.all(12),

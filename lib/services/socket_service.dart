@@ -37,6 +37,52 @@ class SocketService {
     _socket = socket;
   }
 
+  // Lo mismo que connect pero para el chat de los grupos: onMessage se llama cada vez que llega
+  // group:message (alguien ha escrito en uno de mis grupos), con el mensaje tal cual lo manda la API
+  void connectGroupChat(String? Function() getToken, void Function(Map<String, dynamic>) onMessage) {
+    disconnect();
+
+    final socket = io.io(
+      Environment.apiUrl,
+      io.OptionBuilder()
+          .setTransports(['websocket'])
+          .enableForceNew()
+          .setAuthFn((callback) => callback({'token': getToken()}))
+          .disableAutoConnect()
+          .build(),
+    );
+
+    socket.on('group:message', (data) {
+      if (data is Map<String, dynamic>) onMessage(data);
+    });
+
+    socket.onConnectError((_) {});
+
+    socket.connect();
+    _socket = socket;
+  }
+
+  // Avisa cuando me invitan a un grupo (evento group:invitation), para refrescar la lista de grupos
+  void connectGroupInvitations(String? Function() getToken, void Function() onInvitation) {
+    disconnect();
+
+    final socket = io.io(
+      Environment.apiUrl,
+      io.OptionBuilder()
+          .setTransports(['websocket'])
+          .enableForceNew()
+          .setAuthFn((callback) => callback({'token': getToken()}))
+          .disableAutoConnect()
+          .build(),
+    );
+
+    socket.on('group:invitation', (_) => onInvitation());
+    socket.onConnectError((_) {});
+
+    socket.connect();
+    _socket = socket;
+  }
+
   // Cierra la conexión (al salir de la pantalla o cerrar sesión)
   void disconnect() {
     _socket?.dispose();

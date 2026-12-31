@@ -2,18 +2,22 @@
 // tiene el resto de la app). Se silencia aquí para que este test no sume incidencias nuevas.
 // ignore_for_file: deprecated_member_use
 
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:app_spotter/config/environment.dart';
 import 'package:app_spotter/main.dart';
 import 'package:app_spotter/models/workout.dart';
 import 'package:app_spotter/providers/auth_provider.dart';
 import 'package:app_spotter/services/http_client.dart';
 import 'package:app_spotter/screens/session_detail_screen.dart';
-import 'package:app_spotter/widgets/google_sign_in_section.dart';
+import 'package:app_spotter/widgets/access_field.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'nav_bar_helpers.dart';
+import 'set_helpers.dart';
 
 // El recorrido de Marta por la app entera, tocando las pantallas como ella: entra, empieza la rutina Pierna,
 // apunta una serie, termina, vuelve a abrir la app y ve el entreno en Progreso y su detalle.
@@ -23,6 +27,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 const _e2e = bool.fromEnvironment('E2E');
 
 void main() {
+  // En los tests no hay plugin de avisos: se simula uno disponible
+  useAvailableRestAlert();
+
   // ---- La API en memoria: lo justo del backend con el seed (user@example.com y su rutina Pierna) ----
   // Pierna toca hoy, así que sale en la tarjeta "Hoy toca" de Entrenar
   final pierna = {
@@ -161,8 +168,47 @@ void main() {
   AuthProvider newAuth() =>
       _e2e ? AuthProvider() : AuthProvider(httpRequest: fakeApi);
 
+  // Con la API de verdad, Pierna solo sale en "Hoy toca" los días que dice el seed: se añade el de hoy
+  Future<void> setPiernaToday() async {
+    final client = HttpClient();
+
+    Future<dynamic> send(String method, String path, {Object? body, String? token}) async {
+      final request = await client.openUrl(method, Uri.parse('${Environment.apiUrl}$path'));
+      request.headers.contentType = ContentType.json;
+      request.headers.set('X-Client', 'mobile');
+      if (token != null) request.headers.set('Authorization', 'Bearer $token');
+      if (body != null) request.write(jsonEncode(body));
+      final response = await request.close();
+      final text = await utf8.decodeStream(response);
+      if (response.statusCode >= 400) throw StateError('$method $path: ${response.statusCode} $text');
+      return jsonDecode(text);
+    }
+
+    final token = (await send('POST', '/auth/login', body: {'email': 'user@example.com', 'password': 'seminari7'}))['token'] as String;
+    final today = weekDays[DateTime.now().weekday - 1].$1;
+    final workouts = (await send('GET', '/users/me/workouts', token: token))['workouts'] as List;
+
+    for (final workout in workouts) {
+      // Hoy solo tiene que tocar Pierna
+      final days = [
+        for (final day in workout['days'] as List)
+          if (day != today) day,
+        if (workout['name'] == 'Pierna') today,
+      ];
+      await send('PUT', '/users/me/workouts/${workout['_id']}', token: token, body: {'name': workout['name'], 'days': days});
+    }
+    client.close();
+  }
+
+  setUpAll(() async {
+    if (!_e2e) return;
+    HttpOverrides.global = null;
+    await setPiernaToday();
+  });
+
   setUp(() {
-    SharedPreferences.setMockInitialValues({});
+    // Ya ha contestado si comparte sus datos de uso: aquí no se prueba esa pregunta
+    SharedPreferences.setMockInitialValues({'shareUsage': false});
     FlutterSecureStorage.setMockInitialValues({});
     sessions = [];
     // Con la API de verdad hace falta red: flutter test la bloquea por defecto
@@ -192,7 +238,7 @@ void main() {
   // Cierra la app: se quitan las pantallas, y con ellas sus conexiones y temporizadores
   Future<void> closeApp(WidgetTester tester) async {
     await tester.pumpWidget(const SizedBox());
-    // Con la API de verdad, el socket tarda hasta 5 segundos en cerrarse del todo
+    // El socket de la API de verdad tarda hasta 5 segundos en cerrarse
     if (_e2e) await tester.pump(const Duration(seconds: 6));
   }
 
@@ -206,10 +252,9 @@ void main() {
     await tester.pump();
   }
 
-  // Toca una pestaña de la barra de abajo
+  // Toca una pestaña de la barra de abajo (cada destino se toca por la clave de su hueco)
   Future<void> goToTab(WidgetTester tester, String label) async {
-    await tester.tap(find.descendant(
-        of: find.byType(NavigationBar), matching: find.text(label)));
+    await tester.tap(find.byKey(navSlotKey(label.toLowerCase())));
     await tester.pump();
   }
 
@@ -242,6 +287,9 @@ void main() {
     await tester.tap(find.text('Finalizar'));
     await waitFor(tester, find.text('Guardar entreno'));
     await tester.tap(find.text('Guardar entreno'));
+    // Al venir de una rutina se pregunta qué hacer con ella: se mantiene la original
+    await waitFor(tester, find.text('Mantener la rutina original'));
+    await tester.tap(find.text('Mantener la rutina original'));
     // La API de verdad avisa del récord y de la medalla por levantar 60 kg: se cierran los dos avisos
     if (_e2e) {
       for (final aviso in ['¡Nuevo récord!', '¡Nuevo logro!']) {
@@ -260,8 +308,10 @@ void main() {
 
     // En Progreso sale su entreno de Pierna
     await goToTab(tester, 'Progreso');
-    final entreno = find.widgetWithText(ListTile, 'Pierna');
-    await waitFor(tester, entreno);
+    final entrenos = find.widgetWithText(ListTile, 'Pierna');
+    await waitFor(tester, entrenos);
+    // El más reciente: contra la API de verdad puede haber otros de antes
+    final entreno = entrenos.first;
 
     // Y abre su detalle: el ejercicio y la serie que apuntó
     await tester.ensureVisible(entreno);
@@ -283,13 +333,18 @@ void main() {
     await logIn(tester, 'seminari7');
     await waitFor(tester, find.text('Empezar entrenamiento vacío'));
 
-    final bar = find.byType(NavigationBar);
+    final bar = find.byKey(navBarKey);
     final labels = tester
-        .widgetList<NavigationDestination>(
-            find.descendant(of: bar, matching: find.byType(NavigationDestination)))
-        .map((d) => d.label)
+        .widgetList<Tooltip>(find.descendant(of: bar, matching: find.byType(Tooltip)))
+        .map((t) => t.message)
         .toList();
-    expect(labels, ['Entrenar', 'Plan', 'Progreso', 'Comidas', 'Perfil']);
+    expect(labels, [
+      'Entrenar: lo que toca hoy',
+      'Plan: rutinas y calendario',
+      'Progreso: tu evolución y logros',
+      'Comidas: calorías y macros del día',
+      'Perfil: tu cuenta y ajustes',
+    ]);
     expect(find.descendant(of: bar, matching: find.text('Calendario')),
         findsNothing);
 
@@ -297,7 +352,7 @@ void main() {
     await goToTab(tester, 'Comidas');
     await waitFor(tester, find.text('Todavía no has apuntado nada este día'));
     expect(find.byType(BackButton), findsNothing);
-    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byKey(navBarKey), findsOneWidget);
 
     // Y Perfil ya no tiene el botón Comidas
     await goToTab(tester, 'Perfil');

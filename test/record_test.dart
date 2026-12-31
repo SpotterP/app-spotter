@@ -18,6 +18,9 @@ import 'set_helpers.dart';
 // Los récords personales: el modelo, la insignia en el detalle del entrenamiento y el aviso al terminar.
 // El servidor dice qué series son récord con `isRecord`; la app no calcula nada.
 void main() {
+  // En los tests no hay plugin de avisos: se simula uno disponible
+  useAvailableRestAlert();
+
   Map<String, dynamic> sessionJson(List<bool?> records) => {
         '_id': 's1',
         'startedAt': '2026-11-20T18:00:00.000Z',
@@ -117,6 +120,9 @@ void main() {
       await tester.tap(find.text('Finalizar'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Guardar entreno'));
+      await tester.pumpAndSettle();
+      // Al venir de una rutina se pregunta qué hacer con ella: estos tests la mantienen
+      await tester.tap(find.text('Mantener la rutina original'));
       await tester.pumpAndSettle();
     }
 

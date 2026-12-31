@@ -5,8 +5,9 @@ import 'package:regex_ui/regex_ui.dart';
 
 import '../providers/auth_provider.dart';
 import '../utils/reset_token.dart';
-import '../widgets/google_sign_in_section.dart';
+import '../widgets/access_field.dart';
 import '../widgets/spotter_logo.dart';
+import '../widgets/chrome_scaffold.dart';
 
 // Pantalla para elegir la contraseña nueva con el código del correo (POST /auth/reset-password).
 // En el correo hay un enlace y el código suelto: se puede pegar cualquiera de los dos.
@@ -75,7 +76,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return ChromeScaffold(
       appBar: AppBar(title: const Text('Contraseña nueva')),
       body: SafeArea(
         child: SingleChildScrollView(

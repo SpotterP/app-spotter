@@ -8,6 +8,7 @@ import 'package:app_spotter/services/http_client.dart';
 import 'package:app_spotter/services/session_photo_picker.dart';
 import 'package:app_spotter/widgets/session_photos.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -22,6 +23,8 @@ void main() {
   late List<Map<String, dynamic>> stored;
   late List<String> calls;
   late String picked;
+  // El fallo al abrir la cámara, si lo hay
+  PlatformException? pickError;
   late bool offline;
 
   setUp(() {
@@ -30,6 +33,7 @@ void main() {
     stored = [];
     calls = [];
     picked = 'gimnasio.jpg';
+    pickError = null;
     offline = false;
   });
 
@@ -75,7 +79,10 @@ void main() {
           body: SingleChildScrollView(
             child: SessionPhotos(
                 sessionId: 's1',
-                pick: ({required camera}) async => PickedPhoto(bytes: _png, name: picked)),
+                pick: ({required camera}) async {
+                  if (pickError != null) throw pickError!;
+                  return PickedPhoto(bytes: _png, name: picked);
+                }),
           ),
         ),
       ),
@@ -132,6 +139,15 @@ void main() {
 
     expect(calls, contains('DELETE /users/me/sessions/s1/photos/p1'));
     expect(find.byType(Image), findsNothing);
+  });
+
+  testWidgets('sin permiso de cámara explica cómo darlo', (tester) async {
+    pickError = PlatformException(code: 'camera_access_denied');
+    await open(tester);
+    await add(tester);
+
+    expect(find.textContaining('no tiene permiso para usar la cámara'), findsOneWidget);
+    expect(calls.where((c) => c.startsWith('POST')), isEmpty);
   });
 
   testWidgets('un PDF no se sube', (tester) async {

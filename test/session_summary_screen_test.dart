@@ -1,6 +1,7 @@
 import 'package:app_spotter/models/training.dart';
 import 'package:app_spotter/models/workout.dart';
 import 'package:app_spotter/screens/session_summary_screen.dart';
+import 'package:app_spotter/widgets/odometer_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_rating_bar/flutter_rating_bar.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -42,9 +43,12 @@ void main() {
     expect(find.text('10 entrenos completados'), findsOneWidget);
     expect(find.text('TIEMPO'), findsOneWidget);
     expect(find.text('SERIES'), findsOneWidget);
-    expect(find.text('2'), findsOneWidget);
     expect(find.text('VOLUMEN'), findsOneWidget);
-    expect(find.text('2.000 kg'), findsOneWidget);
+    // Las cifras ruedan como odómetro: se comprueban los valores del KPI, no un Text entero
+    expect(
+      tester.widgetList<OdometerText>(find.byType(OdometerText)).map((o) => o.value),
+      containsAll(['2', '2.000 kg']),
+    );
     expect(find.text('Has trabajado'), findsOneWidget);
     expect(find.text('Cuádriceps'), findsOneWidget);
     await tester.enterText(find.widgetWithText(TextField, 'Nota'), 'Muy buenas sensaciones');

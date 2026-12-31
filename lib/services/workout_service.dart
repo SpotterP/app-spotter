@@ -109,6 +109,23 @@ class WorkoutService {
     );
   }
 
+  // PUT /users/me/workouts/:id. Deja la rutina con los ejercicios que se hicieron en un entreno:
+  // solo los distintos, en el orden en que se hicieron, con las series marcadas y las repeticiones
+  // de esas series (las de la última serie: la de trabajo, después de los calentamientos).
+  // El nombre se manda tal cual: la API lo exige aunque solo cambien los ejercicios.
+  static Future<void> updateMyWorkoutFromSession(AuthProvider auth, {required String id, required String name, required List<ActiveExercise> exercises}) async {
+    final seen = <String>{};
+    final done = <WorkoutExercise>[];
+
+    for (final e in exercises) {
+      // Solo los que tienen series, y solo la primera vez que aparece cada ejercicio
+      if (e.sets.isEmpty || !seen.add(e.exercise.id)) continue;
+      done.add(WorkoutExercise(exercise: e.exercise, sets: e.sets.length, reps: e.sets.last.reps, supersetGroup: e.supersetGroup));
+    }
+
+    await updateMyWorkout(auth, id, name, done);
+  }
+
   // POST /users/me/sessions. Guarda un entrenamiento terminado.
   // workoutId es la rutina que se hizo; se omite si el entrenamiento se empezó de cero.
   // El fin del entrenamiento es el momento en que se llama a esta función.
@@ -124,6 +141,7 @@ class WorkoutService {
     required List<ActiveExercise> exercises,
     String? note,
     int? rating,
+    String? location,
     List<Soreness> soreness = const [],
   }) async {
     // Los ejercicios que se mandan, en este orden: así sabemos a cuál corresponde cada serie de la respuesta
@@ -136,24 +154,28 @@ class WorkoutService {
         if (workoutId != null) 'workout': workoutId,
         'startedAt': startedAt.toUtc().toIso8601String(),
         'finishedAt': (finishedAt ?? DateTime.now()).toUtc().toIso8601String(),
-        // La nota y la valoración son opcionales: si el usuario no las pone, no se mandan
+        // La nota, la valoración y el lugar son opcionales: si el usuario no los pone, no se mandan
         if (note != null) 'note': note,
         if (rating != null) 'rating': rating,
+        if (location != null && location.trim().isNotEmpty) 'location': location.trim(),
         // Las molestias solo se mandan si hay alguna
         if (soreness.isNotEmpty) 'soreness': [for (final s in soreness) s.toJson()],
         'exercises': [
           for (final e in sent)
             {
               'exercise': e.exercise.id,
-              'sets': [for (final s in e.sets) {'reps': s.reps, 'weight': s.weight, 'type': s.type}],
+              'sets': [for (final s in e.sets) {'reps': s.reps, 'weight': s.weight, 'type': s.type, if (s.rpe != null) 'rpe': s.rpe}],
               if (e.supersetGroup != null) 'supersetGroup': e.supersetGroup,
+              if (e.height != null) 'height': e.height,
             },
         ],
       },
     );
 
     // Las series que el servidor marca como récord
-    final saved = response is Map && response['session'] is Map ? (response['session']['exercises'] as List? ?? []) : [];
+    final session = response is Map && response['session'] is Map ? response['session'] as Map : null;
+    final saved = session?['exercises'] as List? ?? [];
+    final sessionId = session?['_id'] as String?;
     final records = <NewRecord>[];
 
     for (var i = 0; i < sent.length && i < saved.length; i++) {
@@ -172,7 +194,7 @@ class WorkoutService {
         NewAchievement.fromJson(a as Map<String, dynamic>),
     ];
 
-    return SavedSession(records: records, achievements: achievements);
+    return SavedSession(records: records, achievements: achievements, sessionId: sessionId);
   }
 }
 
@@ -180,6 +202,8 @@ class WorkoutService {
 class SavedSession {
   final List<NewRecord> records;
   final List<NewAchievement> achievements;
+  // El id del entrenamiento guardado. Hace falta para pedir sus canciones; puede faltar si la API no lo manda
+  final String? sessionId;
 
-  SavedSession({required this.records, required this.achievements});
+  SavedSession({required this.records, required this.achievements, this.sessionId});
 }

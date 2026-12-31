@@ -2,9 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../models/progress.dart';
 import '../models/training.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_palette.dart';
 import '../utils/session_stats.dart';
 import 'superset_mark.dart';
+import 'chrome_card.dart';
 
 // Los ejercicios de un entrenamiento con sus series. Lo usan mi detalle y el de una amiga
 class SessionExercises extends StatelessWidget {
@@ -20,7 +21,7 @@ class SessionExercises extends StatelessWidget {
         if (session.exercises.isEmpty)
           const Text('Este entrenamiento no tiene ejercicios'),
         for (final exercise in session.exercises)
-          Card(
+          ChromeCard(
             child: Padding(
               padding: const EdgeInsets.all(12),
               child: Column(
@@ -36,7 +37,7 @@ class SessionExercises extends StatelessWidget {
                     Text('${exercise.caloriesBurned} kcal'),
                   const SizedBox(height: 8),
                   // Las series en una tabla, con la mejor marcada
-                  if (exercise.sets.isNotEmpty) _setsTable(exercise.sets),
+                  if (exercise.sets.isNotEmpty) _setsTable(context, exercise.sets),
                 ],
               ),
             ),
@@ -46,7 +47,7 @@ class SessionExercises extends StatelessWidget {
   }
 
   // Una fila por serie, y la mejor serie en negrita y con una estrella
-  Widget _setsTable(List<SessionSet> sets) {
+  Widget _setsTable(BuildContext context, List<SessionSet> sets) {
     final best = bestSetIndex(sets);
 
     return Table(
@@ -81,10 +82,10 @@ class SessionExercises extends StatelessWidget {
                   Text(setTypes[sets[i].type]!, style: const TextStyle(fontWeight: FontWeight.bold)),
                 // La insignia de récord, solo en las series que baten una marca
                 if (sets[i].isRecord)
-                  const Row(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(Icons.emoji_events, size: 16, color: AppColors.spot),
-                    SizedBox(width: 2),
-                    Text('Récord', style: TextStyle(color: AppColors.spot, fontWeight: FontWeight.bold)),
+                  Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(Icons.emoji_events, size: 16, color: context.palette.accent),
+                    const SizedBox(width: 2),
+                    Text('Récord', style: TextStyle(color: context.palette.accent, fontWeight: FontWeight.bold)),
                   ]),
               ],
             ),

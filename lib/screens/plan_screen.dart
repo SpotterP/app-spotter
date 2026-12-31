@@ -9,6 +9,7 @@ import '../services/local_reminder_notifier.dart';
 import '../services/progress_service.dart';
 import '../services/reminder_service.dart';
 import '../services/training_draft_store.dart';
+import '../services/usage_tracker.dart';
 import '../services/workout_service.dart';
 import '../widgets/plan_day_panel.dart';
 import '../widgets/plan_routine_card.dart';
@@ -23,7 +24,7 @@ import 'training_session_screen.dart';
 // Rutinas de mentira para dibujar el esqueleto mientras llegan las de verdad
 final _fakeWorkouts = List.filled(2, Workout(id: '', name: 'Nombre de la rutina', days: [], exercises: []));
 
-// Pestaña "Plan". Con el selector en Semana: arriba los siete días con la rutina de cada uno (los hechos marcados
+// Pestaña "Plan": el calendario y las rutinas. Con el selector en Semana: arriba los siete días con la rutina de cada uno (los hechos marcados
 // y hoy destacado) y debajo cada rutina en su tarjeta, donde se asignan o quitan los días. Se guarda en el campo
 // days de la rutina. Con Mes enseña el calendario del mes (entrenados, planificados y hoy) y, al tocar un día,
 // la rutina de ese día con sus botones. Aquí también se crean, editan, borran las rutinas
@@ -31,10 +32,14 @@ final _fakeWorkouts = List.filled(2, Workout(id: '', name: 'Nombre de la rutina'
 class PlanScreen extends StatefulWidget {
   // El recordatorio de entreno, para que siga los días que cambien aquí. Por defecto usa los avisos del móvil
   final ReminderService? reminders;
-  // Al cambiar este número se vuelven a pedir las rutinas (por ejemplo, al volver a la pestaña)
+  // Sube cuando hay un cambio de datos que afecta a esta pestaña: al cambiar se vuelven a pedir las rutinas
   final int reload;
+  // Se avisa cuando aquí se crean, cambian o borran rutinas (Entrenar se refresca en silencio)
+  final VoidCallback? onWorkoutsChanged;
+  // Se avisa cuando se termina un entrenamiento: cambian los días entrenados y las cifras
+  final VoidCallback? onSessionCompleted;
 
-  const PlanScreen({super.key, this.reminders, this.reload = 0});
+  const PlanScreen({super.key, this.reminders, this.reload = 0, this.onWorkoutsChanged, this.onSessionCompleted});
 
   @override
   State<PlanScreen> createState() => _PlanScreenState();
@@ -47,6 +52,7 @@ class _PlanScreenState extends State<PlanScreen> {
   Set<String> _trainedDays = {};
   bool _monthView = false;
   bool _creating = false;
+  final _routinesKey = GlobalKey();
 
   // El mes que se enseña (el primer día), sus días entrenados y el día elegido. Si no se pueden cargar, _monthError lleva el mensaje
   late DateTime _month = DateTime(_today.year, _today.month);
@@ -170,20 +176,43 @@ class _PlanScreenState extends State<PlanScreen> {
 
   void _showError(String message) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
 
-  // Asigna o quita un día de la rutina (PUT /users/me/workouts/:id) y recarga
+  // Asigna o quita un día de la rutina (PUT /users/me/workouts/:id). El día se marca en el estado
+  // local en el acto (actualización optimista) y el PUT sale en segundo plano: la selección no
+  // espera a la API. Si el PUT falla se revierte el cambio y se enseña el error; si va bien, se
+  // recargan las rutinas para confirmar (la selección ya se ve en pantalla).
   Future<void> _toggleDay(Workout workout, String day) async {
     final auth = context.read<AuthProvider>();
     final days = workout.days.contains(day) ? workout.days.where((d) => d != day).toList() : [...workout.days, day];
 
-    try {
-      await WorkoutService.updateMyWorkoutDays(auth, workout, days);
-    } on ApiException catch (e) {
-      if (!mounted) return;
-      _showError(e.message);
-      return;
+    // Actualización optimista: en el mismo fotograma del toque el círculo queda marcado (o se quita)
+    if (_workouts != null) {
+      setState(() {
+        _workouts = [
+          for (final w in _workouts!)
+            if (w.id == workout.id) Workout(id: w.id, name: w.name, days: days, exercises: w.exercises) else w,
+        ];
+      });
     }
 
-    await _load();
+    try {
+      await WorkoutService.updateMyWorkoutDays(auth, workout, days);
+      if (!mounted) return;
+      // Confirmación silenciosa: la selección ya está en pantalla
+      await _load();
+      widget.onWorkoutsChanged?.call();
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      // El PUT falló: se revierte el cambio optimista y se enseña el error
+      if (_workouts != null) {
+        setState(() {
+          _workouts = [
+            for (final w in _workouts!)
+              if (w.id == workout.id) workout else w,
+          ];
+        });
+      }
+      _showError(e.message);
+    }
   }
 
   // Pide el nombre, crea la rutina (POST /users/me/workouts) y recarga
@@ -197,6 +226,7 @@ class _PlanScreenState extends State<PlanScreen> {
     try {
       await WorkoutService.createMyWorkout(auth, name);
       await _load();
+      widget.onWorkoutsChanged?.call();
     } on ApiException catch (e) {
       if (!mounted) return;
       _showError(e.message);
@@ -213,12 +243,14 @@ class _PlanScreenState extends State<PlanScreen> {
 
     _showError('«${workout.name}» copiada a tus rutinas');
     await _load();
+    widget.onWorkoutsChanged?.call();
   }
 
   // Abre la pantalla de edición y, al volver, recarga por si se ha cambiado algo
   Future<void> _edit(Workout workout) async {
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => RoutineEditScreen(workoutId: workout.id)));
     _load();
+    widget.onWorkoutsChanged?.call();
   }
 
   Future<void> _delete(Workout workout) async {
@@ -229,6 +261,7 @@ class _PlanScreenState extends State<PlanScreen> {
     try {
       await WorkoutService.deleteMyWorkout(auth, workout.id);
       await _load();
+      widget.onWorkoutsChanged?.call();
     } on ApiException catch (e) {
       if (!mounted) return;
       _showError(e.message);
@@ -256,27 +289,58 @@ class _PlanScreenState extends State<PlanScreen> {
       if (!mounted) return;
       if (choice == 'continue') {
         await Navigator.of(context).push(MaterialPageRoute(builder: (_) => TrainingSessionScreen(draft: draft)));
+        // El entreno puede haber terminado: cambian los días entrenados y las cifras
+        if (mounted) {
+          await _loadTrained();
+          widget.onSessionCompleted?.call();
+        }
       }
       if (choice != 'discard') return;
+      UsageTracker.instance.workoutDiscarded();
       await TrainingDraftStore.clear();
       if (!mounted) return;
     }
 
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => TrainingSessionScreen(workout: workout)));
+    // El entreno puede haber terminado: cambian los días entrenados y las cifras
+    if (mounted) {
+      await _loadTrained();
+      widget.onSessionCompleted?.call();
+    }
+  }
+
+  void _jumpToRoutines() {
+    Scrollable.ensureVisible(
+      _routinesKey.currentContext!,
+      duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 300),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      bottom: false,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+    final scheme = Theme.of(context).colorScheme;
+
+    // Sin SafeArea exterior: en los iPhone con notch (padding.top 59) dejaba una
+    // banda muerta arriba. El inset superior va al padding del encabezado, y el
+    // borde inferior ya lo gestiona la barra de navegación de HomeScreen.
+    final topInset = MediaQuery.paddingOf(context).top;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: EdgeInsets.fromLTRB(16, topInset + 12, 16, 0),
             child: Row(
               children: [
-                const Expanded(child: Text('PLAN', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800))),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Semantics(header: true, child: const Text('PLAN', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800))),
+                      Text('Calendario y rutinas', style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant)),
+                    ],
+                  ),
+                ),
                 IconButton.filledTonal(tooltip: 'Plantillas', onPressed: _fromTemplate, icon: const Icon(Icons.description_outlined)),
               ],
             ),
@@ -293,9 +357,26 @@ class _PlanScreenState extends State<PlanScreen> {
               onSelectionChanged: (s) => setState(() => _monthView = s.first),
             ),
           ),
-          Expanded(child: _monthView ? _monthBody() : _week()),
-        ],
-      ),
+          // Semana ↔ Mes se cruza con fundido y un deslizamiento horizontal sutil (260 ms)
+          Expanded(
+            child: AnimatedSwitcher(
+              duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 260),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeOutCubic,
+              transitionBuilder: (child, animation) => FadeTransition(
+                opacity: animation,
+                child: SlideTransition(
+                  position: Tween<Offset>(begin: Offset(_monthView ? 0.08 : -0.08, 0), end: Offset.zero).animate(animation),
+                  child: child,
+                ),
+              ),
+              child: KeyedSubtree(
+                key: ValueKey<bool>(_monthView),
+                child: _monthView ? _monthBody() : _week(),
+              ),
+            ),
+          ),
+      ],
     );
   }
 
@@ -315,17 +396,22 @@ class _PlanScreenState extends State<PlanScreen> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
         children: [
-          TrainedMonth(
-            month: _month,
-            trainedDays: _monthTrained,
-            workouts: workouts ?? [],
-            today: _today,
-            weeklyStreak: _weeklyStreak,
-            selected: dayKey(_selected),
-            error: _monthError,
-            onSelect: (date) => setState(() => _selected = date),
-            onPrevious: () => _changeMonth(-1),
-            onNext: () => _changeMonth(1),
+          // Las fichas de los días son cuadradas y en un móvil estrecho ya van justas: al ampliar el texto el número
+          // y la rutina no caben. El resto de Plan sí crece
+          MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1,
+            child: TrainedMonth(
+              month: _month,
+              trainedDays: _monthTrained,
+              workouts: workouts ?? [],
+              today: _today,
+              weeklyStreak: _weeklyStreak,
+              selected: dayKey(_selected),
+              error: _monthError,
+              onSelect: (date) => setState(() => _selected = date),
+              onPrevious: () => _changeMonth(-1),
+              onNext: () => _changeMonth(1),
+            ),
           ),
           const SizedBox(height: 12),
           PlanDayPanel(
@@ -359,26 +445,55 @@ class _PlanScreenState extends State<PlanScreen> {
 
     return Skeletonizer(
       enabled: workouts == null,
-      child: ListView(
+      // Sin lista perezosa: el atajo necesita que la sección de rutinas ya esté construida
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+        child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
             children: [
-              Expanded(child: Text('Semana del ${_monday.day} al ${sunday.day}', style: const TextStyle(fontWeight: FontWeight.bold))),
+              Semantics(header: true, child: Text('Semana del ${_monday.day} al ${sunday.day}', style: const TextStyle(fontWeight: FontWeight.bold))),
               Text('${trainedThisWeek.length} de $total hechos', style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant)),
             ],
           ),
           const SizedBox(height: 10),
           PlanWeekStrip(monday: _monday, workouts: workouts ?? [], trainedDays: _trainedDays, today: _today),
+          if (workouts != null && workouts.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: ActionChip(
+                avatar: const Icon(Icons.arrow_downward, size: 16),
+                label: Text('Ir a mis rutinas (${workouts.length})'),
+                materialTapTargetSize: MaterialTapTargetSize.padded,
+                onPressed: _jumpToRoutines,
+              ),
+            ),
+          ],
           const SizedBox(height: 24),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
+          Wrap(
+            key: _routinesKey,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 4,
             children: [
-              const Text('TUS RUTINAS', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-              const SizedBox(width: 8),
-              Expanded(child: Text('Toca un día para asignarla', textAlign: TextAlign.end, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant))),
+              Semantics(header: true, child: const Text('TUS RUTINAS', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
+              // Sin rutinas el estado vacío ya trae su botón Nueva rutina
+              if (workouts == null || workouts.isNotEmpty)
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
+                  onPressed: _creating ? null : _create,
+                  icon: const Icon(Icons.add),
+                  label: Text(_creating ? 'Creando…' : 'Nueva rutina'),
+                ),
             ],
           ),
+          Text('Toca un día para asignarla', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
           const SizedBox(height: 12),
           // Sin rutinas enseñamos un mensaje en vez de una lista vacía
           if (workouts != null && workouts.isEmpty)
@@ -402,10 +517,8 @@ class _PlanScreenState extends State<PlanScreen> {
               onDelete: () => _delete(workout),
               onToggleDay: (day) => _toggleDay(workout, day),
             ),
-          // Sin rutinas el estado vacío ya trae su botón Nueva rutina
-          if (workouts == null || workouts.isNotEmpty)
-            OutlinedButton.icon(onPressed: _creating ? null : _create, icon: const Icon(Icons.add), label: Text(_creating ? 'Creando…' : 'Nueva rutina')),
         ],
+        ),
       ),
     );
   }

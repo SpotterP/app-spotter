@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:skeletonizer/skeletonizer.dart';
 
 import '../models/body_weight.dart';
 import '../models/progress.dart';
@@ -8,6 +9,7 @@ import '../services/body_weight_service.dart';
 import '../services/http_client.dart';
 import '../utils/meal_math.dart';
 import '../utils/weight_input.dart';
+import 'chrome_card.dart';
 import 'line_chart.dart';
 
 // La tarjeta "Peso corporal" de Progreso: un campo para apuntar el peso de hoy, la gráfica de cómo cambia y los
@@ -113,7 +115,7 @@ class _BodyWeightCardState extends State<BodyWeightCard> {
     final scheme = Theme.of(context).colorScheme;
     final weights = _weights;
 
-    return Card(
+    return ChromeCard(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -153,7 +155,22 @@ class _BodyWeightCardState extends State<BodyWeightCard> {
             if (_loadError != null)
               Text(_loadError!, style: TextStyle(color: scheme.error))
             else if (weights == null)
-              const Center(child: CircularProgressIndicator())
+              // Mientras cargan se pintan pesos de mentira y Skeletonizer los deja como esqueleto,
+              // igual que hace el resto de la app con sus cargas
+              const Skeletonizer(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('78,0 kg'),
+                    SizedBox(height: 4),
+                    Text('2/12/2026'),
+                    SizedBox(height: 12),
+                    Text('77,5 kg'),
+                    SizedBox(height: 4),
+                    Text('1/12/2026'),
+                  ],
+                ),
+              )
             else if (weights.isEmpty)
               Text(
                   'Todavía no has apuntado tu peso. Apunta el de hoy y aquí verás cómo cambia.',

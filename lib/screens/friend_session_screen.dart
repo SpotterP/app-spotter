@@ -9,8 +9,10 @@ import '../models/progress.dart';
 import '../providers/auth_provider.dart';
 import '../services/friend_service.dart';
 import '../services/http_client.dart';
+import '../services/usage_tracker.dart';
 import '../utils/session_stats.dart';
 import '../widgets/session_exercises.dart';
+import '../widgets/chrome_scaffold.dart';
 
 // Un entrenamiento de una amiga: las fotos que comparte y sus ejercicios con las series. Solo se mira
 class FriendSessionScreen extends StatefulWidget {
@@ -33,6 +35,7 @@ class _FriendSessionScreenState extends State<FriendSessionScreen> {
   @override
   void initState() {
     super.initState();
+    UsageTracker.instance.screen('Entreno de un amigo');
     _load();
   }
 
@@ -97,7 +100,7 @@ class _FriendSessionScreenState extends State<FriendSessionScreen> {
   Widget build(BuildContext context) {
     final session = _session;
 
-    return Scaffold(
+    return ChromeScaffold(
       appBar: AppBar(title: Text(widget.title)),
       body: ListView(
         padding: const EdgeInsets.all(16),

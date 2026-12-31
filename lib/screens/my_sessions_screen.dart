@@ -4,8 +4,10 @@ import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
 import '../services/progress_service.dart';
+import '../services/usage_tracker.dart';
 import '../widgets/session_tile.dart';
 import '../widgets/state_view.dart';
+import '../widgets/chrome_scaffold.dart';
 
 // Todos mis entrenamientos, el más reciente primero. Se piden de 20 en 20: al llegar al final salen más
 class MySessionsScreen extends StatefulWidget {
@@ -28,6 +30,7 @@ class _MySessionsScreenState extends State<MySessionsScreen> {
   @override
   void initState() {
     super.initState();
+    UsageTracker.instance.screen('Mis entrenos');
     _scroll.addListener(_onScroll);
     _loadMore();
   }
@@ -72,7 +75,7 @@ class _MySessionsScreenState extends State<MySessionsScreen> {
   Widget build(BuildContext context) {
     final sessions = _pager.sessions;
 
-    return Scaffold(
+    return ChromeScaffold(
       appBar: AppBar(title: const Text('Mis entrenos')),
       body: ListView(
         controller: _scroll,
@@ -88,7 +91,7 @@ class _MySessionsScreenState extends State<MySessionsScreen> {
           if (_error != null)
             Center(child: StateView.error(message: _error, onRetry: _loadMore)),
           if (!_loading && _error == null && sessions.isEmpty)
-            Center(
+            const Center(
               child: StateView.empty(
                 title: 'Todavía no has hecho ningún entrenamiento',
                 message: '¡Anímate a empezar uno!',

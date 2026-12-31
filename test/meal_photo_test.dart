@@ -10,6 +10,7 @@ import 'package:app_spotter/services/meal_photo_picker.dart';
 import 'package:app_spotter/services/meal_service.dart';
 import 'package:app_spotter/utils/meal_math.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -282,7 +283,7 @@ void main() {
       return auth;
     }
 
-    Future<void> open(WidgetTester tester) async {
+    Future<void> open(WidgetTester tester, {PlatformException? pickError}) async {
       // Pantalla alta: la tarjeta de revisión de la estimación es larga
       tester.view.physicalSize = const Size(800, 1600);
       tester.view.devicePixelRatio = 1;
@@ -295,6 +296,7 @@ void main() {
           child: MaterialApp(
             home: MealsScreen(pick: ({required camera}) async {
               pickedCameras.add(camera);
+              if (pickError != null) throw pickError;
               return PickedMealPhoto(bytes: _png, name: 'foto.png');
             }),
           ),
@@ -344,7 +346,10 @@ void main() {
       expect(find.text('150 g · 240 kcal aprox.'), findsOneWidget);
       expect(find.text('Total aproximado del día: 390 kcal'), findsOneWidget);
 
-      await tester.ensureVisible(find.text('Guardar estimación'));
+      // La pantalla es una lista que se desplaza y el resumen de macros alarga el día:
+      // hay que bajar hasta el botón antes de pulsarlo
+      await tester.dragUntilVisible(find.text('Guardar estimación'), find.byType(ListView).first, const Offset(0, -200));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Guardar estimación'));
       await tester.pumpAndSettle();
 
@@ -366,7 +371,8 @@ void main() {
       await open(tester);
       await estimateFromPhoto(tester);
 
-      await tester.ensureVisible(find.text('Descartar'));
+      await tester.dragUntilVisible(find.text('Descartar'), find.byType(ListView).first, const Offset(0, -200));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Descartar'));
       await tester.pumpAndSettle();
 
@@ -391,6 +397,15 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Estimación por foto (aproximada)'), findsOneWidget);
       expect(calls, contains('POST /users/me/meals/estimate-photo'));
+    });
+
+    testWidgets('sin permiso de cámara explica cómo darlo', (tester) async {
+      await open(tester, pickError: PlatformException(code: 'camera_access_denied'));
+
+      await tester.ensureVisible(find.text('Hacer foto'));
+      await tester.tap(find.text('Hacer foto'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('no tiene permiso para usar la cámara'), findsOneWidget);
     });
 
     testWidgets('elijo la foto de la galería: el picker se usa sin la cámara', (tester) async {

@@ -4,6 +4,7 @@ import '../models/body_muscles.dart';
 import '../models/period_muscles.dart';
 import '../models/training.dart';
 import 'body_figure.dart';
+import 'chrome_card.dart';
 
 // Los músculos que se van trabajando en el entrenamiento en curso: la misma figura del Progreso
 // (frente y espalda, una al lado de la otra) que se va poniendo en amarillo a medida que se apuntan series.
@@ -98,7 +99,7 @@ class _SessionMusclesCardState extends State<SessionMusclesCard> {
     // Los grupos trabajados, del que más series lleva al que menos
     final groups = setsByCategory.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
 
-    return Card(
+    return ChromeCard(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(

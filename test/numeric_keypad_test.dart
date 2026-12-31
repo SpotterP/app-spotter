@@ -7,8 +7,12 @@ import 'package:app_spotter/widgets/rest_timer_panel.dart';
 import 'package:app_spotter/widgets/set_table.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'set_helpers.dart';
 
 void main() {
+  // En los tests no hay plugin de avisos: se simula uno disponible
+  useAvailableRestAlert();
+
   group('NumericKeypad y SetTable', () {
     testWidgets('teclado: números, coma, ±2,5, Borrar, Siguiente (kg -> reps -> siguiente serie) y Ocultar', (tester) async {
       final ex = ActiveExercise(
@@ -70,8 +74,11 @@ void main() {
       await tester.pump();
       expect(find.textContaining('Kg de la serie 2'), findsOneWidget);
 
-      // Ocultar cierra el teclado
-      await tester.tap(key('Ocultar'));
+      // El botón de ocultar es una flecha hacia abajo y cierra el teclado
+      final hideButton = find.descendant(of: find.byType(NumericKeypad), matching: find.byIcon(Icons.keyboard_arrow_down));
+      expect(hideButton, findsOneWidget);
+      expect(find.descendant(of: find.byType(NumericKeypad), matching: find.text('Ocultar')), findsNothing);
+      await tester.tap(hideButton);
       await tester.pump();
       expect(find.byType(NumericKeypad), findsNothing);
     });
@@ -110,7 +117,6 @@ void main() {
     testWidgets('los botones -15 s y +15 s ajustan el descanso en marcha', (tester) async {
       final timer = RestTimer()..select(const Duration(seconds: 90));
       timer.start();
-      addTearDown(timer.dispose);
 
       await tester.pumpWidget(MaterialApp(home: Scaffold(body: RestTimerPanel(timer: timer))));
 
@@ -121,6 +127,10 @@ void main() {
       await tester.tap(find.text('+15 s'));
       await tester.pump();
       expect(timer.remaining.inSeconds, inInclusiveRange(89, 90));
+
+      // Se libera aquí y no en addTearDown, que corre cuando ya se han comprobado los timers
+      await tester.pumpWidget(const SizedBox());
+      timer.dispose();
     });
   });
 }

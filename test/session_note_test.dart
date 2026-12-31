@@ -19,6 +19,9 @@ import 'set_helpers.dart';
 // La nota y las estrellas de un entrenamiento: el modelo, el resumen al finalizar y el detalle.
 // La API se sustituye por una función que apunta lo que le mandan.
 void main() {
+  // En los tests no hay plugin de avisos: se simula uno disponible
+  useAvailableRestAlert();
+
   test('un entrenamiento de la API trae la nota y la valoración, y si no las tiene quedan en null', () {
     final json = {'_id': 's1', 'startedAt': '2026-11-20T18:00:00.000Z', 'exercises': <dynamic>[]};
 
@@ -112,7 +115,7 @@ void main() {
       // La cuarta estrella: el RatingBar reparte las 5 estrellas a lo ancho
       final bar = tester.getRect(find.byType(RatingBar));
       await tester.tapAt(Offset(bar.left + bar.width * 0.7, bar.center.dy));
-      await tester.enterText(find.byType(TextField).last, '  Me dolió el hombro  ');
+      await tester.enterText(find.widgetWithText(TextField, 'Nota'), '  Me dolió el hombro  ');
       await tester.tap(find.text('Guardar entreno'));
       await tester.pumpAndSettle();
 

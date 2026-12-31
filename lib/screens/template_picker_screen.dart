@@ -5,7 +5,10 @@ import 'package:skeletonizer/skeletonizer.dart';
 import '../models/workout.dart';
 import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
+import '../services/usage_tracker.dart';
 import '../services/workout_service.dart';
+import '../widgets/chrome_card.dart';
+import '../widgets/chrome_scaffold.dart';
 
 // Plantillas de mentira. Solo sirven para dibujar el esqueleto mientras llegan las de verdad
 final _fakeTemplates = List.filled(
@@ -41,6 +44,7 @@ class _TemplatePickerScreenState extends State<TemplatePickerScreen> {
   @override
   void initState() {
     super.initState();
+    UsageTracker.instance.screen('Plantillas');
     _load();
   }
 
@@ -87,7 +91,7 @@ class _TemplatePickerScreenState extends State<TemplatePickerScreen> {
     final templates = _templates;
     final scheme = Theme.of(context).colorScheme;
 
-    return Scaffold(
+    return ChromeScaffold(
       appBar: AppBar(title: const Text('Plantillas')),
       body: ListView(
         padding: const EdgeInsets.all(16),
@@ -112,7 +116,7 @@ class _TemplatePickerScreenState extends State<TemplatePickerScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   for (final template in templates ?? _fakeTemplates)
-                    Card(
+                    ChromeCard(
                       margin: const EdgeInsets.only(bottom: 12),
                       child: Padding(
                         padding: const EdgeInsets.all(16),

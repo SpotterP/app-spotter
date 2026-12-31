@@ -9,8 +9,11 @@ import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
 import '../services/progress_photo_picker.dart';
 import '../services/progress_photo_service.dart';
+import '../services/usage_tracker.dart';
 import '../widgets/state_view.dart';
 import 'progress_photo_compare_screen.dart';
+import '../widgets/chrome_card.dart';
+import '../widgets/chrome_scaffold.dart';
 
 // "Fotos de progreso": mis fotos con su fecha (la más reciente primero), subir una de la galería y borrarla
 class ProgressPhotosScreen extends StatefulWidget {
@@ -38,6 +41,7 @@ class _ProgressPhotosScreenState extends State<ProgressPhotosScreen> {
   @override
   void initState() {
     super.initState();
+    UsageTracker.instance.screen('Fotos de progreso');
     _load();
   }
 
@@ -101,6 +105,7 @@ class _ProgressPhotosScreenState extends State<ProgressPhotosScreen> {
     if (chosen.length != 2) return;
     chosen.sort((a, b) => a.date.compareTo(b.date));
 
+    UsageTracker.instance.screen('Comparar fotos');
     Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => ProgressPhotoCompareScreen(
         older: chosen[0],
@@ -143,14 +148,11 @@ class _ProgressPhotosScreenState extends State<ProgressPhotosScreen> {
 
     final selected = _selected.contains(photo.id);
 
-    return Card(
+    return ChromeCard(
+      radius: 14,
       clipBehavior: Clip.antiAlias,
-      shape: selected
-          ? RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-              side: BorderSide(color: Theme.of(context).colorScheme.primary, width: 3),
-            )
-          : null,
+      // La foto elegida para comparar se marca con el tinte amarillo de la chapa
+      tint: selected ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.35) : null,
       child: InkWell(
         onTap: _comparing ? () => _toggleSelected(photo) : null,
         child: Column(
@@ -203,9 +205,9 @@ class _ProgressPhotosScreenState extends State<ProgressPhotosScreen> {
     }
     if (photos == null) return const Center(child: StateView.loading());
     if (photos.isEmpty) {
-      return Center(
+      return const Center(
         child: Padding(
-          padding: const EdgeInsets.all(24),
+          padding: EdgeInsets.all(24),
           child: StateView.empty(
             title: 'Todavía no tienes fotos',
             message: '¡Sube la primera para ver cómo cambias!',
@@ -222,7 +224,7 @@ class _ProgressPhotosScreenState extends State<ProgressPhotosScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return ChromeScaffold(
       appBar: AppBar(
         title: Text(_comparing ? 'Elige dos fotos' : 'Fotos de progreso'),
         leading: _comparing ? IconButton(icon: const Icon(Icons.close), tooltip: 'Cancelar', onPressed: _toggleComparing) : null,

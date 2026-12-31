@@ -1,13 +1,17 @@
 import 'package:app_spotter/models/user.dart';
 import 'package:app_spotter/models/workout.dart';
 import 'package:app_spotter/providers/auth_provider.dart';
+import 'package:app_spotter/screens/template_picker_screen.dart';
 import 'package:app_spotter/screens/training_screen.dart';
 import 'package:app_spotter/services/http_client.dart';
 import 'package:app_spotter/services/training_draft_store.dart';
+import 'package:app_spotter/theme/app_theme.dart';
 import 'package:app_spotter/widgets/plan_week_strip.dart';
+import 'package:app_spotter/widgets/readiness_card.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -21,6 +25,11 @@ void main() {
   Completer<void>? gate;
   // true: la petición de rutinas falla
   late bool failWorkouts;
+
+  setUpAll(() async {
+    final loader = FontLoader('Hanken Grotesk')..addFont(rootBundle.load('assets/fonts/HankenGrotesk-Regular.ttf'));
+    await loader.load();
+  });
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -56,7 +65,8 @@ void main() {
       if (path.startsWith('/users/me/sessions/days')) return {'days': trainedDays};
       if (gate != null) await gate!.future;
       if (failWorkouts) throw ApiException('No se pudo conectar', 500);
-      return {'workouts': workouts, 'sessions': <dynamic>[]};
+      if (path.startsWith('/users/me/readiness')) return {'readiness': <String, dynamic>{}};
+      return {'workouts': workouts, 'sessions': <dynamic>[], 'templates': <dynamic>[]};
     });
     auth.user = User(id: 'u1', name: 'Marta Ruiz', email: 'marta@example.com', role: 'USER', weeklyGoal: weeklyGoal);
     auth.token = 't';
@@ -64,7 +74,7 @@ void main() {
 
     await tester.pumpWidget(ChangeNotifierProvider<AuthProvider>.value(
       value: auth,
-      child: MaterialApp(home: TrainingScreen(onOpenPlan: () => planOpened++)),
+      child: MaterialApp(theme: AppTheme.dark(), home: TrainingScreen(onOpenPlan: () => planOpened++)),
     ));
     if (settle) {
       await tester.pumpAndSettle();
@@ -98,7 +108,8 @@ void main() {
 
     expect(find.text('No se pudo conectar'), findsWidgets);
     expect(find.text('No se ha podido cargar'), findsOneWidget);
-    expect(find.text('Reintentar'), findsWidgets);
+    expect(find.text('Reintentar'), findsOneWidget);
+    expect(find.byType(ReadinessCard), findsNothing);
     expect(find.text('Hoy no toca ninguna rutina'), findsNothing);
     expect(find.text('Aún no tienes entrenos asignados. Asígnalos en Plan.'), findsNothing);
 
@@ -183,17 +194,17 @@ void main() {
     expect(find.widgetWithText(TextFormField, 'Entrenos por semana'), findsOneWidget);
   });
 
-  testWidgets('los próximos entrenos salen de los días asignados, y Ver plan lleva a Plan', (tester) async {
+  testWidgets('el próximo entreno sale en una sola línea, sin repetir el calendario, y lleva a Plan', (tester) async {
     workouts = [workout('1', 'Pecho', days: [tomorrowKey], exercises: 7), workout('2', 'Pierna', days: [todayKey])];
 
     await open(tester);
 
-    expect(find.text('Próximos entrenos'), findsOneWidget);
+    expect(find.text('Próximos entrenos'), findsNothing);
     // Hoy no es "próximo": solo sale mañana
-    expect(find.text('7 ejercicios'), findsOneWidget);
-    expect(find.text('Pecho'), findsOneWidget);
+    expect(find.textContaining('Próximo: Pecho'), findsOneWidget);
+    expect(find.textContaining('Próximo: Pierna'), findsNothing);
 
-    await tester.tap(find.text('Ver plan'));
+    await tester.tap(find.textContaining('Próximo: Pecho'));
     expect(planOpened, 1);
   });
 
@@ -216,4 +227,65 @@ void main() {
 
     expect(find.text('Aún no tienes entrenos asignados. Asígnalos en Plan.'), findsOneWidget);
   });
+
+  testWidgets('las secciones son cabeceras y van de Hoy a Accesos rápidos', (tester) async {
+    final semantics = tester.ensureSemantics();
+    workouts = [workout('2', 'Pierna', days: [todayKey])];
+    await open(tester);
+
+    var previous = 0.0;
+    for (final title in ['Hoy', 'Tu semana', '¿Cómo te encuentras hoy?', 'Accesos rápidos']) {
+      expect(tester.getSemantics(find.text(title)), isSemantics(isHeader: true), reason: title);
+      final top = tester.getTopLeft(find.text(title)).dy;
+      expect(top, greaterThan(previous), reason: title);
+      previous = top;
+    }
+    expect(tester.getTopLeft(find.text('Empezar Pierna')).dy, lessThan(tester.getTopLeft(find.text('Tu semana')).dy));
+    semantics.dispose();
+  });
+
+  testWidgets('Desde una rutina deja elegir cualquier rutina y la empieza', (tester) async {
+    workouts = [workout('1', 'Pecho'), workout('3', 'Vacia', exercises: 0)];
+    await open(tester);
+
+    await tester.tap(find.text('Desde una rutina'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<ListTile>(find.widgetWithText(ListTile, 'Vacia')).enabled, isFalse);
+
+    await tester.tap(find.widgetWithText(ListTile, 'Pecho'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Minimizar'), findsOneWidget);
+    expect(find.text('Ejercicio 1 Pecho'), findsWidgets);
+  });
+
+  testWidgets('los accesos rápidos miden 48 o más; Mis rutinas lleva a Plan y Ver plantillas las abre', (tester) async {
+    workouts = [workout('1', 'Pecho')];
+    await open(tester);
+
+    for (final label in ['Desde una rutina', 'Ver plantillas', 'Mis rutinas']) {
+      final button = find.ancestor(of: find.text(label), matching: find.bySubtype<OutlinedButton>());
+      expect(tester.getSize(button).height, greaterThanOrEqualTo(48), reason: label);
+    }
+
+    await tester.tap(find.text('Mis rutinas'));
+    expect(planOpened, 1);
+
+    await tester.tap(find.text('Ver plantillas'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(TemplatePickerScreen), findsOneWidget);
+  });
+
+  for (final empty in [false, true]) {
+    testWidgets('con el texto a 1.5x Entrenar no desborda (${empty ? 'sin' : 'con'} rutinas)', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      if (!empty) workouts = [workout('1', 'Día de hombro y brazos', days: [todayKey], exercises: 5), workout('2', 'Pecho', days: [tomorrowKey])];
+
+      await open(tester);
+
+      expect(find.text('Accesos rápidos'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

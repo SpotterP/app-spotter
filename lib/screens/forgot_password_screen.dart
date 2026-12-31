@@ -3,9 +3,10 @@ import 'package:form_builder_validators/form_builder_validators.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
-import '../widgets/google_sign_in_section.dart';
+import '../widgets/access_field.dart';
 import '../widgets/spotter_logo.dart';
 import 'reset_password_screen.dart';
+import '../widgets/chrome_scaffold.dart';
 
 // Pantalla para pedir el correo de recuperar la contraseña (POST /auth/forgot-password).
 // La API responde igual exista el email o no, así que aquí se dice lo mismo en los dos casos:
@@ -57,7 +58,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return ChromeScaffold(
       appBar: AppBar(title: const Text('Recuperar contraseña')),
       body: SafeArea(
         child: SingleChildScrollView(

@@ -8,7 +8,7 @@ import 'package:http/testing.dart';
 
 // Cuando la web pase a cookies HttpOnly, el backend distingue a la app nativa por una cabecera de cliente
 // móvil: así le devuelve el refreshToken en el cuerpo y lo lee del cuerpo al renovar (issue #131).
-// Aquí se comprueba, con un cliente HTTP falso, que la app la manda en login, Google y refresh.
+// Aquí se comprueba, con un cliente HTTP falso, que la app la manda en login, Keycloak y refresh.
 void main() {
   const loginBody = {
     'token': 'access',
@@ -38,10 +38,10 @@ void main() {
     expect(sent.headers['X-Client'], 'mobile');
   });
 
-  test('el login con Google manda la cabecera de cliente móvil', () async {
-    final sent = await sentBy(() => AuthService.googleLogin('id-token'), loginBody);
+  test('el login con Keycloak manda la cabecera de cliente móvil', () async {
+    final sent = await sentBy(() => AuthService.keycloakLogin('access-token'), loginBody);
 
-    expect(sent.url.path, '/auth/google');
+    expect(sent.url.path, '/auth/keycloak');
     expect(sent.headers['X-Client'], 'mobile');
   });
 

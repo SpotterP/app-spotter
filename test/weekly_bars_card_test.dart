@@ -1,7 +1,6 @@
 import 'package:app_spotter/models/progress.dart';
 import 'package:app_spotter/services/http_client.dart';
 import 'package:app_spotter/widgets/weekly_bars_card.dart';
-import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -34,21 +33,26 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  List<BarChartGroupData> groups(WidgetTester tester) => tester.widget<BarChart>(find.byType(BarChart)).data.barGroups;
+  // La gráfica es un CustomPaint propio: se leen los valores que pinta el painter
+  WeeklyBars3DPainter chartPainter(WidgetTester tester) => tester
+      .widgetList<CustomPaint>(find.descendant(of: find.byType(WeeklyBars3DChart), matching: find.byType(CustomPaint)))
+      .map((paint) => paint.painter)
+      .whereType<WeeklyBars3DPainter>()
+      .first;
 
   testWidgets('veo las horas de esta semana y una barra por semana de los últimos 3 meses', (tester) async {
     await pump(tester, () async => summary);
 
     expect(find.textContaining('3 h esta semana', findRichText: true), findsOneWidget);
     expect(find.textContaining('esta semana', findRichText: true), findsOneWidget);
-    expect(groups(tester).length, 13);
+    expect(chartPainter(tester).values.length, 13);
   });
 
   testWidgets('toco una barra y veo la fecha de esa semana y su valor exacto', (tester) async {
     await pump(tester, () async => summary);
 
     // Se toca la primera de las 13 barras (la semana 8 de las 20), cerca de la base de la gráfica
-    final chart = tester.getRect(find.byType(BarChart));
+    final chart = tester.getRect(find.byType(WeeklyBars3DChart));
     await tester.tapAt(Offset(chart.left + chart.width / 26, chart.bottom - 4));
     await tester.pumpAndSettle();
 
@@ -73,7 +77,7 @@ void main() {
 
     await tester.tap(find.text('Todo'));
     await tester.pumpAndSettle();
-    expect(groups(tester).length, 20);
+    expect(chartPainter(tester).values.length, 20);
   });
 
   testWidgets('la semana sin entrenar sale sin barra, no se salta', (tester) async {
@@ -81,15 +85,16 @@ void main() {
 
     await tester.tap(find.text('Todo'));
     await tester.pumpAndSettle();
-    final empty = groups(tester)[10];
-    expect(empty.barRods.first.toY, 0);
+    final values = chartPainter(tester).values;
+    expect(values.length, 20);
+    expect(values[10], 0);
   });
 
   testWidgets('sin entrenamientos veo un mensaje en vez de la gráfica', (tester) async {
     await pump(tester, () async => ProgressSummary(streak: 0, records: [], weeks: []));
 
     expect(find.textContaining('Todavía no has entrenado'), findsOneWidget);
-    expect(find.byType(BarChart), findsNothing);
+    expect(find.byType(WeeklyBars3DChart), findsNothing);
   });
 
   testWidgets('si falla la carga digo el error y puedo reintentar', (tester) async {
@@ -103,6 +108,6 @@ void main() {
     expect(find.text('Sin conexión'), findsOneWidget);
     await tester.tap(find.text('Reintentar'));
     await tester.pumpAndSettle();
-    expect(find.byType(BarChart), findsOneWidget);
+    expect(find.byType(WeeklyBars3DChart), findsOneWidget);
   });
 }

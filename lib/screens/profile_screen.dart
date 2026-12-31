@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
 import '../providers/theme_provider.dart';
+import '../providers/usage_provider.dart';
 import '../services/avatar_picker.dart';
 import '../services/export_service.dart';
 import '../services/http_client.dart';
@@ -11,18 +12,30 @@ import '../services/local_reminder_notifier.dart';
 import '../services/friend_service.dart';
 import '../services/progress_service.dart';
 import '../services/reminder_service.dart';
+import '../services/health_sync_service.dart';
+import '../services/strava_service.dart';
+import '../services/spotify_sign_in_service.dart';
 import '../services/workout_service.dart';
 import '../utils/avatar_image.dart';
 import '../utils/initials.dart';
 import '../widgets/profile_shortcuts.dart';
 import '../widgets/profile_stats.dart';
-import '../widgets/recent_sessions_card.dart';
-import '../widgets/weekly_bars_card.dart';
 import '../widgets/reminder_card.dart';
+import '../widgets/health_card.dart';
+import '../widgets/music_card.dart';
+import '../widgets/strava_card.dart';
+import '../widgets/theme_mode_picker.dart';
+import '../widgets/visual_theme_picker.dart';
 import 'change_password_screen.dart';
 import 'delete_account_screen.dart';
 import 'friends_screen.dart';
+import 'groups_screen.dart';
+import 'my_sessions_screen.dart';
+import 'onboarding_screen.dart';
 import 'profile_edit_screen.dart';
+import 'supplements_screen.dart';
+import '../widgets/chrome_card.dart';
+import '../widgets/chrome_scaffold.dart';
 
 // Pantalla de perfil: enseña el nombre y el email del usuario, deja editarlos y cambiar la contraseña, y cerrar la sesión.
 // Al abrirla pide los datos a la API (GET /users/me).
@@ -36,11 +49,18 @@ class ProfileScreen extends StatefulWidget {
   final FileSharer? shareFile;
   // Cómo se elige el archivo a importar. Por defecto, el selector de archivos del móvil; los tests ponen el suyo
   final ImportPicker? pickImport;
+  // Cómo se abre Strava al conectar la cuenta. Por defecto, el navegador del móvil; los tests ponen el suyo
+  final StravaBrowser? stravaBrowser;
+  // Cómo se abre Spotify al conectar la cuenta de música. Por defecto, el navegador del móvil; los tests ponen el suyo
+  final SpotifyBrowser? musicBrowser;
+  // El servicio de Health Connect / Apple Salud. Por defecto, el real; los tests ponen uno falso
+  final HealthSyncService? healthService;
 
-  // Cambia cada vez que se vuelve a la pestaña, para pedir otra vez los últimos entrenos
+  // Sube cuando hay un cambio de datos que afecta a esta pestaña (entrenos terminados
+  // o comidas apuntadas en otras pestañas): al cambiar se piden otra vez las cifras
   final int reload;
 
-  const ProfileScreen({super.key, this.reload = 0, this.pickAvatar, this.reminders, this.shareFile, this.pickImport});
+  const ProfileScreen({super.key, this.reload = 0, this.pickAvatar, this.reminders, this.shareFile, this.pickImport, this.stravaBrowser, this.musicBrowser, this.healthService});
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -244,7 +264,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final scheme = Theme.of(context).colorScheme;
     final muted = TextStyle(fontSize: 13, color: scheme.onSurfaceVariant);
 
-    return Scaffold(
+    return ChromeScaffold(
       appBar: AppBar(title: const Text('Perfil')),
       body: ListView(
         padding: const EdgeInsets.all(16),
@@ -278,7 +298,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     child: IconButton.filled(
                       tooltip: 'Cambiar foto',
                       iconSize: 16,
-                      visualDensity: VisualDensity.compact,
                       onPressed: _savingPhoto ? null : _photoOptions,
                       icon: const Icon(Icons.photo_camera_outlined),
                     ),
@@ -307,16 +326,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
             friends: _friends,
             requests: _requests,
             onFriends: () => _open(const FriendsScreen()),
+            onGroups: () => _open(const GroupsScreen()),
+          ),
+          const SizedBox(height: 8),
+          // Las gráficas y el resumen viven en Progreso; aquí solo queda el acceso a la lista
+          ChromeCard(
+            margin: EdgeInsets.zero,
+            child: ListTile(
+              leading: const Icon(Icons.history),
+              title: const Text('Mis entrenos'),
+              subtitle: const Text('Todo tu historial'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => _open(const MySessionsScreen()),
+            ),
           ),
           const SizedBox(height: 24),
-          // Las horas y las barras por semana
-          WeeklyBarsCard(reload: widget.reload),
-          const SizedBox(height: 24),
-          // Los últimos entrenamientos, con acceso a todos
-          RecentSessionsCard(reload: widget.reload),
-          const SizedBox(height: 24),
           _sectionTitle('CUENTA'),
-          Card(
+          ChromeCard(
             child: Column(
               children: [
                 ListTile(
@@ -330,8 +356,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ListTile(
                   leading: const Icon(Icons.lock_outline),
                   title: const Text('Cambiar contraseña'),
+                  subtitle: const Text('La que usas para entrar'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ChangePasswordScreen())),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: Icon(Icons.logout, color: scheme.error),
+                  title: Text('Cerrar sesión', style: TextStyle(color: scheme.error)),
+                  onTap: () => context.read<AuthProvider>().logout(),
                 ),
               ],
             ),
@@ -341,34 +374,78 @@ class _ProfileScreenState extends State<ProfileScreen> {
           // Avisar los días que hay rutina
           ReminderCard(service: _reminders, loadWorkouts: () => WorkoutService.myWorkouts(context.read<AuthProvider>())),
           const SizedBox(height: 8),
+          // Suplementos del usuario con su hora diaria de recordatorio
+          ChromeCard(
+            child: ListTile(
+              leading: const Icon(Icons.medication_outlined),
+              title: const Text('Suplementos', style: TextStyle(fontWeight: FontWeight.bold)),
+              subtitle: const Text('Apunta lo que tomas y su hora de recordatorio'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SupplementsScreen())),
+            ),
+          ),
+          const SizedBox(height: 8),
           // Elegir el tema de la app: claro, oscuro o el mismo que tenga el móvil
-          Card(
+          ChromeCard(
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Tema', style: TextStyle(fontWeight: FontWeight.bold)),
+                  const Text('Tema visual', style: TextStyle(fontWeight: FontWeight.bold)),
                   const SizedBox(height: 12),
-                  SegmentedButton<ThemeMode>(
-                    // Sin el icono de la marca, que en un móvil estrecho parte "Sistema" en dos líneas.
-                    // La opción elegida se sigue viendo por su color de fondo
-                    showSelectedIcon: false,
-                    segments: const [
-                      ButtonSegment(value: ThemeMode.light, label: Text('Claro')),
-                      ButtonSegment(value: ThemeMode.dark, label: Text('Oscuro')),
-                      ButtonSegment(value: ThemeMode.system, label: Text('Sistema')),
-                    ],
-                    selected: {context.watch<ThemeProvider>().mode},
-                    onSelectionChanged: (selection) => context.read<ThemeProvider>().setMode(selection.first),
+                  VisualThemePicker(
+                    selected: context.watch<ThemeProvider>().visualTheme,
+                    onChanged: (theme) => context.read<ThemeProvider>().setVisual(theme),
+                  ),
+                  const SizedBox(height: 16),
+                  const Text('Modo', style: TextStyle(fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 12),
+                  ThemeModePicker(
+                    selected: context.watch<ThemeProvider>().mode,
+                    onChanged: (mode) => context.read<ThemeProvider>().setMode(mode),
                   ),
                 ],
               ),
             ),
           ),
+          const SizedBox(height: 8),
+          // Decidir si se comparten los datos de uso (lo mismo que se pregunta al entrar)
+          ChromeCard(
+            child: SwitchListTile(
+              title: const Text('Compartir datos de uso', style: TextStyle(fontWeight: FontWeight.bold)),
+              subtitle: const Text('Nos ayuda a mejorar la app. No incluye tu nombre ni tus datos de salud'),
+              value: context.watch<UsageProvider>().canShare,
+              onChanged: (share) => context.read<UsageProvider>().setShare(share),
+            ),
+          ),
+          const SizedBox(height: 8),
+          // Volver a ver el tutorial de bienvenida en cualquier momento
+          ChromeCard(
+            child: ListTile(
+              leading: const Icon(Icons.explore_outlined),
+              title: const Text('Tutorial de bienvenida', style: TextStyle(fontWeight: FontWeight.bold)),
+              subtitle: const Text('Repasa cómo funciona la app, tu mascota y rutinas'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (routeContext) => OnboardingScreen(onFinish: () => Navigator.of(routeContext).pop()),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
+          // Las conexiones: Strava manda los entrenos desde el servidor; la app de salud los envía desde el móvil
+          _sectionTitle('CONEXIONES'),
+          StravaCard(browser: widget.stravaBrowser),
+          const SizedBox(height: 12),
+          HealthCard(service: widget.healthService),
+          const SizedBox(height: 12),
+          // La cuenta de música (Spotify) y la playlist del entreno
+          MusicCard(browser: widget.musicBrowser),
           const SizedBox(height: 20),
           _sectionTitle('TUS DATOS'),
-          Card(
+          ChromeCard(
             child: Column(
               children: [
                 // Llevarse los datos: todo en JSON o los entrenamientos en CSV
@@ -384,26 +461,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ListTile(
                   leading: const Icon(Icons.upload_outlined),
                   title: Text(_importing ? 'Importando…' : 'Importar mis datos'),
+                  subtitle: const Text('Desde un JSON descargado antes'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: _importing ? null : _importData,
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: Icon(Icons.logout, color: scheme.error),
-                  title: Text('Cerrar sesión', style: TextStyle(color: scheme.error)),
-                  onTap: () => context.read<AuthProvider>().logout(),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 32),
           _sectionTitle('ZONA PELIGROSA'),
           // Borrar la cuenta: pide la contraseña y una confirmación más
-          Card(
+          // La zona peligrosa lleva el borde del color del error, no el de la chapa
+          ChromeCard(
+            radius: 14,
+            borderColor: scheme.error,
             child: ListTile(
               leading: Icon(Icons.delete_outline, color: scheme.error),
               title: Text('Borrar mi cuenta', style: TextStyle(color: scheme.error)),
               subtitle: const Text('Te pediremos la contraseña y una segunda confirmación.'),
+              trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DeleteAccountScreen())),
             ),
           ),
@@ -416,7 +492,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget _sectionTitle(String text) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
-      child: Text(text, style: TextStyle(fontSize: 12, letterSpacing: 0.5, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+      child: Semantics(
+        header: true,
+        child: Text(text, style: TextStyle(fontSize: 12, letterSpacing: 0.5, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+      ),
     );
   }
 }

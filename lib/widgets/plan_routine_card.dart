@@ -4,7 +4,9 @@ import '../models/body_muscles.dart';
 import '../models/period_muscles.dart';
 import '../models/workout.dart';
 import 'body_figure.dart';
+import 'chrome_card.dart';
 import 'plan_week_strip.dart';
+import 'tactile_press.dart';
 
 // Duración estimada de una rutina en minutos: regla fija de 3 min por serie (1 min de serie + 2 min de descanso),
 // redondeada al múltiplo de 5 más cercano (mínimo 5 min si tiene al menos una serie).
@@ -31,7 +33,8 @@ List<String> routineMuscles(Workout workout) {
 }
 
 // Una rutina en Plan: su figura con los músculos que trabaja en amarillo, el nombre, lo que tiene, los botones de
-// empezar y editar, y abajo los siete días con los asignados marcados. Tocar un día lo asigna o lo quita.
+// empezar y editar, y abajo los siete días con los asignados marcados. Tocar la rutina abre su edición en un solo clic;
+// los botones y el menú de opciones siguen accesibles, y tocar un día lo asigna o lo quita.
 class PlanRoutineCard extends StatelessWidget {
   final Workout workout;
   final VoidCallback onStart;
@@ -61,93 +64,133 @@ class PlanRoutineCard extends StatelessWidget {
         ? 'Sin ejercicios todavía'
         : '${workout.exercises.length} ejercicios · $sets series · ~$mins min';
 
-    return Card(
+    return ChromeCard(
       margin: const EdgeInsets.only(bottom: 12),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
+      clipBehavior: Clip.antiAlias,
+      // Tocar la rutina (fuera de sus botones y de los días) abre su edición directamente
+      child: InkWell(
+        onTap: onEdit,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox(
-                  width: 100,
-                  child: BodyFigure(levels: muscleLevels({for (final g in groups) g: 3}), maxWidth: 48, showLabels: false),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: 100,
+                    child: BodyFigure(levels: muscleLevels({for (final g in groups) g: 3}), maxWidth: 48, showLabels: false),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(workout.name.toUpperCase(), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
+                        Text(summary, style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [for (final m in muscles) Chip(visualDensity: VisualDensity.compact, label: Text(m, style: const TextStyle(fontSize: 12)))],
+                        ),
+                      ],
+                    ),
+                  ),
+                  Column(
                     children: [
-                      Text(workout.name.toUpperCase(), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
-                      Text(summary, style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [for (final m in muscles) Chip(visualDensity: VisualDensity.compact, label: Text(m, style: const TextStyle(fontSize: 12)))],
+                      IconButton.filledTonal(
+                        tooltip: 'Empezar rutina',
+                        onPressed: workout.exercises.isEmpty ? null : onStart,
+                        icon: const Icon(Icons.play_arrow_outlined),
+                        style: IconButton.styleFrom(backgroundColor: scheme.primary.withValues(alpha: 0.16), foregroundColor: scheme.primary),
+                      ),
+                      // El lápiz abre un menú con Editar y Borrar
+                      PopupMenuButton<String>(
+                        tooltip: 'Opciones de la rutina',
+                        icon: const Icon(Icons.edit_outlined, size: 20),
+                        onSelected: (choice) => choice == 'edit' ? onEdit() : onDelete(),
+                        itemBuilder: (_) => const [
+                          PopupMenuItem(value: 'edit', child: Text('Editar')),
+                          PopupMenuItem(value: 'delete', child: Text('Borrar')),
+                        ],
                       ),
                     ],
                   ),
-                ),
-                Column(
-                  children: [
-                    IconButton.filledTonal(
-                      tooltip: 'Empezar rutina',
-                      onPressed: workout.exercises.isEmpty ? null : onStart,
-                      icon: const Icon(Icons.play_arrow_outlined),
-                      style: IconButton.styleFrom(backgroundColor: scheme.primary.withValues(alpha: 0.16), foregroundColor: scheme.primary),
-                    ),
-                    // El lápiz abre un menú con Editar y Borrar
-                    PopupMenuButton<String>(
-                      tooltip: 'Opciones de la rutina',
-                      icon: const Icon(Icons.edit_outlined, size: 20),
-                      onSelected: (choice) => choice == 'edit' ? onEdit() : onDelete(),
-                      itemBuilder: (_) => const [
-                        PopupMenuItem(value: 'edit', child: Text('Editar')),
-                        PopupMenuItem(value: 'delete', child: Text('Borrar')),
-                      ],
-                    ),
-                  ],
-                ),
-              ],
+                ],
+              ),
             ),
-            const SizedBox(height: 12),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [for (var i = 0; i < 7; i++) _dayCircle(context, i)],
+            const SizedBox(height: 6),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Row(children: [for (var i = 0; i < 7; i++) Expanded(child: _dayCircle(context, i))]),
             ),
           ],
         ),
       ),
+      ),
     );
   }
 
-  // El círculo de un día: con borde y letra amarillos si la rutina está asignada a ese día
+  // El círculo de un día: con borde y letra amarillos si la rutina está asignada a ese día.
+  // Sin animación: el día se marca en el momento del toque (tarjeta #295); el feedback de la
+  // pulsación lo da el TactilePress de fuera.
   Widget _dayCircle(BuildContext context, int i) {
-    final scheme = Theme.of(context).colorScheme;
     final key = weekDays[i].$1;
     final on = workout.days.contains(key);
 
     return Semantics(
+      container: true,
+      excludeSemantics: true,
       button: true,
       selected: on,
       label: weekDays[i].$2,
-      child: InkResponse(
+      onTap: () => onToggleDay(key),
+      // El tap lo lleva un GestureDetector exterior (una sola invocación) y el
+      // TactilePress de dentro da el feedback táctil de pulsación.
+      child: GestureDetector(
         key: Key('${workout.name}-$key'),
         onTap: () => onToggleDay(key),
-        radius: 22,
-        child: Container(
-          width: 36,
-          height: 36,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(color: on ? scheme.primary : scheme.outlineVariant, width: on ? 2 : 1),
+        behavior: HitTestBehavior.opaque,
+        child: TactilePress(
+          child: SizedBox(
+            height: 48,
+            child: Center(child: _DayCircleTile(index: i, on: on)),
           ),
-          child: Text(dayLetters[i], style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: on ? scheme.primary : scheme.onSurfaceVariant)),
         ),
+      ),
+    );
+  }
+}
+
+// El mosaico circular de un día de la tarjeta de rutina: fondo y borde que se ponen amarillos si la
+// rutina está asignada a ese día. Va directo, sin animación ni pop: al tocar, el día queda marcado en
+// el mismo fotograma (tarjeta #295 «Marcar el día de una rutina en Plan sin demora»).
+class _DayCircleTile extends StatelessWidget {
+  final int index;
+  final bool on;
+
+  const _DayCircleTile({required this.index, required this.on});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
+    return Container(
+      width: 36,
+      height: 36,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: on ? scheme.primary.withValues(alpha: 0.16) : Colors.transparent,
+        border: Border.all(color: on ? scheme.primary : scheme.outlineVariant, width: on ? 2 : 1),
+      ),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(dayLetters[index], style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: on ? scheme.primary : scheme.onSurfaceVariant)),
       ),
     );
   }

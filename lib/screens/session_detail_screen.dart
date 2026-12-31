@@ -6,11 +6,14 @@ import '../models/workout.dart';
 import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
 import '../services/share_service.dart';
+import '../services/usage_tracker.dart';
 import '../utils/session_stats.dart';
 import '../widgets/session_detail_exercise.dart';
 import '../widgets/session_detail_stats.dart';
 import '../widgets/session_photos.dart';
+import '../widgets/session_tracks.dart';
 
+import '../widgets/chrome_scaffold.dart';
 const _months = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 
 // Detalle de un entrenamiento: sus ejercicios con las series que se hicieron.
@@ -45,6 +48,12 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
   // Dejar de compartir aunque se haya reiniciado la app. Luego cambia con lo que se hace en esta pantalla
   late bool _shared = widget.session.shared;
   bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    UsageTracker.instance.screen('Detalle del entreno');
+  }
 
   void _say(String message) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
 
@@ -107,7 +116,7 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
     }
     final canShare = auth != null;
 
-    return Scaffold(
+    return ChromeScaffold(
       appBar: AppBar(
         title: Text(widget.routineName.toUpperCase(),
             style: const TextStyle(fontWeight: FontWeight.w800, letterSpacing: 0.5)),
@@ -124,6 +133,21 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
         padding: const EdgeInsets.all(16),
         children: [
           Text(dateLine, style: const TextStyle(fontSize: 14)),
+          if (session.location != null) ...[
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Icon(Icons.place_outlined, size: 18, color: Theme.of(context).colorScheme.primary),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    session.location!,
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                  ),
+                ),
+              ],
+            ),
+          ],
           const SizedBox(height: 12),
           SessionDetailStats(session: session),
           if (session.note != null) ...[
@@ -138,6 +162,11 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
           // Las fotos del entrenamiento
           SessionPhotos(sessionId: session.id),
           const SizedBox(height: 16),
+          // Las canciones que sonaron, si el entrenamiento tiene
+          if (session.tracks.isNotEmpty) ...[
+            SessionTracks(tracks: session.tracks),
+            const SizedBox(height: 16),
+          ],
           SessionDetailExercises(session: session),
         ],
       ),

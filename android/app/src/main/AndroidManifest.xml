@@ -3,12 +3,19 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- Micrófono: grabar un audio para estimar las calorías de una comida -->
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <!-- Cámara: medir las pulsaciones con el dedo y hacer fotos -->
+    <uses-permission android:name="android.permission.CAMERA"/>
     <!-- Recordatorio de entreno: avisos del móvil. Al reiniciar el móvil se vuelven a programar -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <!-- Health Connect: escribir los entrenamientos terminados en la app de salud del móvil -->
+    <uses-permission android:name="android.permission.health.WRITE_EXERCISE"/>
+    <!-- Health Connect: leer el sueño y el HRV de la última noche para la readiness -->
+    <uses-permission android:name="android.permission.health.READ_SLEEP"/>
+    <uses-permission android:name="android.permission.health.READ_HEART_RATE_VARIABILITY"/>
     <application
         android:usesCleartextTraffic="true"
-        android:label="Backoffice Autores y Libros"
+        android:label="Spotter"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
@@ -32,7 +39,34 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- Health Connect: la pantalla de permisos que enseña por qué Spotter pide estos permisos -->
+            <intent-filter>
+                <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+            </intent-filter>
         </activity>
+        <!-- "Entrar con Keycloak": el navegador vuelve a la app por spotter://callback -->
+        <activity
+            android:name="com.linusu.flutter_web_auth_2.CallbackActivity"
+            android:exported="true"
+            android:taskAffinity="">
+            <intent-filter android:label="flutter_web_auth_2">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="spotter" />
+            </intent-filter>
+        </activity>
+        <!-- Health Connect (Android 14+): la pantalla de uso de permisos de la app. Apunta a la actividad principal -->
+        <activity-alias
+            android:name="ViewPermissionUsageActivity"
+            android:exported="true"
+            android:targetActivity=".MainActivity"
+            android:permission="android.permission.START_VIEW_PERMISSION_USAGE">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+            </intent-filter>
+        </activity-alias>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data
@@ -48,6 +82,18 @@
                 <action android:name="com.htc.intent.action.QUICKBOOT_POWERON"/>
             </intent-filter>
         </receiver>
+        <!-- Widget de la pantalla de inicio (#274): la rutina que toca hoy y el entreno en curso -->
+        <receiver
+            android:name=".SpotterWidgetProvider"
+            android:exported="false"
+            android:label="@string/spotter_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/spotter_widget_info" />
+        </receiver>
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and
@@ -55,6 +101,11 @@
 
          In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
     <queries>
+        <!-- Health Connect: para saber si está instalada y si tiene la pantalla de permisos -->
+        <package android:name="com.google.android.apps.healthdata" />
+        <intent>
+            <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>

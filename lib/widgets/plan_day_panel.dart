@@ -3,9 +3,12 @@ import 'package:flutter/material.dart';
 import '../models/body_muscles.dart';
 import '../models/workout.dart';
 import 'body_figure.dart';
+import 'chrome_card.dart';
 
 // El panel del día elegido en el Mes de Plan: "TOCA HOY" (o el estado del día) y la fecha, y debajo cada rutina de
 // ese día con su figura y los botones para empezarla, verla o quitarla. Siempre hay un botón para asignar otra.
+// Al cambiar el día (desde la tira o desde el mapa del mes) el contenido se cruza con un fundido y un
+// ligero deslizamiento vertical (220 ms); con `MediaQuery.disableAnimationsOf` va directo.
 class PlanDayPanel extends StatelessWidget {
   final DateTime date;
   final DateTime today;
@@ -38,21 +41,38 @@ class PlanDayPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final reduce = MediaQuery.disableAnimationsOf(context);
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(_label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: scheme.primary)),
-            Text('${weekDays[date.weekday - 1].$2.toUpperCase()} ${date.day}', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 8),
-            if (workouts.isEmpty) Text('Sin rutina este día', style: TextStyle(color: scheme.onSurfaceVariant)),
-            for (final workout in workouts) _routine(context, workout),
-            const SizedBox(height: 4),
-            OutlinedButton.icon(onPressed: onAssign, icon: const Icon(Icons.add), label: const Text('Asignar rutina')),
-          ],
+    return ChromeCard(
+      // El contenido del día se cruza suavemente cuando cambia la fecha elegida
+      child: AnimatedSwitcher(
+        duration: reduce ? Duration.zero : const Duration(milliseconds: 220),
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeOutCubic,
+        transitionBuilder: (child, animation) => FadeTransition(
+          opacity: animation,
+          child: SlideTransition(
+            position: Tween<Offset>(begin: const Offset(0, 0.05), end: Offset.zero).animate(animation),
+            child: child,
+          ),
+        ),
+        child: KeyedSubtree(
+          key: ValueKey('${date.year}-${date.month}-${date.day}'),
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(_label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: scheme.primary)),
+                Text('${weekDays[date.weekday - 1].$2.toUpperCase()} ${date.day}', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 8),
+                if (workouts.isEmpty) Text('Sin rutina este día', style: TextStyle(color: scheme.onSurfaceVariant)),
+                for (final workout in workouts) _routine(context, workout),
+                const SizedBox(height: 4),
+                OutlinedButton.icon(onPressed: onAssign, icon: const Icon(Icons.add), label: const Text('Asignar rutina')),
+              ],
+            ),
+          ),
         ),
       ),
     );

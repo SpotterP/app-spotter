@@ -12,6 +12,9 @@ import 'set_helpers.dart';
 
 // Tests del temporizador de descanso. La hora es falsa: se adelanta a mano, sin esperar de verdad.
 void main() {
+  // Los tests del entrenamiento no usan el plugin de avisos real: simulan uno disponible
+  useAvailableRestAlert();
+
   late DateTime clock;
   late int finishedCount;
   late RestTimer timer;
@@ -20,7 +23,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     clock = DateTime(2026, 1, 1, 10, 0, 0);
     finishedCount = 0;
-    timer = RestTimer(now: () => clock, onFinished: () => finishedCount++, onStarted: () {});
+    timer = RestTimer(now: () => clock, onFinished: () => finishedCount++, onStarted: () async => true);
   });
 
   tearDown(() => timer.dispose());
@@ -128,7 +131,7 @@ void main() {
     expect(timer.timeFor('sentadilla'), const Duration(seconds: 105));
     expect(timer.timeFor('press'), const Duration(seconds: 90));
 
-    final reopened = RestTimer(now: () => clock, onFinished: () {}, onStarted: () {});
+    final reopened = RestTimer(now: () => clock, onFinished: () {}, onStarted: () async => true);
     await reopened.load();
     expect(reopened.timeFor('sentadilla'), const Duration(seconds: 105));
     reopened.dispose();
@@ -155,6 +158,52 @@ void main() {
     expect(timer.remaining, const Duration(seconds: 75));
   });
 
+  test('si el aviso no se puede programar, el temporizador lo marca y el descanso sigue', () async {
+    final t = RestTimer(now: () => clock, onFinished: () {}, onStarted: () async => false);
+    addTearDown(t.dispose);
+
+    t.start();
+    // Se deja resolver la comprobación de disponibilidad
+    await Future<void>.delayed(Duration.zero);
+
+    expect(t.alertUnavailable, isTrue);
+    expect(t.state, RestTimerState.running);
+
+    // El descanso sigue su curso
+    clock = clock.add(const Duration(seconds: 30));
+    t.tick();
+    expect(t.remaining, const Duration(minutes: 2, seconds: 30));
+
+    // Al empezar un descanso nuevo se reinicia, y vuelve a marcarlo si el aviso sigue sin poder sonar
+    t.start(const Duration(seconds: 10));
+    await Future<void>.delayed(Duration.zero);
+    expect(t.alertUnavailable, isTrue);
+
+    // Al cancelar se reinicia
+    t.cancel();
+    expect(t.alertUnavailable, isFalse);
+
+    // Y al terminar el descanso también
+    t.start(const Duration(seconds: 5));
+    await Future<void>.delayed(Duration.zero);
+    expect(t.alertUnavailable, isTrue);
+    clock = clock.add(const Duration(seconds: 5));
+    t.tick();
+    expect(t.state, RestTimerState.finished);
+    expect(t.alertUnavailable, isFalse);
+  });
+
+  test('si el aviso se puede programar, el temporizador no lo marca', () async {
+    final t = RestTimer(now: () => clock, onFinished: () {}, onStarted: () async => true);
+    addTearDown(t.dispose);
+
+    t.start();
+    await Future<void>.delayed(Duration.zero);
+
+    expect(t.alertUnavailable, isFalse);
+    expect(t.state, RestTimerState.running);
+  });
+
   test('si al acortarlo no queda nada, termina y avisa', () {
     timer.start(const Duration(seconds: 10));
 
@@ -179,7 +228,7 @@ void main() {
     await timer.setAutoStart(true);
 
     // Un temporizador nuevo, como en otro entrenamiento, lee lo guardado
-    final reopened = RestTimer(now: () => clock, onFinished: () {}, onStarted: () {});
+    final reopened = RestTimer(now: () => clock, onFinished: () {}, onStarted: () async => true);
     await reopened.load();
 
     expect(reopened.selected, const Duration(seconds: 90));

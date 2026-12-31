@@ -20,6 +20,9 @@ import 'set_helpers.dart';
 
 // El entrenamiento en curso se guarda en el móvil: sin red no se pierde y se puede continuar
 void main() {
+  // En los tests no hay plugin de avisos: se simula uno disponible
+  useAvailableRestAlert();
+
   late bool offline;
   // true si el servidor contesta con un error (422) en vez de no tener red
   late bool rejected;

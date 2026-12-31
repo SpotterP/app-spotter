@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 import 'package:regex_ui/regex_ui.dart';
 
 import '../providers/auth_provider.dart';
+import '../services/usage_tracker.dart';
+import '../widgets/chrome_scaffold.dart';
 
 // Pantalla para cambiar la contraseña (PUT /users/me/password). Pide la actual y la nueva, dos veces.
 // Si va bien, el servidor cierra todas las sesiones, también esta: la app vuelve al login con un aviso.
@@ -27,6 +29,12 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
 
   // Cualquier otro error de la API (sin conexión, etc.)
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    UsageTracker.instance.screen('Cambiar contraseña');
+  }
 
   @override
   void dispose() {
@@ -71,7 +79,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return ChromeScaffold(
       appBar: AppBar(title: const Text('Cambiar contraseña')),
       body: SafeArea(
         child: SingleChildScrollView(

@@ -17,6 +17,9 @@ import 'set_helpers.dart';
 
 // Ver cómo se hace un ejercicio mientras se entrena (issue #71): la sentadilla búlgara tiene GIF, el remo no.
 void main() {
+  // En los tests no hay plugin de avisos: se simula uno disponible
+  useAvailableRestAlert();
+
   Workout rutina() => Workout(
         id: 'w1',
         name: 'Pierna',

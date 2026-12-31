@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'chrome_card.dart';
+
 // Las kcal con punto de millar, como se escriben en español: 1450 -> 1.450
 String formatKcal(int kcal) {
   final digits = kcal.toString();
@@ -17,8 +19,10 @@ class ProfileShortcuts extends StatelessWidget {
   final int? friends;
   final int? requests;
   final VoidCallback onFriends;
+  // Acceso a los entrenamientos en grupo (opcional: si no se pasa, solo sale Amigos)
+  final VoidCallback? onGroups;
 
-  const ProfileShortcuts({super.key, this.friends, this.requests, required this.onFriends});
+  const ProfileShortcuts({super.key, this.friends, this.requests, required this.onFriends, this.onGroups});
 
   String get _friendsText {
     if (friends == null) return 'Tus amigos';
@@ -32,12 +36,32 @@ class ProfileShortcuts extends StatelessWidget {
   Widget build(BuildContext context) {
     final pending = requests ?? 0;
 
-    return _Shortcut(
+    final friendsCard = _Shortcut(
       icon: Icons.group_outlined,
       title: 'Amigos',
       subtitle: _friendsText,
       corner: pending > 0 ? _Badge(pending) : const Icon(Icons.chevron_right),
       onTap: onFriends,
+    );
+
+    if (onGroups == null) return friendsCard;
+
+    // Amigos y Grupos, uno al lado del otro
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(child: friendsCard),
+        const SizedBox(width: 12),
+        Expanded(
+          child: _Shortcut(
+            icon: Icons.groups_outlined,
+            title: 'Grupos',
+            subtitle: 'Entrenar en grupo',
+            corner: const Icon(Icons.chevron_right),
+            onTap: onGroups!,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -56,7 +80,7 @@ class _Shortcut extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
 
-    return Card(
+    return ChromeCard(
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       child: InkWell(

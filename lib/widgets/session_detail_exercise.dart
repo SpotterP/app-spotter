@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../models/progress.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_palette.dart';
 import 'superset_mark.dart';
+import 'chrome_card.dart';
 
 // Los ejercicios del detalle de mi entrenamiento: una tarjeta por ejercicio con sus series.
 // Cada serie lleva a la izquierda su número, o una letra si es especial: C calentamiento, F al fallo, D dropset
@@ -38,7 +39,7 @@ class _ExerciseCard extends StatelessWidget {
     // Las series normales se numeran seguidas; las especiales llevan letra y no gastan número
     var number = 0;
 
-    return Card(
+    return ChromeCard(
       margin: const EdgeInsets.only(bottom: 12),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -47,6 +48,18 @@ class _ExerciseCard extends StatelessWidget {
           children: [
             if (inSuperset) SupersetMark(group: exercise.supersetGroup!),
             Text(exercise.displayName(), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            if (exercise.height != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.height, size: 14, color: scheme.onSurfaceVariant),
+                    const SizedBox(width: 4),
+                    Text('Altura de la máquina: ${formatWeight(exercise.height!)}', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
+                  ],
+                ),
+              ),
             // Sin el peso del usuario no hay calorías, y el aviso ya sale arriba, una sola vez
             if (exercise.caloriesBurned != null)
               Text('${exercise.caloriesBurned} kcal', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
@@ -63,7 +76,7 @@ class _ExerciseCard extends StatelessWidget {
 ({String letter, Color color, String? word}) _mark(BuildContext context, String type) {
   final scheme = Theme.of(context).colorScheme;
   return switch (type) {
-    'WARMUP' => (letter: 'C', color: AppColors.spot, word: null),
+    'WARMUP' => (letter: 'C', color: context.palette.accent, word: null),
     'FAILURE' => (letter: 'F', color: scheme.error, word: 'al fallo'),
     'DROPSET' => (letter: 'D', color: scheme.tertiary, word: 'dropset'),
     _ => (letter: '', color: scheme.onSurface, word: null),
@@ -99,9 +112,9 @@ class _SetRow extends StatelessWidget {
           // La insignia de récord, solo en las series que baten una marca
           if (set.isRecord) ...[
             const SizedBox(width: 8),
-            const Icon(Icons.emoji_events, size: 16, color: AppColors.spot),
+            Icon(Icons.emoji_events, size: 16, color: context.palette.accent),
             const SizedBox(width: 2),
-            const Text('Récord', style: TextStyle(color: AppColors.spot, fontWeight: FontWeight.bold)),
+            Text('Récord', style: TextStyle(color: context.palette.accent, fontWeight: FontWeight.bold)),
           ],
         ],
       ),

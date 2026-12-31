@@ -6,6 +6,9 @@ import '../models/progress.dart';
 import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
 import '../services/progress_service.dart';
+import 'medal_badge.dart';
+
+import 'chrome_card.dart';
 
 // Los rangos de fuerza de cada grupo muscular, en Progreso (GET /users/me/progress/muscle-ranks).
 // Cada grupo enseña su rango con su color (y el nombre escrito) y cuánto le falta para el siguiente.
@@ -79,14 +82,12 @@ class _MuscleRanksCardState extends State<MuscleRanksCard> {
           Row(
             children: [
               Expanded(child: Text(item.categoryName, style: const TextStyle(fontWeight: FontWeight.bold))),
-              Container(
-                width: 12,
-                height: 12,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: color,
-                  border: Border.all(color: scheme.outline),
-                ),
+              MedalBadge(
+                tier: MedalBadge.tierForRank(item.rank),
+                shape: MedalBadge.shapeForTier(MedalBadge.tierForRank(item.rank)),
+                locked: !item.isReady,
+                size: 28,
+                semanticLabel: item.isReady ? 'Rango ${item.rank}' : 'Sin rango',
               ),
               const SizedBox(width: 8),
               Text(item.isReady ? item.rank! : 'Sin rango'),
@@ -134,7 +135,7 @@ class _MuscleRanksCardState extends State<MuscleRanksCard> {
       );
     }
 
-    return Card(
+    return ChromeCard(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: SizedBox(

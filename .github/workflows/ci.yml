@@ -4,9 +4,9 @@ name: CI
 # No publica nada: el APK y el build de iOS salen del workflow release, cuando empujás un tag v*.
 on:
   push:
-    branches: [dev, main, minim2_moha]
+    branches: [dev, main]
   pull_request:
-    branches: [dev, main, minim2_moha]
+    branches: [dev, main]
 
 # Un push nuevo al mismo ref cancela la comprobación anterior, que ya no sirve.
 concurrency:

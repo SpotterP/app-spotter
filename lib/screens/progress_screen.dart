@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:skeletonizer/skeletonizer.dart';
@@ -8,8 +9,12 @@ import '../services/http_client.dart';
 import '../services/progress_service.dart';
 import '../services/socket_service.dart';
 import '../services/training_draft_store.dart';
+import '../theme/app_theme.dart';
+import '../widgets/chrome_card.dart';
+import '../widgets/chrome_scaffold.dart';
 import '../widgets/body_measurements_card.dart';
 import '../widgets/body_weight_card.dart';
+import '../widgets/bending_nav_indicator.dart';
 import '../widgets/exercise_stats_panel.dart';
 import '../widgets/muscle_ranks_card.dart';
 import '../widgets/muscles_card.dart';
@@ -19,7 +24,9 @@ import '../widgets/session_tile.dart';
 import '../widgets/soreness_card.dart';
 import '../widgets/state_view.dart';
 import '../widgets/trained_month.dart';
+import '../widgets/weekly_bars_card.dart';
 import 'achievements_screen.dart';
+import 'heart_rate_screen.dart';
 import 'progress_photos_screen.dart';
 import 'training_session_screen.dart';
 
@@ -71,6 +78,8 @@ class _ProgressScreenState extends State<ProgressScreen> {
   // Calendario compacto de días entrenados en Progreso > Historial
   late DateTime _calendarMonth = DateTime(DateTime.now().year, DateTime.now().month);
   Set<String> _calendarDays = {};
+  // Cambia en cada carga para que la gráfica de semanas vuelva a pedirse
+  int _loads = 0;
 
   // Historial paginado: pide las páginas al backend y las junta sin repetir ni perder sesiones
   SessionsPager? _pager;
@@ -78,6 +87,17 @@ class _ProgressScreenState extends State<ProgressScreen> {
   bool _loadingMore = false;
   // Error al traer más entrenamientos: se enseña junto al botón, sin tirar la lista que ya hay
   String? _loadMoreError;
+
+  // Claves de la fila de chips y de cada chip, para medir sus centros reales y que el indicador
+  // flexionado se alinee con los chips (que no miden todos lo mismo)
+  final _sectionRowKey = GlobalKey();
+  final _sectionChipKeys = [for (final _ in ProgressSection.values) GlobalKey()];
+  double _sectionBarWidth = 0;
+  List<double> _sectionAnchors = const [];
+
+  // Buscador de sesiones por fecha o rutina en Progreso > Historial
+  final _historySearchController = TextEditingController();
+  String _historySearch = '';
 
   // Conexión en tiempo real: avisa cuando se guarda un entrenamiento nuevo
   final _socket = SocketService();
@@ -91,6 +111,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
   @override
   void dispose() {
     // Al cerrar sesión se quita la pantalla principal y con ella esta pantalla: cerramos la conexión
+    _historySearchController.dispose();
     _socket.disconnect();
     super.dispose();
   }
@@ -126,6 +147,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
 
       setState(() {
         _progress = results[0] as Progress;
+        _loads++;
         _pager = pager;
         _sessions = pager.sessions;
         _workoutNames = results[2] as Map<String, String>;
@@ -200,6 +222,27 @@ class _ProgressScreenState extends State<ProgressScreen> {
     }
   }
 
+  // Mide los centros de los chips de sección y guarda su posición como fracción del ancho de la
+  // fila, para que BendingNavIndicator flexione alrededor del chip activo aunque midan distinto.
+  // Solo hace setState si los anchors cambiaron de verdad, para no girar en bucle.
+  void _measureSectionBar() {
+    final row = _sectionRowKey.currentContext?.findRenderObject();
+    if (row is! RenderBox || !row.hasSize || row.size.width <= 0) return;
+    final rowOrigin = row.localToGlobal(Offset.zero);
+    final centers = <double>[];
+    for (final key in _sectionChipKeys) {
+      final box = key.currentContext?.findRenderObject();
+      if (box is! RenderBox || !box.hasSize) return;
+      centers.add(box.localToGlobal(Offset.zero).dx - rowOrigin.dx + box.size.width / 2);
+    }
+    final anchors = [for (final center in centers) center / row.size.width];
+    if (row.size.width == _sectionBarWidth && listEquals(anchors, _sectionAnchors)) return;
+    setState(() {
+      _sectionBarWidth = row.size.width;
+      _sectionAnchors = anchors;
+    });
+  }
+
   // Empieza un entrenamiento vacío; si hay uno a medias, lo continúa en vez de pisarlo
   Future<void> _startWorkout() async {
     final userId = context.read<AuthProvider>().user?.id;
@@ -224,7 +267,13 @@ class _ProgressScreenState extends State<ProgressScreen> {
     final shown = filter == null ? sessions : sessions.where((s) => _filterKey(s) == filter).toList();
     final userGoal = context.select<AuthProvider, int?>((auth) => auth.user?.weeklyGoal);
 
-    return Scaffold(
+    // Tras cada fotograma se re-miden los chips: al cambiar de sección el chip activo crece
+    // (lleva check) y el indicador debe seguirle el centro
+    WidgetsBinding.instance.addPostFrameCallback((_) => _measureSectionBar());
+
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+
+    return ChromeScaffold(
       appBar: AppBar(
         title: const Text('Progreso'),
         actions: [IconButton(icon: const Icon(Icons.refresh), tooltip: 'Actualizar', onPressed: _load)],
@@ -235,46 +284,45 @@ class _ProgressScreenState extends State<ProgressScreen> {
           : Skeletonizer(
               enabled: loading,
               child: ListView(
-                padding: const EdgeInsets.all(16),
+                // Margen inferior amplio para que la última fila nunca quede tapada por la barra inferior
+                padding: EdgeInsets.fromLTRB(16, 16, 16, 96 + MediaQuery.paddingOf(context).bottom),
                 children: [
                   _buildHeader(context, userGoal),
                   const SizedBox(height: 12),
                   _buildSectionBar(context),
                   const SizedBox(height: 16),
-                  if (_section == ProgressSection.resumen) ..._buildResumen(context, progress, sessions, userGoal),
-                  if (_section == ProgressSection.cuerpo && progress != null) ...[
-                    MusclesCard(refreshKey: progress),
-                    const SizedBox(height: 16),
-                    SorenessCard(sessions: sessions),
-                  ],
-                  if (_section == ProgressSection.fuerza) ...[
-                    if (progress != null) ...[
-                      MuscleRanksCard(refreshKey: progress),
-                      const SizedBox(height: 16),
-                    ],
-                    if (progress != null && progress.exercises.any((e) => e.id.isNotEmpty)) ...[
-                      ExerciseStatsPanel(exercises: progress.exercises.where((e) => e.id.isNotEmpty).toList(), refreshKey: progress),
-                      const SizedBox(height: 16),
-                    ],
-                    _buildSummary(progress ?? _fakeProgress, sessions),
-                  ],
-                  if (_section == ProgressSection.medidas && progress != null) ...[
-                    const BodyWeightCard(),
-                    const SizedBox(height: 16),
-                    const BodyMeasurementsCard(),
-                    const SizedBox(height: 16),
-                    Card(
-                      child: ListTile(
-                        leading: const Icon(Icons.photo_library_outlined),
-                        title: const Text('Fotos de progreso'),
-                        subtitle: const Text('Sube tus fotos y mira cómo cambias'),
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProgressPhotosScreen())),
-                      ),
+                  // Al cambiar de sección el cuerpo entra y sale con un fundido y un pequeño
+                  // desplazamiento vertical; con movimiento reducido, salto directo
+                  AnimatedSwitcher(
+                    key: const ValueKey('progress-section-switcher'),
+                    duration: reduceMotion ? Duration.zero : const Duration(milliseconds: 220),
+                    switchInCurve: Curves.easeOutCubic,
+                    switchOutCurve: Curves.easeInCubic,
+                    // Solo entra el cuerpo nuevo: los que salen se van del árbol en el acto (sin
+                    // fundido de salida), así dos secciones nunca comparten texto y los tests
+                    // de secciones siguen viendo un solo cuerpo durante la transición
+                    layoutBuilder: (currentChild, previousChildren) => currentChild ?? const SizedBox.shrink(),
+                    transitionBuilder: (child, animation) {
+                      if (reduceMotion) return child;
+                      return FadeTransition(
+                        opacity: animation,
+                        child: SlideTransition(
+                          position: Tween<Offset>(begin: const Offset(0, 0.04), end: Offset.zero).animate(animation),
+                          child: child,
+                        ),
+                      );
+                    },
+                    child: _buildSectionBody(
+                      context,
+                      progress,
+                      sessions,
+                      userGoal,
+                      loading: loading,
+                      filterKeys: filterKeys,
+                      filter: filter,
+                      shown: shown,
                     ),
-                  ],
-                  if (_section == ProgressSection.historial)
-                    ..._buildHistory(context, loading: loading, sessions: sessions, filterKeys: filterKeys, filter: filter, shown: shown),
+                  ),
                 ],
               ),
             ),
@@ -301,40 +349,112 @@ class _ProgressScreenState extends State<ProgressScreen> {
   }
 
   Widget _headerStat(BuildContext context, String label, String value) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: scheme.outlineVariant),
+    // Cada cifra en su chapa: la etiqueta en MAYÚSCULAS arriba y el número grande en Spotter Display
+    return ChromeCard(
+      radius: 16,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTheme.label(context, size: 9)),
+            const SizedBox(height: 4),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(value, style: AppTheme.figure(context, size: 19)),
+            ),
+          ],
+        ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10, color: scheme.onSurfaceVariant)),
-          const SizedBox(height: 2),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(value, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-          ),
+    );
+  }
+
+  // El cuerpo de la sección activa, con la clave de la sección para que el AnimatedSwitcher
+  // detecte el cambio aunque todas las secciones sean un Column
+  Widget _buildSectionBody(
+    BuildContext context,
+    Progress? progress,
+    List<TrainingSession> sessions,
+    int? userGoal, {
+    required bool loading,
+    required List<String> filterKeys,
+    required String? filter,
+    required List<TrainingSession> shown,
+  }) {
+    return Column(
+      key: ValueKey(_section),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (_section == ProgressSection.resumen) ..._buildResumen(context, progress, sessions, userGoal),
+        if (_section == ProgressSection.cuerpo && progress != null) ...[
+          MusclesCard(refreshKey: progress),
+          const SizedBox(height: 16),
+          SorenessCard(sessions: sessions),
         ],
-      ),
+        if (_section == ProgressSection.fuerza) ...[
+          if (progress != null) ...[
+            MuscleRanksCard(refreshKey: progress),
+            const SizedBox(height: 16),
+          ],
+          if (progress != null && progress.exercises.any((e) => e.id.isNotEmpty)) ...[
+            ExerciseStatsPanel(exercises: progress.exercises.where((e) => e.id.isNotEmpty).toList(), refreshKey: progress),
+            const SizedBox(height: 16),
+          ],
+          _buildSummary(progress ?? _fakeProgress, sessions),
+        ],
+        if (_section == ProgressSection.medidas && progress != null) ...[
+          const BodyWeightCard(),
+          const SizedBox(height: 16),
+          const BodyMeasurementsCard(),
+          const SizedBox(height: 16),
+          // Hace falta la cámara y el flash del móvil: en el navegador no sale
+          if (!kIsWeb)
+            _shortcut(
+              icon: Icons.favorite_border,
+              title: 'Pulsaciones',
+              subtitle: 'Mídelas con el dedo en la cámara',
+              onTap: () => _push(const HeartRateScreen()),
+            ),
+          _photosShortcut(),
+        ],
+        if (_section == ProgressSection.historial)
+          ..._buildHistory(context, loading: loading, sessions: sessions, filterKeys: filterKeys, filter: filter, shown: shown),
+      ],
     );
   }
 
   Widget _buildSectionBar(BuildContext context) {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          for (final section in ProgressSection.values) ...[
-            if (section != ProgressSection.values.first) const SizedBox(width: 8),
-            ChoiceChip(
-              label: Text(section.label),
-              selected: _section == section,
-              onSelected: (_) => setState(() => _section = section),
+          Row(
+            key: _sectionRowKey,
+            children: [
+              for (var i = 0; i < ProgressSection.values.length; i++) ...[
+                if (i > 0) const SizedBox(width: 8),
+                ChoiceChip(
+                  key: _sectionChipKeys[i],
+                  label: Text(ProgressSection.values[i].label),
+                  selected: _section == ProgressSection.values[i],
+                  onSelected: (_) => setState(() => _section = ProgressSection.values[i]),
+                ),
+              ],
+            ],
+          ),
+          // La pista flexionada vive debajo de los chips y viaja con ellos dentro del scroll;
+          // hasta la primera medición no hay ancho conocido y se omite un fotograma
+          if (_sectionBarWidth > 0) ...[
+            const SizedBox(height: 2),
+            SizedBox(
+              width: _sectionBarWidth,
+              child: BendingNavIndicator(
+                count: ProgressSection.values.length,
+                selectedIndex: _section.index,
+                anchors: _sectionAnchors,
+              ),
             ),
           ],
         ],
@@ -346,23 +466,48 @@ class _ProgressScreenState extends State<ProgressScreen> {
     final recent = sessions.take(3).toList();
     return [
       if (progress != null) ...[
+        _groupTitle('Resumen y mascota'),
         ProgressSummaryCard(
           key: ValueKey(userGoal),
           refreshKey: progress,
           userId: context.read<AuthProvider>().user?.id,
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 24),
       ],
-      Row(
+      _groupTitle('Cuerpo y músculos'),
+      _shortcut(
+        icon: Icons.accessibility_new,
+        title: 'Recuperación y músculos',
+        subtitle: 'Qué está descansado y qué duele',
+        onTap: () => setState(() => _section = ProgressSection.cuerpo),
+      ),
+      _shortcut(
+        icon: Icons.straighten,
+        title: 'Peso y medidas',
+        subtitle: 'Apunta tu peso corporal y tus contornos',
+        onTap: () => setState(() => _section = ProgressSection.medidas),
+      ),
+      const SizedBox(height: 24),
+      _groupTitle('Logros y fotos'),
+      _shortcut(
+        icon: Icons.military_tech,
+        title: 'Logros',
+        subtitle: 'Tus medallas por pesos clave en cada ejercicio',
+        onTap: () => _push(const AchievementsScreen()),
+      ),
+      _photosShortcut(),
+      const SizedBox(height: 24),
+      Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          const Expanded(child: Text('Últimos entrenos', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
+          _groupTitle('Últimos entrenos'),
           TextButton(
             onPressed: () => setState(() => _section = ProgressSection.historial),
             child: const Text('Ver historial'),
           ),
         ],
       ),
-      const SizedBox(height: 8),
       if (sessions.isEmpty)
         StateView.empty(
           icon: Icons.calendar_today_outlined,
@@ -373,19 +518,74 @@ class _ProgressScreenState extends State<ProgressScreen> {
         )
       else
         for (final session in recent) SessionTile(session: session, workoutNames: _workoutNames, allSessions: _sessions),
-      if (progress != null) ...[
-        const SizedBox(height: 16),
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.military_tech),
-            title: const Text('Logros'),
-            subtitle: const Text('Tus medallas por pesos clave en cada ejercicio'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AchievementsScreen())),
-          ),
-        ),
-      ],
     ];
+  }
+
+  Widget _groupTitle(String text) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Semantics(header: true, child: Text(text, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
+    );
+  }
+
+  void _push(Widget screen) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
+
+  Widget _shortcut({required IconData icon, required String title, required String subtitle, required VoidCallback onTap}) {
+    return ChromeCard(
+      child: ListTile(
+        leading: Icon(icon),
+        title: Text(title),
+        subtitle: Text(subtitle),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: onTap,
+      ),
+    );
+  }
+
+  Widget _photosShortcut() => _shortcut(
+        icon: Icons.photo_library_outlined,
+        title: 'Fotos de progreso',
+        subtitle: 'Sube tus fotos y mira cómo cambias',
+        onTap: () => _push(const ProgressPhotosScreen()),
+      );
+
+  static const _monthNames = [
+    'Enero',
+    'Febrero',
+    'Marzo',
+    'Abril',
+    'Mayo',
+    'Junio',
+    'Julio',
+    'Agosto',
+    'Septiembre',
+    'Octubre',
+    'Noviembre',
+    'Diciembre',
+  ];
+
+  String _routineNameOf(TrainingSession session) {
+    if (session.workoutId == null) return 'Entrenamiento libre';
+    return _workoutNames[session.workoutId] ?? 'Rutina borrada';
+  }
+
+  String _monthKey(DateTime date) {
+    final local = date.toLocal();
+    return '${local.year}-${local.month.toString().padLeft(2, '0')}';
+  }
+
+  String _monthTitle(DateTime date) {
+    final local = date.toLocal();
+    return '${_monthNames[local.month - 1]} ${local.year}';
+  }
+
+  bool _matchesHistorySearch(TrainingSession session, String query) {
+    final q = query.trim().toLowerCase();
+    if (q.isEmpty) return true;
+    final dateText = formatDate(session.startedAt).toLowerCase();
+    final monthText = _monthTitle(session.startedAt).toLowerCase();
+    final routineText = _routineNameOf(session).toLowerCase();
+    return dateText.contains(q) || monthText.contains(q) || routineText.contains(q);
   }
 
   List<Widget> _buildHistory(
@@ -396,6 +596,18 @@ class _ProgressScreenState extends State<ProgressScreen> {
     required String? filter,
     required List<TrainingSession> shown,
   }) {
+    final query = _historySearch.trim();
+    final isSearching = query.isNotEmpty;
+    final visible = isSearching ? shown.where((s) => _matchesHistorySearch(s, query)).toList() : shown;
+
+    // Agrupa las sesiones por mes para evitar una lista interminable sin estructura
+    final groups = <String, ({String title, List<TrainingSession> items})>{};
+    for (final session in visible) {
+      final key = _monthKey(session.startedAt);
+      groups.putIfAbsent(key, () => (title: _monthTitle(session.startedAt), items: <TrainingSession>[])).items.add(session);
+    }
+    final groupEntries = groups.entries.toList();
+
     return [
       TrainedMonth(
         month: _calendarMonth,
@@ -406,8 +618,19 @@ class _ProgressScreenState extends State<ProgressScreen> {
         onNext: () => _changeCalendarMonth(1),
       ),
       const SizedBox(height: 16),
-      const Text('Entrenamientos', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-      const SizedBox(height: 8),
+      if (!loading) ...[
+        ChromeCard(
+          clipBehavior: Clip.antiAlias,
+          child: ExpansionTile(
+            leading: const Icon(Icons.bar_chart),
+            title: const Text('Horas y volumen por semana'),
+            shape: const Border(),
+            children: [WeeklyBarsCard(reload: _loads)],
+          ),
+        ),
+        const SizedBox(height: 16),
+      ],
+      _groupTitle('Entrenamientos'),
       if (sessions.isEmpty)
         StateView.empty(
           icon: Icons.calendar_today_outlined,
@@ -431,7 +654,67 @@ class _ProgressScreenState extends State<ProgressScreen> {
           ],
           onChanged: (value) => setState(() => _filter = value),
         ),
-      for (final session in shown) SessionTile(session: session, workoutNames: _workoutNames, allSessions: _sessions),
+      if (!loading && sessions.isNotEmpty) ...[
+        const SizedBox(height: 8),
+        TextField(
+          key: const ValueKey('history-search'),
+          controller: _historySearchController,
+          decoration: InputDecoration(
+            isDense: true,
+            prefixIcon: const Icon(Icons.search, size: 20),
+            hintText: 'Buscar por fecha o rutina (ej. 15/12)',
+            border: const OutlineInputBorder(),
+            suffixIcon: isSearching
+                ? IconButton(
+                    icon: const Icon(Icons.close, size: 18),
+                    tooltip: 'Limpiar búsqueda',
+                    onPressed: () {
+                      _historySearchController.clear();
+                      setState(() => _historySearch = '');
+                    },
+                  )
+                : null,
+          ),
+          onChanged: (value) => setState(() => _historySearch = value),
+        ),
+        const SizedBox(height: 10),
+      ],
+      if (!loading && sessions.isNotEmpty && visible.isEmpty)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Text(
+            'No hay entrenamientos que coincidan con «$query»',
+            style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+          ),
+        )
+      else
+        for (var g = 0; g < groupEntries.length; g++)
+          ChromeCard(
+            margin: const EdgeInsets.only(bottom: 8),
+            clipBehavior: Clip.antiAlias,
+            child: ExpansionTile(
+              key: ValueKey('history-group-${groupEntries[g].key}-$isSearching-${filter ?? 'all'}'),
+              initiallyExpanded: isSearching || g == 0,
+              shape: const Border(),
+              collapsedShape: const Border(),
+              title: Text(groupEntries[g].value.title, style: const TextStyle(fontWeight: FontWeight.bold)),
+              subtitle: Text(
+                groupEntries[g].value.items.length == 1 ? '1 entreno' : '${groupEntries[g].value.items.length} entrenos',
+                style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
+              ),
+              children: [
+                for (var i = 0; i < groupEntries[g].value.items.length; i++) ...[
+                  if (i > 0) Divider(height: 1, color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.4)),
+                  SessionTile(
+                    session: groupEntries[g].value.items[i],
+                    workoutNames: _workoutNames,
+                    allSessions: _sessions,
+                    compact: true,
+                  ),
+                ],
+              ],
+            ),
+          ),
       if (_pager?.hasMore ?? false) ...[
         const SizedBox(height: 8),
         if (_loadingMore)
@@ -475,14 +758,14 @@ class _ProgressScreenState extends State<ProgressScreen> {
   Widget _buildSummary(Progress progress, List<TrainingSession> sessions) {
     final trainedDays = localTrainedDays(sessions);
 
-    return Card(
+    return ChromeCard(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('${progress.totalSessions}', style: const TextStyle(fontSize: 36, fontWeight: FontWeight.bold)),
-            Text('entrenamientos', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+            Text('${progress.totalSessions}', style: AppTheme.figure(context, size: 38)),
+            Text('ENTRENAMIENTOS', style: AppTheme.label(context, size: 9.5)),
             const SizedBox(height: 16),
             const Text('Días que has entrenado', style: TextStyle(fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
@@ -492,20 +775,48 @@ class _ProgressScreenState extends State<ProgressScreen> {
               runSpacing: 4,
               children: [for (final day in trainedDays) Chip(label: Text(formatDay(day)))],
             ),
-            const SizedBox(height: 16),
-            const Text('Ejercicios que has hecho', style: TextStyle(fontWeight: FontWeight.bold)),
-            const SizedBox(height: 8),
+            const SizedBox(height: 20),
+            const Divider(height: 1),
+            const SizedBox(height: 14),
+            Padding(
+              padding: const EdgeInsets.only(top: 2, bottom: 10),
+              child: Text(
+                'Ejercicios que has hecho',
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold, height: 1.3),
+              ),
+            ),
             if (progress.exercises.isEmpty) const Text('Ninguno todavía'),
-            for (final exercise in progress.exercises)
+            for (var i = 0; i < progress.exercises.length; i++) ...[
+              if (i > 0) Divider(height: 1, color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.4)),
               Padding(
-                padding: const EdgeInsets.symmetric(vertical: 2),
+                padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(child: Text(exercise.displayName())),
-                    Text(exercise.timesDone == 1 ? '1 vez' : '${exercise.timesDone} veces'),
+                    Expanded(
+                      child: Text(
+                        progress.exercises[i].displayName(),
+                        style: const TextStyle(height: 1.3),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minWidth: 72),
+                      child: Text(
+                        progress.exercises[i].timesDone == 1 ? '1 vez' : '${progress.exercises[i].timesDone} veces',
+                        textAlign: TextAlign.right,
+                        softWrap: false,
+                        style: TextStyle(
+                          height: 1.3,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),
+            ],
           ],
         ),
       ),

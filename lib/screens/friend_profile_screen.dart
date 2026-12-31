@@ -7,10 +7,14 @@ import '../models/progress.dart';
 import '../providers/auth_provider.dart';
 import '../services/friend_service.dart';
 import '../services/http_client.dart';
+import '../services/usage_tracker.dart';
 import '../widgets/friend_tile.dart';
 import 'compare_screen.dart';
 import 'friend_session_screen.dart';
+import 'friend_workouts_screen.dart';
 
+import '../widgets/chrome_card.dart';
+import '../widgets/chrome_scaffold.dart';
 // El perfil de una amiga: cabecera con nombre, @usuario, total de entrenos, botón Comparar conmigo
 // y Sus entrenos con fotos y mejores series. Solo se mira, no se cambia nada.
 class FriendProfileScreen extends StatefulWidget {
@@ -36,6 +40,7 @@ class _FriendProfileScreenState extends State<FriendProfileScreen> {
   @override
   void initState() {
     super.initState();
+    UsageTracker.instance.screen('Perfil de un amigo');
     _scroll.addListener(_onScroll);
     _loadMore();
   }
@@ -100,19 +105,22 @@ class _FriendProfileScreenState extends State<FriendProfileScreen> {
     final countText = _sessions.length == 1 ? '1 entreno' : '${_sessions.length} entrenos';
     final subtitle = username != null ? '@$username · $countText' : countText;
 
-    return Scaffold(
+    return ChromeScaffold(
       appBar: AppBar(title: Text(widget.friend.name)),
       body: ListView(
         controller: _scroll,
         padding: const EdgeInsets.all(16),
         children: [
-          Card(
+          ChromeCard(
             margin: EdgeInsets.zero,
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(
                 children: [
-                  FriendAvatar(name: widget.friend.name),
+                  // El mismo Hero que la ficha en la lista: el avatar vuela de una a otra
+                  widget.friend.id.isEmpty
+                      ? FriendAvatar(name: widget.friend.name)
+                      : Hero(tag: 'friend-avatar-${widget.friend.id}', child: FriendAvatar(name: widget.friend.name)),
                   const SizedBox(height: 10),
                   Text(widget.friend.name, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
                   const SizedBox(height: 2),
@@ -124,6 +132,15 @@ class _FriendProfileScreenState extends State<FriendProfileScreen> {
                         MaterialPageRoute(builder: (_) => CompareScreen(friend: widget.friend)),
                       ),
                       child: const Text('Comparar conmigo'),
+                    ),
+                    const SizedBox(height: 8),
+                    // Sus rutinas: verlas y copiarlas a las mías
+                    OutlinedButton.icon(
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => FriendWorkoutsScreen(friend: widget.friend)),
+                      ),
+                      icon: const Icon(Icons.fitness_center_outlined),
+                      label: const Text('Sus rutinas'),
                     ),
                   ],
                 ],
@@ -166,7 +183,7 @@ class _FriendProfileScreenState extends State<FriendProfileScreen> {
     final totalSets = item.session.exercises.fold<int>(0, (sum, e) => sum + e.sets.length);
     final preview = item.session.exercises.take(2).toList();
 
-    return Card(
+    return ChromeCard(
       margin: const EdgeInsets.only(bottom: 10),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
