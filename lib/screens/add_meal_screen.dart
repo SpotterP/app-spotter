@@ -9,7 +9,10 @@ import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
 import '../services/meal_service.dart';
 import '../services/usage_tracker.dart';
+import '../theme/app_theme.dart';
 import '../utils/meal_math.dart';
+import '../widgets/chrome_card.dart';
+import '../widgets/chrome_scaffold.dart';
 import '../widgets/meal_slot_card.dart';
 import '../widgets/state_view.dart';
 
@@ -269,7 +272,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
     final grams = parseGrams(_gramsController.text);
     final kcal = grams == null ? 0 : mealCalories(food.caloriesPer100g, grams);
 
-    return Card(
+    return ChromeCard(
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(
@@ -325,7 +328,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
         const Padding(padding: EdgeInsets.only(top: 12), child: Text('No hay ningún alimento con ese nombre')),
       const SizedBox(height: 8),
       for (final food in _results)
-        Card(
+        ChromeCard(
           child: ListTile(
             title: Text(food.name),
             subtitle: Text('${food.caloriesPer100g} kcal por 100 g'),
@@ -377,7 +380,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
         ),
         const SizedBox(height: 8),
         for (var i = 0; i < estimate.items.length; i++)
-          Card(
+          ChromeCard(
             child: Padding(
               padding: const EdgeInsets.all(12),
               child: Row(
@@ -457,7 +460,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
         const SizedBox(height: 12),
       ],
       for (final food in _habituals)
-        Card(
+        ChromeCard(
           child: ListTile(
             title: Text(food.name),
             subtitle: Text('${food.caloriesPer100g} kcal por 100 g'),
@@ -469,7 +472,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return ChromeScaffold(
       appBar: AppBar(title: const Text('Apuntar comida')),
       body: ListView(
         padding: const EdgeInsets.all(16),
