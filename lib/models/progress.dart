@@ -152,8 +152,10 @@ class SessionExercise {
   final int? caloriesBurned;
   // Número de la superserie en la que se hizo. Es null si se hizo suelto
   final int? supersetGroup;
+  // Altura a la que se dejó la máquina en este ejercicio. Es null si no se anotó
+  final double? height;
 
-  SessionExercise({this.id = '', required this.name, this.nameEn, this.nameCa, required this.sets, this.caloriesBurned, this.supersetGroup});
+  SessionExercise({this.id = '', required this.name, this.nameEn, this.nameCa, required this.sets, this.caloriesBurned, this.supersetGroup, this.height});
 
   String displayName([Locale? locale]) => localizedName(name, nameEn, nameCa, locale);
 }
@@ -238,6 +240,7 @@ class TrainingSession {
                 nameEn: item['exercise']['nameEn'] as String?,
                 nameCa: item['exercise']['nameCa'] as String?,
                 supersetGroup: item['supersetGroup'] as int?,
+                height: item['height'] is num ? (item['height'] as num).toDouble() : null,
                 caloriesBurned: item['caloriesBurned'] is num ? (item['caloriesBurned'] as num).round() : null,
                 sets: (item['sets'] as List? ?? [])
                     .map((s) => SessionSet(reps: s['reps'] ?? 0, weight: s['weight'] ?? 0, isRecord: s['isRecord'] == true, type: s['type'] ?? 'NORMAL'))

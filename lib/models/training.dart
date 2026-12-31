@@ -31,11 +31,13 @@ class ActiveExercise {
   final int? plannedReps;
   // Número de la superserie, si la rutina lo une con otros
   final int? supersetGroup;
+  // Altura opcional a la que se deja la máquina (0 a 500, admite medios puntos como 7.5)
+  double? height;
   final List<ActiveSet> sets = [];
   // La tabla tal como estaba al minimizar, con las filas sin tick. No se guarda en el móvil
   List<TableRowData>? tableRows;
 
-  ActiveExercise({required this.exercise, this.plannedSets, this.plannedReps, this.supersetGroup});
+  ActiveExercise({required this.exercise, this.plannedSets, this.plannedReps, this.supersetGroup, this.height});
 
   // Series que cuentan como previstas: las de la rutina o, si se añadió sobre la marcha, las que lleve
   int get targetSets => plannedSets ?? sets.length;
