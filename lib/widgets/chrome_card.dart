@@ -17,6 +17,9 @@ class ChromeCard extends StatelessWidget {
   final Color? tint;
   // Si se pasa, la tarjeta se puede pulsar y se hunde al tocarla
   final VoidCallback? onTap;
+  // Igual que en Card: el degradado se recorta siempre con el radio, esto solo decide si además
+  // se recorta el contenido (una foto, un InkWell)
+  final Clip? clipBehavior;
 
   const ChromeCard({
     super.key,
@@ -25,6 +28,7 @@ class ChromeCard extends StatelessWidget {
     this.radius = 20,
     this.tint,
     this.onTap,
+    this.clipBehavior,
   });
 
   @override
@@ -50,7 +54,7 @@ class ChromeCard extends StatelessWidget {
       color: Colors.transparent,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
-      clipBehavior: Clip.antiAlias,
+      clipBehavior: clipBehavior ?? Clip.antiAlias,
       shape: RoundedRectangleBorder(borderRadius: borderRadius),
       child: DecoratedBox(
         decoration: BoxDecoration(

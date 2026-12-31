@@ -9,6 +9,15 @@ import 'app_colors.dart';
 // Aquí viven también los dos textos que se repiten en toda la app y que, puestos igual en cada pantalla,
 // son los que le dan el aire del diseño: las cifras (figure) y las etiquetas (label).
 class AppTheme {
+  // El amarillo del botón principal, de claro arriba a intenso abajo: el degradado que lo hace parecer
+  // metal pulido en vez de un plano
+  static const spotMetal = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [AppColors.spotMetalTop, AppColors.spotMetalMid, AppColors.spotMetalBottom],
+    stops: [0, 0.55, 1],
+  );
+
   // Las cifras: Spotter Display con el tracking apretado (0.03em negativo por punto de tamaño).
   // Es lo que hace que un número grande pese como en el diseño en vez de quedar abierto
   static TextStyle figure(BuildContext context, {double size = 30, FontWeight weight = FontWeight.w700, Color? color}) {
@@ -152,28 +161,49 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         titleTextStyle: display.copyWith(fontSize: 20, color: scheme.onSurface),
       ),
-      // Los botones principales: el amarillo de Spotter, texto oscuro, radio 18 y las letras pesadas
-      // con aire. El degradado del primario lo pone ChromeButton; aquí queda el amarillo plano, que es
-      // el mismo tono, para los FilledButton que se usan sueltos (diálogos, menús)
+      // Los botones principales: el degradado del amarillo (backgroundBuilder lo pinta encima del
+      // amarillo del Material, que sigue siendo AppColors.spot), texto oscuro, radio 18 y las letras
+      // pesadas con aire
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           backgroundColor: AppColors.spot,
           foregroundColor: AppColors.onSpotMetal,
           minimumSize: const Size(0, 48),
           padding: const EdgeInsets.symmetric(horizontal: 20),
-          textStyle: const TextStyle(fontFamily: 'Hanken Grotesk', fontWeight: FontWeight.w800, fontSize: 12.5, letterSpacing: 0.8),
+          textStyle: const TextStyle(fontFamily: 'Hanken Grotesk', fontWeight: FontWeight.w800, fontSize: 12.5, letterSpacing: 1.2),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        ).copyWith(
+          // backgroundBuilder pinta el fondo del botón; el hijo que recibe es el resto del botón (el
+          // texto y su relleno), así que hay que devolverlo dentro o el botón se queda vacío. El
+          // Material recorta el degradado con el radio de la forma
+          backgroundBuilder: (context, states, child) => DecoratedBox(
+            decoration: const BoxDecoration(gradient: spotMetal),
+            child: child,
+          ),
         ),
       ),
-      // El secundario: la chapa del tema con su borde fino, mismo radio y mismo peso de letra
+      // El secundario: la chapa del tema, con su degradado y el borde fino, mismo radio y peso de letra
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: scheme.onSurface,
           minimumSize: const Size(0, 48),
           padding: const EdgeInsets.symmetric(horizontal: 20),
-          side: BorderSide(color: scheme.outlineVariant),
-          textStyle: const TextStyle(fontFamily: 'Hanken Grotesk', fontWeight: FontWeight.w800, fontSize: 12.5, letterSpacing: 0.8),
+          side: BorderSide(color: scheme.brightness == Brightness.dark ? AppColors.chromeEdge : AppColors.chromeLightEdge),
+          textStyle: const TextStyle(fontFamily: 'Hanken Grotesk', fontWeight: FontWeight.w800, fontSize: 12.5, letterSpacing: 1.2),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        ).copyWith(
+          backgroundBuilder: (context, states, child) => DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: scheme.brightness == Brightness.dark
+                    ? const [AppColors.chromeButtonTop, AppColors.chromeButtonBottom]
+                    : const [AppColors.chromeLightTop, AppColors.chromeLightEnd],
+              ),
+            ),
+            child: child,
+          ),
         ),
       ),
       textButtonTheme: TextButtonThemeData(

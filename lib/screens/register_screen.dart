@@ -7,6 +7,7 @@ import 'package:regex_ui/regex_ui.dart';
 import '../providers/auth_provider.dart';
 import '../widgets/access_field.dart';
 import '../widgets/spotter_logo.dart';
+import '../widgets/chrome_scaffold.dart';
 
 // Pantalla para crear una cuenta nueva. La API no devuelve token al registrar,
 // así que después volvemos al login para que el usuario inicie sesión.
@@ -53,7 +54,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
 
-    return Scaffold(
+    return ChromeScaffold(
       // Solo la flecha para volver: el título va dentro, con el logo, como en el login
       appBar: AppBar(),
       body: SafeArea(

@@ -11,6 +11,7 @@ import '../services/usage_tracker.dart';
 import '../services/workout_service.dart';
 import 'exercise_photo_sheet.dart';
 import '../widgets/exercise_media.dart';
+import '../widgets/chrome_scaffold.dart';
 
 // Ejercicio de mentira. Solo sirve para dibujar el esqueleto mientras llega la primera página
 final _fakeExercise = Exercise(id: '', name: 'Nombre del ejercicio', category: 'CORE');
@@ -130,7 +131,7 @@ class _ExercisePickerScreenState extends State<ExercisePickerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return ChromeScaffold(
       appBar: AppBar(title: const Text('Añadir ejercicio')),
       body: Column(
         children: [
