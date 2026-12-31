@@ -4,27 +4,31 @@ import 'package:provider/provider.dart';
 import '../models/body_muscles.dart';
 import '../models/period_muscles.dart';
 import '../models/progress.dart';
+import '../models/workout.dart';
 import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
 import '../services/progress_service.dart';
+import '../theme/app_palette.dart';
+import '../utils/exercise_groups.dart';
+import '../utils/month_weeks.dart';
 import 'body_figure.dart';
-import 'chrome_card.dart';
+import 'kit/kit.dart';
+import 'progress/body_answer.dart';
 
-// Músculos trabajados: selector Semana / Mes, la figura del cuerpo (frente y espalda, una al lado de la otra) coloreada según las series
-// de cada grupo, la leyenda y, al tocar un músculo, el detalle de su grupo (GET /users/me/progress/muscles).
-// Guarda lo ya cargado de cada periodo: si se cae la conexión, la figura sigue con los datos que había.
+// Cuerpo > Trabajado: qué falta por trabajar esta semana (o este mes), la figura del cuerpo coloreada según las
+// series de cada grupo, la leyenda y, al tocar un músculo o un grupo, su detalle (GET /users/me/progress/muscles).
+// Guarda lo ya cargado de cada periodo: si se cae la conexión, sigue con los datos que había.
 // Se vuelve a pedir sola cuando cambia refreshKey (la pantalla de progreso lo cambia al llegar un entrenamiento nuevo).
-// Con embedded, sale sin tarjeta ni título: la pone dentro otra tarjeta (la de Músculos del Progreso).
 class PeriodMusclesCard extends StatefulWidget {
   final Object refreshKey;
   // Cómo se piden los músculos. Por defecto, a la API con la sesión del usuario; los tests ponen la suya
   final Future<PeriodMuscles> Function(PeriodRange range)? loader;
   // La fecha de hoy. Por defecto la del dispositivo; los tests ponen la suya
   final DateTime Function() now;
-  // true: solo el contenido, sin la tarjeta ni el título
-  final bool embedded;
+  // La rutina que toca hoy y aún no se ha hecho; null si no hay
+  final Workout? today;
 
-  const PeriodMusclesCard({super.key, required this.refreshKey, this.loader, this.now = DateTime.now, this.embedded = false});
+  const PeriodMusclesCard({super.key, required this.refreshKey, this.loader, this.now = DateTime.now, this.today});
 
   @override
   State<PeriodMusclesCard> createState() => _PeriodMusclesCardState();
@@ -99,208 +103,145 @@ class _PeriodMusclesCardState extends State<PeriodMusclesCard> {
 
   static String _sets(int n) => n == 1 ? '1 serie' : '$n series';
 
+  static String _name(String category) => groupNames[category] ?? categoryNames[category] ?? category;
+
   // El detalle de un grupo: series, volumen, última vez y ejercicios
   void _showDetail(String category, {String? muscleName}) {
     final group = _data?.group(category);
     final periodName = _period == MusclePeriod.week ? 'esta semana' : 'este mes';
 
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (context) => SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(categoryNames[category] ?? category, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-              if (muscleName != null) Text(muscleName, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-              const SizedBox(height: 12),
-              if (group == null)
-                Text('No has trabajado ${categoryNames[category]?.toLowerCase() ?? category} $periodName.')
-              else ...[
-                Row(
-                  children: [
-                    _stat(_sets(group.sets), 'series'),
-                    _stat('${formatWeight(group.volume)} kg', 'volumen'),
-                    _stat(group.lastDate == null ? '-' : formatDate(group.lastDate!), 'última vez'),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                const Text('Ejercicios', style: TextStyle(fontWeight: FontWeight.bold)),
-                const SizedBox(height: 4),
-                for (final exercise in group.exercises)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Row(
-                      children: [
-                        Expanded(child: Text(exercise.displayName())),
-                        Text(_sets(exercise.sets)),
-                      ],
-                    ),
-                  ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _stat(String value, String label) {
-    return Expanded(
-      child: Column(
+    showKitSheet<void>(
+      context,
+      title: _name(category),
+      builder: (context) => Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(value, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-          Text(label, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+          if (muscleName != null) Text(muscleName, style: TextStyle(color: context.palette.inkMuted)),
+          const SizedBox(height: 12),
+          if (group == null)
+            Text('No has trabajado ${_name(category).toLowerCase()} $periodName.')
+          else ...[
+            Row(
+              children: [
+                _stat(context, _sets(group.sets), 'series'),
+                _stat(context, '${formatWeight(group.volume)} kg', 'volumen'),
+                _stat(context, group.lastDate == null ? '-' : formatDate(group.lastDate!), 'última vez'),
+              ],
+            ),
+            const SizedBox(height: 16),
+            const Text('Ejercicios', style: TextStyle(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 4),
+            for (final exercise in group.exercises)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  children: [
+                    Expanded(child: Text(exercise.displayName())),
+                    Text(_sets(exercise.sets)),
+                  ],
+                ),
+              ),
+          ],
         ],
       ),
     );
   }
 
-  // La leyenda: qué color es cuántas series (según el periodo)
-  Widget _scale(BodyFigureColors colors) {
-    final steps = intensitySteps[_period]!;
-    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
-
-    Widget swatch(Color color, String text) => Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(width: 14, height: 14, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(4))),
-            const SizedBox(width: 4),
-            Text(text, style: TextStyle(fontSize: 12, color: muted)),
-          ],
-        );
-
-    return Wrap(
-      spacing: 10,
-      runSpacing: 4,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        swatch(colors.levelColor(0), '0'),
-        for (var i = 0; i < steps.length; i++)
-          swatch(colors.levelColor(i + 1), i < steps.length - 1 ? '${steps[i]}-${steps[i + 1] - 1}' : '${steps[i]}+'),
-        Text(_period == MusclePeriod.week ? 'series en la semana' : 'series en el mes', style: TextStyle(fontSize: 12, color: muted)),
-      ],
+  Widget _stat(BuildContext context, String value, String label) {
+    return Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(value, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+          Text(label, style: TextStyle(fontSize: 13, color: context.palette.inkMuted)),
+        ],
+      ),
     );
+  }
+
+  // "Faltan piernas y core", "Todo trabajado" o "Nada todavía"
+  static String _headline(List<String> missing) {
+    if (missing.isEmpty) return 'Todo trabajado';
+    if (missing.length == bodyGroups.length) return 'Nada todavía';
+    final plural = missing.length > 1 || _name(missing.first).endsWith('s');
+    return 'Falta${plural ? 'n' : ''} ${joinGroups(missing.map(_name))}';
+  }
+
+  // " La de hoy, Pierna, trabaja piernas.": solo si la de hoy cubre algo de lo que falta
+  String _todayCovers(List<String> missing) {
+    final routine = widget.today;
+    if (routine == null || _period != MusclePeriod.week) return '';
+    final covered = [for (final c in missing) if (routine.exercises.any((e) => e.exercise.category == c)) c];
+    return covered.isEmpty ? '' : ' La de hoy, ${routine.name}, trabaja ${joinGroups(covered.map(_name))}.';
   }
 
   @override
   Widget build(BuildContext context) {
     final data = _data;
-    final scheme = Theme.of(context).colorScheme;
+    final p = context.palette;
     final colors = BodyFigureColors.of(context);
-    final periodName = _period == MusclePeriod.week ? 'esta semana' : 'este mes';
+    final week = _period == MusclePeriod.week;
+    final month = monthNames[widget.now().month - 1];
 
     // El tono de cada grupo, y de ahí el de cada músculo. Sin datos, todo en gris
     final levelByCategory = {for (final g in data?.groups ?? <MuscleGroup>[]) g.category: intensityLevel(g.sets, _period)};
     final selectedCategory = bodyMuscles[_selectedId]?.category;
+    // Los seis grupos y, si se ha hecho, el cardio (que no tiene músculo en la figura)
+    final categories = [...bodyGroups, if (data?.group('CARDIO') != null) 'CARDIO'];
+    final most = [for (final c in categories) data?.setsOf(c) ?? 0].reduce((a, b) => a > b ? a : b);
 
-    // Los grupos entrenados, del que más series tiene al que menos. Cada grupo sale una sola vez
-    final groups = [...?data?.groups]..sort((a, b) => b.sets.compareTo(a.sets));
-
-    final content = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (!widget.embedded) ...[
-          const Text('Músculos trabajados', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 12),
-        ],
-        SegmentedButton<MusclePeriod>(
-          segments: const [
-            ButtonSegment(value: MusclePeriod.week, label: Text('Semana')),
-            ButtonSegment(value: MusclePeriod.month, label: Text('Mes')),
-          ],
-          selected: {_period},
-          showSelectedIcon: false,
-          onSelectionChanged: (s) => _setPeriod(s.first),
-        ),
-        if (_loading) const Padding(padding: EdgeInsets.only(top: 8), child: LinearProgressIndicator()),
-        const SizedBox(height: 16),
-        Center(
-          child: BodyFigure(
-            levels: muscleLevels(levelByCategory),
-            selectedId: _selectedId,
-            onMuscleTap: (id) {
-              setState(() => _selectedId = id);
-              _showDetail(bodyMuscles[id]!.category, muscleName: bodyMuscles[id]!.name);
-            },
+        if (data != null)
+          BodyHeadline(
+            title: _headline([for (final c in bodyGroups) if (data.setsOf(c) == 0) c]),
+            text: data.isEmpty
+                ? 'No has entrenado ${week ? 'esta semana' : 'este mes'}.'
+                : 'En lo que llevas de ${week ? 'semana' : month}.'
+                    '${_todayCovers([for (final c in bodyGroups) if (data.setsOf(c) == 0) c])}',
           ),
-        ),
-        const SizedBox(height: 12),
+        if (_loading) const Padding(padding: EdgeInsets.only(top: 8), child: LinearProgressIndicator()),
+        BodyAnswerFigure(BodyFigure(
+          levels: muscleLevels(levelByCategory),
+          selectedId: _selectedId,
+          onMuscleTap: (id) {
+            setState(() => _selectedId = id);
+            _showDetail(bodyMuscles[id]!.category, muscleName: bodyMuscles[id]!.name);
+          },
+        )),
         // Sin conexión y sin nada guardado de este periodo: se dice, con la opción de reintentar
         if (_error != null && data == null) ...[
-          Text(_error!, style: TextStyle(color: scheme.error)),
+          Text(_error!, style: TextStyle(color: p.danger)),
           TextButton(onPressed: _load, child: const Text('Reintentar')),
         ] else if (_error != null)
-          Text('Sin conexión: se ven los últimos datos cargados.', style: TextStyle(color: scheme.onSurfaceVariant)),
-        if (data != null && data.isEmpty)
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: scheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(10)),
-            child: Text('No has entrenado $periodName.', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w600)),
-          ),
+          Text('Sin conexión: se ven los últimos datos cargados.', style: TextStyle(color: p.inkMuted)),
+        BodyLegend([
+          (colors.levelColor(0), 'Nada'),
+          (colors.levelColor(1), 'Poco'),
+          (colors.levelColor(2), ''),
+          (colors.levelColor(3), ''),
+          (colors.levelColor(4), 'Mucho'),
+        ]),
         const SizedBox(height: 12),
-        _scale(colors),
-        if (groups.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          for (final group in groups)
-            InkWell(
-              onTap: () => _showDetail(group.category),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Row(
-                  children: [
-                    // El cardio no tiene músculo en la figura: va con un icono en vez de un color
-                    if (group.category == 'CARDIO')
-                      const Icon(Icons.directions_run, size: 14)
-                    else
-                      Container(
-                        width: 14,
-                        height: 14,
-                        decoration: BoxDecoration(
-                          color: colors.levelColor(levelByCategory[group.category] ?? 0),
-                          borderRadius: BorderRadius.circular(4),
-                          border: Border.all(color: scheme.outlineVariant),
-                        ),
-                      ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      flex: 2,
-                      child: Text(
-                        categoryNames[group.category] ?? group.category,
-                        style: TextStyle(fontWeight: group.category == selectedCategory ? FontWeight.bold : FontWeight.normal),
-                      ),
-                    ),
-                    // Para comparar entre músculos: la barra es proporcional al que más series lleva
-                    Expanded(
-                      flex: 3,
-                      child: ExcludeSemantics(
-                        child: FractionallySizedBox(
-                          alignment: Alignment.centerLeft,
-                          widthFactor: groups.first.sets == 0 ? 0 : group.sets / groups.first.sets,
-                          child: Container(
-                            height: 6,
-                            decoration: BoxDecoration(color: colors.levelColor(levelByCategory[group.category] ?? 0), borderRadius: BorderRadius.circular(3)),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Text(_sets(group.sets)),
-                  ],
-                ),
-              ),
+        if (data != null && !data.isEmpty)
+          for (final category in categories)
+            BodyRow(
+              label: _name(category),
+              fill: most == 0 ? 0 : data.setsOf(category) / most,
+              color: colors.levelColor(category == 'CARDIO' || category == selectedCategory ? 4 : 3),
+              value: data.setsOf(category) == 0 ? 'Nada' : _sets(data.setsOf(category)),
+              onTap: () => _showDetail(category),
             ),
-        ],
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            onPressed: () => _setPeriod(week ? MusclePeriod.month : MusclePeriod.week),
+            child: Text(week ? 'Ver todo $month' : 'Ver solo esta semana'),
+          ),
+        ),
       ],
     );
-
-    if (widget.embedded) return content;
-    return ChromeCard(child: Padding(padding: const EdgeInsets.all(16), child: content));
   }
 }
