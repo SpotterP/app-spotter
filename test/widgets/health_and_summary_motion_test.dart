@@ -1,6 +1,5 @@
 import 'package:app_spotter/models/body_muscles.dart';
 import 'package:app_spotter/models/period_muscles.dart';
-import 'package:app_spotter/models/progress.dart';
 import 'package:app_spotter/models/training.dart';
 import 'package:app_spotter/models/workout.dart';
 import 'package:app_spotter/screens/session_summary_screen.dart';
@@ -12,7 +11,6 @@ import 'package:app_spotter/widgets/macros_card.dart';
 import 'package:app_spotter/widgets/odometer_text.dart';
 import 'package:app_spotter/widgets/profile_stats.dart';
 import 'package:app_spotter/widgets/recovery_card.dart';
-import 'package:app_spotter/widgets/streak_pet.dart';
 import 'package:app_spotter/widgets/tactile_press.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
