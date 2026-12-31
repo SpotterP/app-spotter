@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../models/workout.dart';
 import '../../theme/app_palette.dart';
+import '../finish/muscle_thumb.dart';
 import '../kit/kit.dart';
 import 'routine_thumb.dart';
 
@@ -27,7 +28,8 @@ class RoutineExerciseRow extends StatelessWidget {
       clipBehavior: Clip.none,
       children: [
         KitRow(
-          leading: RoutineThumb(workout: figure),
+          // La miniatura resalta el músculo concreto del ejercicio (no todo su grupo)
+          leading: MuscleThumb(category: row.exercise.category, muscle: row.exercise.muscle, fallback: RoutineThumb(workout: figure)),
           title: row.exercise.displayName(),
           subtitle: detail,
           trailing: const Icon(Icons.chevron_right),

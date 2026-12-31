@@ -289,9 +289,12 @@ class _RoutineEditScreenState extends State<RoutineEditScreen> {
     );
   }
 
-  // Atrás, el nombre (se cambia escribiendo encima) y borrar la rutina
+  // Atrás, el nombre (se cambia escribiendo encima) y borrar la rutina.
+  // La flecha y el nombre van centrados entre sí (antes la ← de Material y el título
+  // quedaban a distintas alturas)
   Widget _header(BuildContext context) {
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         const BackButton(),
         const SizedBox(width: 4),

@@ -8,7 +8,8 @@ import '../kit/kit.dart';
 import '../today_card.dart';
 import 'routine_info.dart';
 
-// Arriba de la rutina: las dos figuras con las series, los minutos y los músculos
+// Arriba de la rutina: las dos figuras con las series y los minutos. Los músculos no se
+// repiten en texto porque las figuras ya los resaltan
 class RoutineSummary extends StatelessWidget {
   final Workout workout;
 
@@ -18,7 +19,6 @@ class RoutineSummary extends StatelessWidget {
   Widget build(BuildContext context) {
     final muted = TextStyle(fontSize: 14, color: context.palette.inkMuted);
     final levels = muscleLevels({for (final e in workout.exercises) e.exercise.category.toUpperCase(): 3});
-    final muscles = routineMuscles(workout);
 
     final figures = SizedBox(width: 160, child: BodyFigure(levels: levels, maxWidth: 76, showLabels: false));
     final figuresText = Column(
@@ -26,9 +26,7 @@ class RoutineSummary extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(countLabel(routineSets(workout), 'serie', 'series'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-        Text(workout.exercises.isEmpty ? 'Sin ejercicios' : 'Unos ${estimatedMinutes(workout)} min', style: muted),
-        const SizedBox(height: 10),
-        Text(workout.exercises.isEmpty ? 'Añade el primero' : musclePhrase(muscles), style: muted),
+        Text(workout.exercises.isEmpty ? 'Añade el primero' : 'Unos ${estimatedMinutes(workout)} min', style: muted),
       ],
     );
 
