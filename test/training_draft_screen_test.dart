@@ -123,10 +123,7 @@ void main() {
     await chooseInSetMenu(tester, 1, 'Al fallo');
     await addSet(tester, '85');
 
-    await tester.tap(find.text('Finalizar'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Ver el resumen'));
-    await tester.pumpAndSettle();
+    await finishSession(tester);
     await tester.tap(find.text('Guardar entreno'));
     await tester.pumpAndSettle();
 
@@ -159,10 +156,7 @@ void main() {
     await open(tester, workout: pecho());
     await addSet(tester, '60');
 
-    await tester.tap(find.text('Descartar entrenamiento'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Descartar'));
-    await tester.pumpAndSettle();
+    await discardSession(tester);
 
     expect(await saved(tester), isNull);
   });
@@ -171,10 +165,7 @@ void main() {
     await open(tester, workout: pecho());
     await addSet(tester, '60');
 
-    await tester.tap(find.text('Finalizar'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Ver el resumen'));
-    await tester.pumpAndSettle();
+    await finishSession(tester);
     await tester.tap(find.text('Guardar entreno'));
     await tester.pumpAndSettle();
 
@@ -186,10 +177,7 @@ void main() {
     await addSet(tester, '60');
     rejected = true;
 
-    await tester.tap(find.text('Finalizar'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Ver el resumen'));
-    await tester.pumpAndSettle();
+    await finishSession(tester);
     await tester.tap(find.text('Guardar entreno'));
     await tester.pumpAndSettle();
 
@@ -201,10 +189,7 @@ void main() {
     await addSet(tester, '60');
     offline = true;
 
-    await tester.tap(find.text('Finalizar'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Ver el resumen'));
-    await tester.pumpAndSettle();
+    await finishSession(tester);
     await tester.tap(find.text('Guardar entreno'));
     await tester.pumpAndSettle();
 
@@ -221,10 +206,7 @@ void main() {
     await addSet(tester, '60');
     rejected = true;
 
-    await tester.tap(find.text('Finalizar'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Ver el resumen'));
-    await tester.pumpAndSettle();
+    await finishSession(tester);
     await tester.tap(find.text('Guardar entreno'));
     await tester.pumpAndSettle();
 

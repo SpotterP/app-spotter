@@ -427,11 +427,8 @@ void main() {
       await tester.pumpAndSettle();
 
       // Se apunta una serie y se finaliza: sale el resumen y se pulsa Guardar entreno
-      await tickSet(tester, weight: '60', within: find.ancestor(of: find.text('Sentadilla'), matching: find.byType(Card)).first);
-      await tester.tap(find.text('Finalizar'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Ver el resumen'));
-      await tester.pumpAndSettle();
+      await tickSet(tester, weight: '60');
+      await finishSession(tester);
       await tester.tap(find.text('Guardar entreno'));
       await tester.pumpAndSettle();
       return calls;

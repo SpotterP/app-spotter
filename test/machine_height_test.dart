@@ -8,6 +8,7 @@ import 'package:app_spotter/providers/auth_provider.dart';
 import 'package:app_spotter/screens/session_detail_screen.dart';
 import 'package:app_spotter/screens/training_session_screen.dart';
 import 'package:app_spotter/services/workout_service.dart';
+import 'package:app_spotter/widgets/session/console.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -92,7 +93,7 @@ void main() {
   });
 
   testWidgets('en el entrenamiento muestra la última altura usada, deja cambiarla y enviarla al guardar', (tester) async {
-    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.physicalSize = const Size(412, 892);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
@@ -139,24 +140,21 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Ve la referencia de la última altura usada (7)
-    expect(find.text('Altura (últ. 7)'), findsOneWidget);
+    // En una máquina la altura está junto a lo que se carga: se ve la última usada (7)
+    await tapShown(tester, find.byType(InfoRow));
+    expect(find.textContaining('La última vez, 7'), findsOneWidget);
 
     // Abre el diálogo y apunta una media altura nueva (7,5)
-    await tester.tap(find.byKey(const ValueKey('machine-height-e1')));
-    await tester.pumpAndSettle();
+    await tapShown(tester, find.byKey(const ValueKey('machine-height-e1')));
     await tester.enterText(find.byKey(const ValueKey('machine-height-input')), '7,5');
-    await tester.tap(find.text('Guardar'));
-    await tester.pumpAndSettle();
+    await tapShown(tester, find.text('Guardar'));
 
-    expect(find.text('Altura: 7.5'), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const ValueKey('machine-height-e1')), matching: find.text('7,5')), findsOneWidget);
+    await tapShown(tester, inSheet('Listo'));
 
     // Marca una serie y guarda el entrenamiento
     await tickSet(tester, weight: '80');
-    await tester.tap(find.text('Finalizar'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Ver el resumen'));
-    await tester.pumpAndSettle();
+    await finishSession(tester);
     await tester.tap(find.text('Guardar entreno'));
     await tester.pumpAndSettle();
 

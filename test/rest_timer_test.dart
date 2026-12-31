@@ -255,14 +255,14 @@ void main() {
 
     await tester.tap(find.text('1:30'));
     await tester.pump();
-    await tester.tap(find.text('Empezar'));
+    await tester.tap(find.text('Empezar descanso'));
     await tester.pump();
 
-    expect(find.text('Descansando'), findsOneWidget);
+    expect(find.text('DESCANSA'), findsOneWidget);
     expect(timer.remaining, const Duration(seconds: 90));
-    expect(find.text('Pausa'), findsOneWidget);
+    expect(find.byTooltip('Pausar el descanso'), findsOneWidget);
 
-    await tester.tap(find.text('+15 s'));
+    await tester.tap(find.text('+15'));
     await tester.pump();
     expect(find.text('1:45'), findsOneWidget);
     // Corta la cuenta atrás para que no quede un reloj sin cerrar al acabar el test
@@ -320,8 +320,7 @@ void trainingScreenTests() {
       );
 
   Future<void> open(WidgetTester tester) async {
-    // Pantalla alta, para que quepan los ajustes, el ejercicio y la cuenta atrás
-    tester.view.physicalSize = const Size(800, 3000);
+    tester.view.physicalSize = const Size(412, 892);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
@@ -338,19 +337,32 @@ void trainingScreenTests() {
     await tickSet(tester, weight: '60');
   }
 
+  // Los ajustes del descanso están en las opciones del ejercicio
+  Future<void> openOptions(WidgetTester tester) => tapShown(tester, find.byTooltip('Opciones del ejercicio'));
+
+  Future<void> closeOptions(WidgetTester tester) async {
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+  }
+
+  bool chosen(WidgetTester tester, String time) => tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, time)).selected;
+
   // Cierra el descanso para que no quede el reloj en marcha al acabar el test
   Future<void> close(WidgetTester tester) async {
-    await tester.tap(find.text('Cancelar'));
+    await tester.tap(find.text('Saltar'));
     await tester.pump();
   }
 
-  testWidgets('arriba salen los ajustes, activado y con 3:00, y todavía no hay cuenta atrás', (tester) async {
+  testWidgets('en las opciones salen los ajustes, activado y con 3:00, y todavía no hay cuenta atrás', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await open(tester);
 
+    expect(find.text('DESCANSA'), findsNothing);
+    await openOptions(tester);
+
     expect(find.text('Temporizador de descanso'), findsOneWidget);
-    expect(find.text('Descanso: 3:00'), findsOneWidget);
-    expect(find.text('Descansando'), findsNothing);
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+    expect(chosen(tester, '3:00'), isTrue);
   });
 
   testWidgets('al apuntar una serie empieza el descanso con el tiempo elegido', (tester) async {
@@ -359,39 +371,37 @@ void trainingScreenTests() {
 
     await addSet(tester);
 
-    expect(find.text('Descansando'), findsOneWidget);
-    expect(find.text('Descanso: 1:30'), findsOneWidget);
-    expect(find.text('-15 s'), findsOneWidget);
+    expect(find.text('DESCANSA'), findsOneWidget);
+    expect(find.text('1:30'), findsOneWidget);
+    expect(find.text('−15'), findsOneWidget);
     await close(tester);
   });
 
-  testWidgets('el descanso subido junto a las series es el que se usa', (tester) async {
+  testWidgets('el descanso elegido para el ejercicio es el que se usa', (tester) async {
     SharedPreferences.setMockInitialValues({'rest_seconds': 90});
     await open(tester);
 
-    await tester.tap(find.text('Descanso: 1:30'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Más descanso'));
-    await tester.pump();
-    await tester.tap(find.text('Hecho').last);
-    await tester.pumpAndSettle();
-    expect(find.text('Descanso: 1:45'), findsOneWidget);
+    await openOptions(tester);
+    await tapShown(tester, find.widgetWithText(ChoiceChip, '2:00'));
+    expect(chosen(tester, '2:00'), isTrue);
+    await closeOptions(tester);
 
     await addSet(tester);
 
-    expect(find.text('1:45'), findsOneWidget);
+    expect(find.text('2:00'), findsOneWidget);
     await close(tester);
   });
 
-  testWidgets('apagado arriba, apuntar una serie no empieza nada y no sale el descanso del ejercicio', (tester) async {
+  testWidgets('apagado, apuntar una serie no empieza nada y no sale el reloj', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await open(tester);
 
-    await tester.tap(find.byType(Switch));
-    await tester.pump();
+    await openOptions(tester);
+    await tapShown(tester, find.byType(Switch));
+    await closeOptions(tester);
     await addSet(tester);
 
-    expect(find.text('Descansando'), findsNothing);
-    expect(find.textContaining('Descanso:'), findsNothing);
+    expect(find.text('DESCANSA'), findsNothing);
+    expect(find.text('Saltar'), findsNothing);
   });
 }

@@ -15,6 +15,8 @@ class NumericKeypadTarget {
   // Peso del que parte ±2,5 cuando el campo está vacío: el último anotado en la tabla.
   // Si es null no hay nada de qué partir y el campo se queda como está
   final double? Function()? baseWeight;
+  // La primera cifra que se escribe sustituye lo que había, en vez de añadirse al final
+  final bool replaceOnType;
 
   const NumericKeypadTarget({
     required this.controller,
@@ -23,6 +25,7 @@ class NumericKeypadTarget {
     required this.onChanged,
     required this.onNext,
     this.baseWeight,
+    this.replaceOnType = false,
   });
 }
 
@@ -49,6 +52,14 @@ class _NumericKeypadState extends State<NumericKeypad>
   late final Animation<double> _fade = CurvedAnimation(
       parent: _entrance, curve: const Interval(0, 0.8, curve: Curves.easeOut));
   bool _started = false;
+  // true mientras no se ha tocado lo que ya había en la casilla
+  late bool _fresh = widget.target.replaceOnType;
+
+  @override
+  void didUpdateWidget(covariant NumericKeypad oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.target != widget.target) _fresh = widget.target.replaceOnType;
+  }
 
   @override
   void didChangeDependencies() {
@@ -70,15 +81,22 @@ class _NumericKeypadState extends State<NumericKeypad>
 
   NumericKeypadTarget get target => widget.target;
 
+  // Lo que hay en la casilla antes de añadir algo: nada si la cifra va a sustituirlo
+  String _take() {
+    final text = _fresh ? '' : target.controller.text;
+    _fresh = false;
+    return text;
+  }
+
   void _appendDigit(String digit) {
-    final text = target.controller.text;
+    final text = _take();
     target.controller.text = '$text$digit';
     target.onChanged();
   }
 
   void _appendComma() {
     if (!target.decimal) return;
-    final text = target.controller.text;
+    final text = _take();
     if (text.contains(',') || text.contains('.')) return;
     target.controller.text = text.isEmpty ? '0,' : '$text,';
     target.onChanged();
@@ -87,11 +105,14 @@ class _NumericKeypadState extends State<NumericKeypad>
   void _backspace() {
     final text = target.controller.text;
     if (text.isEmpty) return;
-    target.controller.text = text.substring(0, text.length - 1);
+    // Recién abierta, borrar quita todo lo que había
+    target.controller.text = _fresh ? '' : text.substring(0, text.length - 1);
+    _fresh = false;
     target.onChanged();
   }
 
   void _step(double delta) {
+    _fresh = false;
     final raw = target.controller.text.trim().replaceAll(',', '.');
     var current = double.tryParse(raw);
     if (current == null && target.decimal) {
@@ -257,7 +278,8 @@ class _NumericKeypadState extends State<NumericKeypad>
             padding: const EdgeInsets.symmetric(horizontal: 4),
             shape:
                 RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-          ),
+          // Sin el degradado de oro del tema: de oro solo «Siguiente»
+          ).copyWith(backgroundBuilder: (context, states, child) => child!),
           child: child,
         ),
       ),

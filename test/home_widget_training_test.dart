@@ -130,8 +130,6 @@ void main() {
   });
 
   group('entreno en curso (workout)', () {
-    Finder card(String name) => find.ancestor(of: find.text(name), matching: find.byType(Card)).first;
-
     Future<void> openSession(WidgetTester tester, Workout workout) async {
       tester.view.physicalSize = const Size(800, 3000);
       tester.view.devicePixelRatio = 1;
@@ -159,7 +157,7 @@ void main() {
     testWidgets('al apuntar una serie se publica la siguiente con el descanso', (tester) async {
       await openSession(tester, pierna());
 
-      await tickSet(tester, weight: '60', within: card('Sentadilla'));
+      await tickSet(tester, weight: '60');
       await tester.pump();
 
       final state = published.last!;
@@ -168,17 +166,14 @@ void main() {
       expect(state.restState, RestLockState.running);
       expect(state.restEndsAt, isNotNull);
 
-      await tester.tap(find.text('Cancelar'));
+      await tester.tap(find.text('Saltar'));
       await tester.pump();
     });
 
     testWidgets('al descartar se vuelve a planned con la rutina', (tester) async {
       await openSession(tester, pierna());
 
-      await tester.tap(find.text('Descartar entrenamiento'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Descartar'));
-      await tester.pumpAndSettle();
+      await discardSession(tester);
 
       final state = published.last!;
       expect(state.mode, HomeWidgetMode.planned);
@@ -188,12 +183,9 @@ void main() {
 
     testWidgets('al guardar se vuelve a planned con la rutina', (tester) async {
       await openSession(tester, pierna());
-      await tickSet(tester, weight: '60', within: card('Sentadilla'));
+      await tickSet(tester, weight: '60');
 
-      await tester.tap(find.text('Finalizar'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Ver el resumen'));
-      await tester.pumpAndSettle();
+      await finishSession(tester);
       await tester.tap(find.text('Guardar entreno'));
       await tester.pumpAndSettle();
 

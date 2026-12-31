@@ -372,8 +372,8 @@ void main() {
     }
 
     Future<void> finish(WidgetTester tester) async {
-      await tap(tester, find.text('Finalizar'));
-      await tap(tester, find.text('Ver el resumen'));
+      await tap(tester, find.text('Acabar'));
+      if (find.text('Sí, acabar').evaluate().isNotEmpty) await tap(tester, find.text('Sí, acabar'));
       await tap(tester, find.text('Guardar entreno'));
     }
 
@@ -418,9 +418,11 @@ void main() {
 
     testWidgets('descartar solo cuenta si se confirma', (tester) async {
       await open(tester, legSession());
-      await tap(tester, find.text('Descartar entrenamiento'));
+      await tap(tester, find.text('Acabar'));
+      await tap(tester, find.text('Descartar el entreno'));
       await tap(tester, find.text('Seguir entrenando'));
-      await tap(tester, find.text('Descartar entrenamiento'));
+      await tap(tester, find.text('Acabar'));
+      await tap(tester, find.text('Descartar el entreno'));
       await tap(tester, find.text('Descartar'));
       await send(tester);
 

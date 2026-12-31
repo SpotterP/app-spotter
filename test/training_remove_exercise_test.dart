@@ -39,24 +39,22 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Finder card(String name) => find.ancestor(of: find.text(name), matching: find.byType(Card)).first;
-
   testWidgets('quitar un ejercicio pendiente lo elimina y deja el entreno y los demás ejercicios intactos', (tester) async {
     await open(tester, pierna());
 
-    await tickSet(tester, weight: '60', within: card('Sentadilla'));
+    await tickSet(tester, weight: '60');
 
     // Quita "Peso muerto" (ejercicio pendiente)
-    await tester.tap(find.descendant(of: card('Peso muerto'), matching: find.byTooltip('Quitar ejercicio')));
-    await tester.pumpAndSettle();
+    await removeExercise(tester, 'Peso muerto');
 
-    expect(find.text('Peso muerto'), findsNothing);
-    expect(find.text('Sentadilla'), findsWidgets);
-    expect(find.text('Zancadas'), findsWidgets);
+    expect(find.bySemanticsLabel(RegExp(r'^Peso muerto, \d')), findsNothing);
+    expect(find.bySemanticsLabel('Sentadilla, 1 de 3 series'), findsOneWidget);
+    expect(find.bySemanticsLabel('Zancadas, 0 de 2 series'), findsOneWidget);
 
     // El entreno sigue abierto y la serie ya marcada de Sentadilla sigue ahí
     expect(find.byType(TrainingSessionScreen), findsOneWidget);
-    expect(find.descendant(of: card('Sentadilla'), matching: find.byTooltip('Desmarcar serie')), findsOneWidget);
+    await showExercise(tester, 'Sentadilla');
+    expect(find.byTooltip('Desmarcar serie'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
@@ -66,15 +64,28 @@ void main() {
     await open(tester, pierna());
 
     // Quita "Sentadilla" (el que toca ahora)
-    await tester.tap(find.descendant(of: card('Sentadilla'), matching: find.byTooltip('Quitar ejercicio')));
-    await tester.pumpAndSettle();
+    await removeExercise(tester, 'Sentadilla');
 
-    expect(find.text('Sentadilla'), findsNothing);
-    expect(find.descendant(of: card('Peso muerto'), matching: find.text('Toca ahora')), findsOneWidget);
+    expect(viewedExercise(tester), 'PESO MUERTO');
 
     // Se pueden seguir marcando series en el siguiente ejercicio sin perder el entreno
-    await tickSet(tester, weight: '80', within: card('Peso muerto'));
-    expect(find.descendant(of: card('Peso muerto'), matching: find.byTooltip('Desmarcar serie')), findsOneWidget);
+    await tickSet(tester, weight: '80');
+    expect(find.byTooltip('Desmarcar serie'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
+  testWidgets('«Deshacer» devuelve el ejercicio quitado, con sus series, a su sitio', (tester) async {
+    await open(tester, pierna());
+    await tickSet(tester, weight: '60');
+    await removeExercise(tester, 'Sentadilla');
+    expect(find.text('Sentadilla, quitado'), findsOneWidget);
+
+    await tapShown(tester, find.text('Deshacer'));
+
+    expect(viewedExercise(tester), 'SENTADILLA');
+    expect(find.byTooltip('Desmarcar serie'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
@@ -93,11 +104,10 @@ void main() {
       ),
     );
 
-    await tester.tap(find.byTooltip('Quitar ejercicio'));
-    await tester.pumpAndSettle();
+    await removeExercise(tester, 'Sentadilla');
 
     expect(find.byType(TrainingSessionScreen), findsOneWidget);
-    expect(find.text('Entrenamiento vacío. Añade el primer ejercicio.'), findsOneWidget);
+    expect(find.text('¿QUÉ VAS A HACER?'), findsOneWidget);
     expect(find.text('Añadir ejercicio'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());

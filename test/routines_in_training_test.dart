@@ -150,7 +150,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byTooltip('Minimizar'), findsOneWidget);
-    expect(find.text('Ejercicio 1 Pierna'), findsWidgets);
+    expect(find.text('EJERCICIO 1 PIERNA'), findsOneWidget);
   });
 
   testWidgets('sin rutina hoy la tarjeta dice que descansa y deja entrenar igualmente', (tester) async {
@@ -243,7 +243,7 @@ void main() {
     await tester.tap(find.text('Pecho'));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Minimizar'), findsOneWidget);
-    expect(find.text('Ejercicio 1 Pecho'), findsWidgets);
+    expect(find.text('EJERCICIO 1 PECHO'), findsOneWidget);
   });
 
   testWidgets('Entrenar otra cosa lleva también a las plantillas', (tester) async {

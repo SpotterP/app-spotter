@@ -32,7 +32,7 @@ void main() {
         ],
       );
 
-  Future<void> open(WidgetTester tester, Workout? workout, {Size size = const Size(800, 3000)}) async {
+  Future<void> open(WidgetTester tester, Workout? workout, {Size size = const Size(412, 892)}) async {
     SharedPreferences.setMockInitialValues({});
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -50,65 +50,63 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  // La tarjeta de un ejercicio
-  Finder card(String name) => find.ancestor(of: find.text(name), matching: find.byType(Card)).first;
-
-  // Apunta n series en un ejercicio
-  Future<void> addSets(WidgetTester tester, String name, int n) async {
+  // Apunta n series en el ejercicio que toca; si al final queda un descanso en marcha, lo salta
+  Future<void> addSets(WidgetTester tester, int n) async {
     for (var i = 0; i < n; i++) {
-      await tickSet(tester, weight: '60', within: card(name));
+      await tickSet(tester, weight: '60');
     }
+    if (find.text('Saltar').evaluate().isNotEmpty) await tapShown(tester, find.text('Saltar'));
   }
 
-  // Lo que dice la etiqueta de estado de un ejercicio
-  bool marked(String name, String status) => find.descendant(of: card(name), matching: find.text(status)).evaluate().isNotEmpty;
+  // La lista de todos los ejercicios, con la figura de lo trabajado
+  Future<void> openList(WidgetTester tester) => tapShown(tester, find.byTooltip('Todos los ejercicios'));
 
-  // El texto con formato de la cabecera ("Ahora: Sentadilla · quedan 2 ejercicios")
-  Finder rich(String text) => find.byWidgetPredicate((w) => w is RichText && w.text.toPlainText() == text);
+  Future<void> closeList(WidgetTester tester) async {
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+  }
 
   Map<String, int> figureLevels(WidgetTester tester) => tester.widget<BodyFigure>(find.byType(BodyFigure)).levels;
 
   testWidgets('al empezar se ven los tres ejercicios en orden y la sentadilla es la que toca', (tester) async {
     await open(tester, pierna());
 
-    final squat = tester.getTopLeft(find.text('Sentadilla').last).dy;
-    final deadlift = tester.getTopLeft(find.text('Peso muerto')).dy;
-    final lunges = tester.getTopLeft(find.text('Zancadas')).dy;
+    expect(viewedExercise(tester), 'SENTADILLA');
+    await openList(tester);
+    final squat = tester.getTopLeft(inSheet('Sentadilla')).dy;
+    final deadlift = tester.getTopLeft(inSheet('Peso muerto')).dy;
+    final lunges = tester.getTopLeft(inSheet('Zancadas')).dy;
     expect(squat, lessThan(deadlift));
     expect(deadlift, lessThan(lunges));
-
-    expect(rich('Ahora: Sentadilla · quedan 2 ejercicios'), findsOneWidget);
-    expect(marked('Sentadilla', 'Toca ahora'), isTrue);
-    expect(marked('Peso muerto', 'Toca ahora'), isFalse);
   });
 
-  testWidgets('con dos series apuntadas: 2 de 4 en la sentadilla y 2 de 10 en total', (tester) async {
+  testWidgets('con dos series apuntadas: 2 de 4 en la sentadilla', (tester) async {
     await open(tester, pierna());
 
-    await addSets(tester, 'Sentadilla', 2);
+    await addSets(tester, 2);
 
-    expect(find.descendant(of: card('Sentadilla'), matching: find.text('Te toca: 4 series de 10')), findsOneWidget);
-    expect(rich('2 de 10 series'), findsOneWidget);
-    expect(marked('Sentadilla', 'Toca ahora'), isTrue);
+    expect(find.bySemanticsLabel('Sentadilla, 2 de 4 series'), findsOneWidget);
+    expect(find.text('SERIE 3 DE 4'), findsOneWidget);
+    await openList(tester);
+    expect(inSheet('2 de 4 series'), findsOneWidget);
   });
 
   testWidgets('al guardar la última serie la sentadilla queda hecha y toca el peso muerto', (tester) async {
     await open(tester, pierna());
 
-    await addSets(tester, 'Sentadilla', 4);
+    await addSets(tester, 4);
 
-    // La hecha se pliega con su resumen
-    expect(marked('Sentadilla', '4 de 4 series · mejor 60 kg × 10'), isTrue);
-    expect(marked('Sentadilla', 'Toca ahora'), isFalse);
-    expect(marked('Peso muerto', 'Toca ahora'), isTrue);
-    expect(rich('Ahora: Peso muerto · quedan 1 ejercicio'), findsNothing);
-    expect(rich('Ahora: Peso muerto · queda 1 ejercicio'), findsOneWidget);
+    expect(viewedExercise(tester), 'PESO MUERTO');
+    expect(find.bySemanticsLabel('Sentadilla, 4 de 4 series'), findsOneWidget);
+    await openList(tester);
+    expect(inSheet('Hecho'), findsOneWidget);
   });
 
   testWidgets('con una serie de sentadilla la pierna sale en color y el resto en gris', (tester) async {
     await open(tester, pierna());
 
-    await addSets(tester, 'Sentadilla', 1);
+    await addSets(tester, 1);
+    await openList(tester);
 
     final levels = figureLevels(tester);
     for (final muscle in bodyMuscles.values) {
@@ -120,68 +118,85 @@ void main() {
   testWidgets('la pierna sube de tono con las series: 3 series es el segundo tono', (tester) async {
     await open(tester, pierna());
 
-    await addSets(tester, 'Sentadilla', 3);
+    await addSets(tester, 3);
+    await openList(tester);
 
     expect(figureLevels(tester)['QUADS'], 2);
   });
 
   testWidgets('al desmarcar una serie se descuenta del resumen y de la figura', (tester) async {
     await open(tester, pierna());
-    await addSets(tester, 'Sentadilla', 1);
+    await addSets(tester, 1);
 
-    await tester.tap(find.byTooltip('Desmarcar serie'));
-    await tester.pump();
+    await tapShown(tester, find.byTooltip('Desmarcar serie'));
 
-    expect(rich('0 de 10 series'), findsOneWidget);
+    expect(find.bySemanticsLabel('Sentadilla, 0 de 4 series'), findsOneWidget);
+    await openList(tester);
     expect(figureLevels(tester)['QUADS'], 0);
   });
 
   testWidgets('sin ninguna serie toda la figura está en gris', (tester) async {
     await open(tester, pierna());
+    await openList(tester);
 
     expect(figureLevels(tester).values.every((level) => level == 0), isTrue);
     expect(find.text('Apunta tu primera serie y verás aquí los músculos que trabajas.'), findsOneWidget);
+    await closeList(tester);
   });
 
-  testWidgets('un entrenamiento vacío dice que está vacío y no tiene figura', (tester) async {
+  testWidgets('un entrenamiento vacío invita a añadir el primer ejercicio y no tiene figura', (tester) async {
     await open(tester, null);
 
-    expect(find.text('Entrenamiento vacío. Añade el primer ejercicio.'), findsOneWidget);
+    expect(find.text('¿QUÉ VAS A HACER?'), findsOneWidget);
+    await openList(tester);
     expect(find.byType(BodyFigure), findsNothing);
   });
 
-  testWidgets('con la sentadilla y el peso muerto hechos, las zancadas son lo único pendiente', (tester) async {
+  testWidgets('con la sentadilla y el peso muerto hechos, las zancadas son lo que toca', (tester) async {
     await open(tester, pierna());
 
-    await addSets(tester, 'Sentadilla', 4);
-    await addSets(tester, 'Peso muerto', 3);
+    await addSets(tester, 4);
+    await addSets(tester, 3);
 
-    expect(marked('Zancadas', 'Toca ahora'), isTrue);
-    expect(find.textContaining('pendiente'), findsNothing);
-    expect(rich('Ahora: Zancadas · es el último'), findsOneWidget);
+    expect(viewedExercise(tester), 'ZANCADAS');
+    expect(find.text('SERIE 1 DE 3'), findsOneWidget);
   });
 
-  testWidgets('con todo hecho se avisa de que se puede finalizar', (tester) async {
+  testWidgets('con todo hecho se avisa de que se puede acabar', (tester) async {
     await open(tester, pierna());
 
-    await addSets(tester, 'Sentadilla', 4);
-    await addSets(tester, 'Peso muerto', 3);
-    await addSets(tester, 'Zancadas', 3);
+    await addSets(tester, 4);
+    await addSets(tester, 3);
+    await addSets(tester, 3);
 
-    expect(find.text('¡Todo hecho! Pulsa Finalizar para guardarlo.'), findsOneWidget);
-    expect(find.textContaining('pendiente'), findsNothing);
+    expect(find.text('Has hecho todas las series. Acaba y mira cuánto has movido.'), findsOneWidget);
+    await openList(tester);
     // Pierna: 7 series (tercer tono); espalda: 3 (segundo tono)
     expect(figureLevels(tester)['QUADS'], 3);
     expect(figureLevels(tester)['LATS'], 2);
   });
 
-  testWidgets('en un móvil de 360 px todo cabe sin desbordarse', (tester) async {
-    await open(tester, pierna(), size: const Size(360, 2600));
-    await addSets(tester, 'Sentadilla', 2);
+  for (final (width, scale) in [(360.0, 1.0), (320.0, 1.3)]) {
+    testWidgets('en un móvil de ${width.toInt()} px con el texto a $scale todo cabe sin desbordarse', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await open(tester, pierna(), size: Size(width, 640));
+      expect(tester.takeException(), isNull);
 
-    expect(tester.takeException(), isNull);
-    final figures = find.byWidgetPredicate((w) => w is CustomPaint && w.painter.runtimeType.toString() == '_BodyPainter');
-    expect(figures, findsNWidgets(2));
-    expect(tester.getRect(figures.at(1)).right, lessThanOrEqualTo(360));
-  });
+      await addSets(tester, 2);
+      expect(tester.takeException(), isNull);
+
+      // Durante el descanso, con el teclado y en la lista tampoco
+      await tickSet(tester);
+      expect(tester.takeException(), isNull);
+      await showFigures(tester);
+      await tapShown(tester, find.byKey(const ValueKey('reps')));
+      expect(tester.takeException(), isNull);
+      await openList(tester);
+      expect(tester.takeException(), isNull);
+      final figures = find.byWidgetPredicate((w) => w is CustomPaint && w.painter.runtimeType.toString() == '_BodyPainter');
+      expect(figures, findsNWidgets(2));
+      expect(tester.getRect(figures.at(1)).right, lessThanOrEqualTo(width));
+    });
+  }
 }

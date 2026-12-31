@@ -102,13 +102,10 @@ void main() {
 
       await tickSet(tester, weight: '60');
 
-      await tester.tap(find.text('Finalizar'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Ver el resumen'));
-      await tester.pumpAndSettle();
+      await finishSession(tester);
     }
 
-    testWidgets('al pulsar Finalizar sale el resumen y se guarda con la nota y las estrellas', (tester) async {
+    testWidgets('al pulsar Acabar sale el resumen y se guarda con la nota y las estrellas', (tester) async {
       await openAndDoOneSet(tester);
 
       expect(find.text('¿Qué tal ha ido?'), findsOneWidget);
@@ -142,7 +139,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(saved, isEmpty);
-      expect(find.text('Finalizar'), findsOneWidget);
+      expect(find.text('Acabar'), findsOneWidget);
     });
   });
 }

@@ -285,9 +285,10 @@ void main() {
     await waitFor(tester, find.byTooltip('Desmarcar serie'));
 
     // Termina: el resumen y Guardar entreno
-    await tester.tap(find.text('Finalizar'));
-    await waitFor(tester, find.text('Ver el resumen'));
-    await tester.tap(find.text('Ver el resumen'));
+    await tester.tap(find.text('Acabar'));
+    await waitFor(tester, find.text('Sí, acabar'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Sí, acabar'));
     await waitFor(tester, find.text('Guardar entreno'));
     await tester.tap(find.text('Guardar entreno'));
     // Al venir de una rutina se pregunta qué hacer con ella: se mantiene la original

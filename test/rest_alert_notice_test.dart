@@ -53,7 +53,7 @@ void main() {
     await tester.pump();
 
     // El descanso no se para ni se rompe
-    expect(find.text('Descansando'), findsOneWidget);
+    expect(find.text('DESCANSA'), findsOneWidget);
     // Y en el panel del descanso se ve que no sonará
     expect(noticeInPanel(), findsOneWidget);
     // No se usa un SnackBar
@@ -68,7 +68,7 @@ void main() {
     expect(noticeInPanel(), findsOneWidget);
 
     // Desaparece al cancelar el descanso
-    await tester.tap(find.text('Cancelar'));
+    await tester.tap(find.text('Saltar'));
     await tester.pump();
     expect(find.textContaining('no puede sonar'), findsNothing);
     await tester.pumpAndSettle();
@@ -82,11 +82,11 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    expect(find.text('Descansando'), findsOneWidget);
+    expect(find.text('DESCANSA'), findsOneWidget);
     expect(find.textContaining('no puede sonar'), findsNothing);
     expect(find.byType(SnackBar), findsNothing);
 
-    await tester.tap(find.text('Cancelar'));
+    await tester.tap(find.text('Saltar'));
     await tester.pump();
     await tester.pumpAndSettle();
   });

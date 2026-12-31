@@ -134,10 +134,7 @@ void main() {
 
       await tickSet(tester, weight: '60');
 
-      await tester.tap(find.text('Finalizar'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Ver el resumen'));
-      await tester.pumpAndSettle();
+      await finishSession(tester);
     }
 
     // Elige un nivel en el selector de un grupo
@@ -193,7 +190,7 @@ void main() {
 
       expect(find.text('level debe ser menor o igual a 5'), findsOneWidget);
       // Sigue en la pantalla del entreno, con su serie apuntada
-      expect(find.text('Finalizar'), findsOneWidget);
+      expect(find.text('Acabar'), findsOneWidget);
     });
   });
 }

@@ -9,7 +9,6 @@ import 'package:app_spotter/screens/session_detail_screen.dart';
 import 'package:app_spotter/screens/training_session_screen.dart';
 import 'package:app_spotter/services/training_draft_store.dart';
 import 'package:app_spotter/utils/supersets.dart';
-import 'package:app_spotter/widgets/current_exercise_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -131,16 +130,16 @@ void main() {
     ]);
     await open(tester, session((path, method, body) async => {'sessions': <dynamic>[]}), TrainingSessionScreen(workout: workout));
 
-    // Los dos van juntos en una tarjeta de grupo, con la marca una sola vez
-    expect(find.text('Superserie 1'), findsOneWidget);
-    final group = find.byType(SupersetGroupCard);
+    // Se ve con quién va seguido
+    expect(find.text('Seguido de Remo con barra, sin descansar'), findsOneWidget);
 
-    await tickSet(tester, weight: '40', within: group);
-    expect(find.text('Descansando'), findsNothing);
+    await tickSet(tester, weight: '40');
+    expect(find.text('DESCANSA'), findsNothing);
 
-    // Se alternan: ahora toca el segundo, que sale desplegado en el mismo grupo
-    await tickSet(tester, weight: '40', within: group);
-    expect(find.text('Descansando'), findsOneWidget);
+    // Se alternan: ahora toca el segundo, que ya está a la vista
+    expect(viewedExercise(tester), 'REMO CON BARRA');
+    await tickSet(tester, weight: '40');
+    expect(find.text('DESCANSA'), findsOneWidget);
 
     // Se desmonta para que el temporizador no quede encendido al acabar el test
     await tester.pumpWidget(const SizedBox());

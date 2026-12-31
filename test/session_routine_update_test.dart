@@ -95,28 +95,17 @@ void main() {
   }
 
   // La tarjeta de un ejercicio
-  Finder card(String name) => find.ancestor(of: find.text(name), matching: find.byType(Card)).first;
-
-  // Despliega un ejercicio plegado (solo el que toca se muestra abierto)
-  Future<void> expand(WidgetTester tester, String name) async {
-    await tester.tap(find.text(name));
-    await tester.pumpAndSettle();
-  }
-
-  // Finaliza: pulsa Finalizar y guarda desde el resumen
+  // Finaliza: pulsa Acabar y guarda desde el resumen
   Future<void> finish(WidgetTester tester) async {
-    await tester.tap(find.text('Finalizar'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Ver el resumen'));
-    await tester.pumpAndSettle();
+    await finishSession(tester);
     await tester.tap(find.text('Guardar entreno'));
     await tester.pumpAndSettle();
   }
 
   testWidgets('al finalizar un entreno de rutina se ve la opción de mantener o guardar la rutina', (tester) async {
     await open(tester, workout: pierna());
-    // El press de banca es el que toca y se muestra abierto; basta una serie para poder finalizar
-    await tickSet(tester, weight: '60', within: card('Press de banca'));
+    // El press de banca es el que toca y el que se ve; basta una serie para poder finalizar
+    await tickSet(tester, weight: '60');
 
     await finish(tester);
 
@@ -129,7 +118,7 @@ void main() {
 
   testWidgets('al mantener la rutina original no se llama a la API de actualizarla', (tester) async {
     await open(tester, workout: pierna());
-    await tickSet(tester, weight: '60', within: card('Press de banca'));
+    await tickSet(tester, weight: '60');
 
     await finish(tester);
     await tester.tap(find.text('Mantener la rutina original'));
@@ -145,13 +134,13 @@ void main() {
   testWidgets('al guardar se mandan a la rutina los ejercicios hechos, en orden y con sus series', (tester) async {
     await open(tester, workout: pierna());
     // Press de banca ×2 y sentadilla ×3; el peso muerto se queda sin hacer
-    await tickSet(tester, weight: '60', within: card('Press de banca'));
-    await tickSet(tester, weight: '60', within: card('Press de banca'));
-    // La sentadilla está plegada: se despliega para poder apuntar sus series
-    await expand(tester, 'Sentadilla');
-    await tickSet(tester, weight: '80', within: card('Sentadilla'));
-    await tickSet(tester, weight: '80', within: card('Sentadilla'));
-    await tickSet(tester, weight: '80', within: card('Sentadilla'));
+    await tickSet(tester, weight: '60');
+    await tickSet(tester, weight: '60');
+    // La sentadilla no está a la vista: se elige en la lista de todos
+    await showExercise(tester, 'Sentadilla');
+    await tickSet(tester, weight: '80');
+    await tickSet(tester, weight: '80');
+    await tickSet(tester, weight: '80');
 
     await finish(tester);
     await tester.tap(find.text('Guardar los ejercicios que hice en la rutina'));
@@ -172,11 +161,11 @@ void main() {
 
   testWidgets('si las series llevan distinto número de repeticiones, la rutina guarda las de la última', (tester) async {
     await open(tester, workout: pierna());
-    // Sentadilla: se despliega y la primera serie se apunta con 8 repeticiones y la segunda con las 10 previstas
-    await expand(tester, 'Sentadilla');
-    await tester.enterText(find.descendant(of: card('Sentadilla'), matching: find.byKey(const ValueKey('reps'))).at(0), '8');
-    await tickSet(tester, weight: '80', within: card('Sentadilla'));
-    await tickSet(tester, weight: '80', within: card('Sentadilla'));
+    // Sentadilla: se elige en la lista y la primera serie se apunta con 8 repeticiones y la segunda con las 10 previstas
+    await showExercise(tester, 'Sentadilla');
+    await tester.enterText(find.byKey(const ValueKey('reps')), '8');
+    await tickSet(tester, weight: '80');
+    await tickSet(tester, weight: '80');
 
     await finish(tester);
     await tester.tap(find.text('Guardar los ejercicios que hice en la rutina'));

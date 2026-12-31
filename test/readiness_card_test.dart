@@ -103,11 +103,12 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  // Las series previstas en total, como las cuenta la cabecera ("0 de 10 series")
-  int planned() {
-    final header = find.byWidgetPredicate((w) => w is RichText && RegExp(r'^\d+ de \d+ series$').hasMatch(w.text.toPlainText()));
-    return int.parse(RegExp(r'de (\d+) series').firstMatch((header.evaluate().first.widget as RichText).text.toPlainText())!.group(1)!);
-  }
+  // Las series previstas en total: las de todos los tramos de arriba
+  int planned() => find
+      .byWidgetPredicate((w) => w is Semantics && RegExp(r', \d+ de \d+ series$').hasMatch(w.properties.label ?? ''))
+      .evaluate()
+      .map((e) => int.parse(RegExp(r'de (\d+) series').firstMatch((e.widget as Semantics).properties.label!)!.group(1)!))
+      .fold(0, (sum, sets) => sum + sets);
 
   // Las filas del ejercicio que toca (el único con la tabla abierta)
   int rows() => find.byTooltip('Serie hecha').evaluate().length;
@@ -203,7 +204,7 @@ void main() {
     expect(find.text('Readiness verde'), findsNothing);
     expect(find.text('Aplicar'), findsNothing);
     expect(planned(), 10);
-    expect(find.text('Finalizar'), findsOneWidget);
+    expect(find.text('Acabar'), findsOneWidget);
   });
 
   testWidgets('si la API no responde lo dice, deja reintentar y se puede empezar igualmente', (tester) async {
@@ -215,7 +216,7 @@ void main() {
     expect(find.text('No se pudo calcular tu readiness. Puedes empezar igualmente.'), findsOneWidget);
     expect(find.text('Reintentar'), findsOneWidget);
     expect(planned(), 10);
-    expect(find.text('Finalizar'), findsOneWidget);
+    expect(find.text('Acabar'), findsOneWidget);
   });
 
   testWidgets('guardar las horas de sueño las manda como dato manual', (tester) async {

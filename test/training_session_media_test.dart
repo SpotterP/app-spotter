@@ -51,9 +51,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Finder card(String name) => find.ancestor(of: find.text(name), matching: find.byType(Card)).first;
-
-  Finder infoButton(String name) => find.descendant(of: card(name), matching: find.text('Ver cómo se hace'));
+  Finder infoButton(String name) => find.bySemanticsLabel('Ver cómo se hace $name');
 
   testWidgets('la lista del entrenamiento no carga ninguna imagen', (tester) async {
     await open(tester);
@@ -76,9 +74,8 @@ void main() {
   testWidgets('un ejercicio sin imagen enseña el hueco con su nombre y ningún error', (tester) async {
     await open(tester);
 
-    // Es un pendiente: plegado hasta que se toca
-    await tester.tap(find.text('Remo con barra'));
-    await tester.pumpAndSettle();
+    // Es un pendiente: se elige en la lista de todos
+    await showExercise(tester, 'Remo con barra');
     await tester.tap(infoButton('Remo con barra'));
     await tester.pumpAndSettle();
 
@@ -88,10 +85,10 @@ void main() {
     expect(find.text('Te toca: 3 series de 8'), findsOneWidget);
   });
 
-  testWidgets('al volver a la lista las series apuntadas siguen ahí', (tester) async {
+  testWidgets('al cerrar la ficha las series apuntadas siguen ahí', (tester) async {
     await open(tester);
 
-    await tickSet(tester, weight: '60', within: card('Sentadilla búlgara'));
+    await tickSet(tester, weight: '60');
 
     await tester.tap(infoButton('Sentadilla búlgara'));
     await tester.pump();
@@ -104,12 +101,11 @@ void main() {
 
     expect(find.byType(ExerciseMedia), findsNothing);
     expect(find.byType(TrainingSessionScreen), findsOneWidget);
-    expect(
-      find.descendant(
-        of: card('Sentadilla búlgara'),
-        matching: find.text('Te toca: 4 series de 10'),
-      ),
-      findsOneWidget,
-    );
+    expect(find.byTooltip('Desmarcar serie'), findsOneWidget);
+    expect(tableRows(tester).first, '60x10');
+
+    // Cierra el descanso para que no quede el reloj en marcha
+    await tester.tap(find.text('Saltar'));
+    await tester.pump();
   });
 }

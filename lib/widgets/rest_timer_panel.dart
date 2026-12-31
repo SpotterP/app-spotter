@@ -2,329 +2,255 @@ import 'package:flutter/material.dart';
 
 import '../services/rest_timer.dart';
 import '../theme/app_palette.dart';
-import 'chrome_card.dart';
+import 'kit/kit.dart';
+import 'kit/pressable.dart';
 
-// Los ajustes del descanso, arriba del entrenamiento: si está activado y cuánto dura en general.
+// Los descansos que se ofrecen para un ejercicio
+const _times = [Duration(seconds: 60), Duration(seconds: 75), Duration(seconds: 90), Duration(seconds: 120), Duration(seconds: 180)];
+
+// Los ajustes del descanso, en las opciones: cuánto dura y si arranca solo. Con exerciseId los tiempos
+// son los de ese ejercicio; sin él, el tiempo general. Entre los tiempos y el resto va child
 class RestTimerSettings extends StatelessWidget {
   final RestTimer timer;
+  final String? exerciseId;
+  final Widget? child;
 
-  const RestTimerSettings({super.key, required this.timer});
+  const RestTimerSettings({super.key, required this.timer, this.exerciseId, this.child});
+
+  Duration get _chosen => exerciseId == null ? timer.selected : timer.timeFor(exerciseId!);
+
+  void _choose(Duration time) {
+    final id = exerciseId;
+    if (id == null) {
+      timer.select(time);
+    } else {
+      timer.adjustFor(id, time - timer.timeFor(id));
+    }
+  }
 
   // Pide un tiempo propio en minutos y segundos
   Future<void> _askCustomTime(BuildContext context) async {
     final chosen = await showDialog<Duration>(context: context, builder: (_) => const _CustomTimeDialog());
 
-    if (chosen != null) timer.select(chosen);
+    if (chosen != null) _choose(chosen);
   }
+
+  // Una pastilla con un tiempo, con la letra de la app
+  Widget _timeChip(BuildContext context, String label, bool selected, VoidCallback onTap) => ChoiceChip(
+        label: Text(label),
+        labelStyle: Theme.of(context).textTheme.labelLarge?.copyWith(color: context.palette.ink, fontWeight: FontWeight.w700),
+        shape: const StadiumBorder(),
+        showCheckmark: false,
+        selectedColor: context.palette.borderStrong,
+        selected: selected,
+        onSelected: (_) => onTap(),
+      );
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
+
     return ListenableBuilder(
       listenable: timer,
       builder: (context, _) {
-        final isCustom = !RestTimer.quickTimes.contains(timer.selected);
+        final isCustom = !_times.contains(_chosen);
 
-        return ChromeCard(
-          margin: const EdgeInsets.only(bottom: 12),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Descanso entre series', style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
               children: [
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  dense: true,
-                  title: const Text('Temporizador de descanso', style: TextStyle(fontWeight: FontWeight.bold)),
-                  subtitle: Text(timer.autoStart ? 'Arranca al apuntar una serie y avisa al acabar' : 'Desactivado'),
-                  value: timer.autoStart,
-                  onChanged: timer.setAutoStart,
-                ),
-                if (timer.autoStart)
-                  Wrap(
-                    spacing: 8,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      for (final time in RestTimer.quickTimes)
-                        ChoiceChip(label: Text(formatRest(time)), selected: timer.selected == time, onSelected: (_) => timer.select(time)),
-                      ChoiceChip(
-                        label: Text(isCustom ? formatRest(timer.selected) : 'Otro'),
-                        selected: isCustom,
-                        onSelected: (_) => _askCustomTime(context),
-                      ),
-                      TextButton.icon(onPressed: timer.start, icon: const Icon(Icons.timer_outlined), label: const Text('Empezar')),
-                    ],
-                  ),
+                for (final time in _times) _timeChip(context, formatRest(time), _chosen == time, () => _choose(time)),
+                _timeChip(context, isCustom ? formatRest(_chosen) : 'Otro', isCustom, () => _askCustomTime(context)),
               ],
             ),
-          ),
+            // El tiempo general es el de los ejercicios que no tienen uno propio
+            if (exerciseId != null && _chosen != timer.selected)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: () => timer.select(_chosen),
+                  style: TextButton.styleFrom(foregroundColor: p.accentText),
+                  child: const Text('Usar en todos'),
+                ),
+              ),
+            const SizedBox(height: 10),
+            if (child != null) child!,
+            SwitchListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+              title: const Text('Temporizador de descanso', style: TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: Text(timer.autoStart ? 'Arranca al apuntar una serie y avisa al acabar' : 'Desactivado'),
+              value: timer.autoStart,
+              onChanged: timer.setAutoStart,
+            ),
+            // Sin descanso en marcha se empieza uno; con él, se vuelve a empezar
+            Align(
+              alignment: Alignment.centerLeft,
+              child: timer.state == RestTimerState.idle
+                  ? TextButton.icon(
+                      onPressed: () => timer.start(_chosen),
+                      icon: const Icon(Icons.timer_outlined),
+                      label: const Text('Empezar descanso'),
+                    )
+                  : TextButton.icon(onPressed: timer.reset, icon: const Icon(Icons.restart_alt), label: const Text('Reiniciar el descanso')),
+            ),
+          ],
         );
       },
     );
   }
 }
 
-// La cuenta atrás, fija en la parte de abajo del entrenamiento para tenerla a la vista.
-// Solo se ve con un descanso en marcha, en pausa o recién terminado.
+// El descanso en el panel de abajo: la cuenta atrás grande, −15 y +15, saltar y lo que viene (after).
+// Al acabar queda un aviso corto para repetirlo o cerrarlo. Sin descanso no pinta nada
 class RestTimerPanel extends StatelessWidget {
   final RestTimer timer;
+  final Widget? after;
 
-  const RestTimerPanel({super.key, required this.timer});
+  const RestTimerPanel({super.key, required this.timer, this.after});
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: timer,
-      builder: (context, _) => timer.state == RestTimerState.idle
-          ? const SizedBox.shrink()
-          : ChromeCard(
-              margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                child: timer.state == RestTimerState.finished ? _finished(context) : _counting(context),
-              ),
-            ),
+      builder: (context, _) => switch (timer.state) {
+        RestTimerState.idle => const SizedBox.shrink(),
+        RestTimerState.finished => _finished(context),
+        _ => _counting(context),
+      },
     );
   }
 
-  // En marcha o en pausa: escala de ticks graduada, cuenta atrás tabular y controles circulares
   Widget _counting(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final p = context.palette;
     final paused = timer.state == RestTimerState.paused;
-    final disableAnimations = MediaQuery.disableAnimationsOf(context);
-    final totalMs = timer.duration.inMilliseconds;
-    final progress = totalMs > 0 ? (timer.remaining.inMilliseconds / totalMs).clamp(0.0, 1.0) : 0.0;
-    final statusText = paused ? 'En pausa' : 'Descansando';
+    final total = timer.duration.inMilliseconds;
+    final progress = total > 0 ? (timer.remaining.inMilliseconds / total).clamp(0.0, 1.0) : 0.0;
     final formatted = formatRest(timer.remaining);
-    final secondaryStyle = TextButton.styleFrom(
-      backgroundColor: scheme.surfaceContainerHighest,
-      foregroundColor: scheme.onSurface,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      minimumSize: const Size(0, 40),
-      shape: const StadiumBorder(),
-    );
-    final adjustStyle = OutlinedButton.styleFrom(
-      shape: const CircleBorder(),
-      minimumSize: const Size(56, 56),
-      padding: EdgeInsets.zero,
-      side: BorderSide(color: scheme.outline),
-      foregroundColor: scheme.onSurface,
-      textStyle: const TextStyle(
-        fontSize: 12,
-        fontWeight: FontWeight.w700,
-        fontFeatures: [FontFeature.tabularFigures()],
-      ),
-    );
+    final title = paused ? 'En pausa' : 'Descansa';
 
     return Column(
       mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Semantics(
-          container: true,
-          excludeSemantics: true,
-          label: statusText,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.circle,
-                size: 8,
-                color: paused ? scheme.onSurfaceVariant : context.palette.accent,
+        Row(
+          children: [
+            Expanded(
+              child: Semantics(
+                header: true,
+                child: Text(title.toUpperCase(), semanticsLabel: title, style: displayStyle(context, size: 22)),
               ),
-              const SizedBox(width: 6),
-              Text(
-                statusText,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: scheme.onSurfaceVariant,
+            ),
+            MetalButton(label: 'Saltar', onPressed: timer.cancel, expand: false, height: 44, fontSize: 14),
+          ],
+        ),
+        const SizedBox(height: 14),
+        Row(
+          children: [
+            _Adjust(label: '−15', semantics: '15 segundos menos', onTap: () => timer.adjust(-RestTimer.step)),
+            Expanded(
+              child: Tooltip(
+                message: paused ? 'Seguir el descanso' : 'Pausar el descanso',
+                excludeFromSemantics: true,
+                child: Pressable(
+                  onTap: paused ? timer.resume : timer.pause,
+                  semanticLabel: '${paused ? 'Seguir' : 'Pausar'} el descanso, quedan $formatted',
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      child: Opacity(
+                        opacity: paused ? 0.45 : 1,
+                        child: Text(
+                          formatted,
+                          textScaler: TextScaler.noScaling,
+                          style: displayStyle(context, size: 80).copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               ),
-            ],
+            ),
+            _Adjust(label: '+15', semantics: '15 segundos más', onTap: () => timer.adjust(RestTimer.step)),
+          ],
+        ),
+        const SizedBox(height: 14),
+        // Lo que queda del descanso, de un vistazo
+        ExcludeSemantics(
+          child: DecoratedBox(
+            decoration: metalDecoration(context, Metal.well, radius: 5),
+            child: SizedBox(
+              height: 10,
+              child: CustomPaint(key: const ValueKey('rest_timer_tick_bar'), painter: _RestBar(progress, p.accent)),
+            ),
           ),
         ),
-        const SizedBox(height: 10),
-        _RestTickBar(
-          progress: progress,
-          paused: paused,
-          disableAnimations: disableAnimations,
-        ),
-        const SizedBox(height: 10),
-        // Con los botones circulares de los lados se alarga o se acorta el descanso en marcha
-        // En un móvil estrecho los botones bajan de línea en vez de salirse
-        Wrap(
-          alignment: WrapAlignment.center,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 16,
-          runSpacing: 8,
-          children: [
-            OutlinedButton(
-              style: adjustStyle,
-              onPressed: () => timer.adjust(-RestTimer.step),
-              child: const Text('-15 s'),
+        // Si el aviso del descanso no puede sonar, se dice aquí mismo: un aviso flotante quedaría tapado
+        if (timer.alertUnavailable)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              'El aviso del descanso no puede sonar: pon otra alarma si la necesitas',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 13, color: p.inkMuted),
             ),
-            Semantics(
-              container: true,
-              excludeSemantics: true,
-              label: formatted,
-              child: Text(
-                formatted,
-                style: TextStyle(
-                  fontFamily: 'Spotter Display',
-                  fontSize: 48,
-                  fontWeight: FontWeight.w700,
-                  height: 1.0,
-                  color: scheme.onSurface,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
-            ),
-            OutlinedButton(
-              style: adjustStyle,
-              onPressed: () => timer.adjust(RestTimer.step),
-              child: const Text('+15 s'),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Wrap(
-          alignment: WrapAlignment.center,
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            TextButton.icon(
-              style: secondaryStyle,
-              onPressed: paused ? timer.resume : timer.pause,
-              icon: Icon(paused ? Icons.play_arrow : Icons.pause, size: 18),
-              label: Text(paused ? 'Seguir' : 'Pausa'),
-            ),
-            TextButton.icon(
-              style: secondaryStyle,
-              onPressed: timer.reset,
-              icon: const Icon(Icons.restart_alt, size: 18),
-              label: const Text('Reiniciar'),
-            ),
-            TextButton.icon(
-              style: secondaryStyle.copyWith(
-                foregroundColor: WidgetStatePropertyAll(scheme.error),
-              ),
-              onPressed: timer.cancel,
-              icon: const Icon(Icons.close, size: 18),
-              label: const Text('Cancelar'),
-            ),
-          ],
-        ),
-        // Si el aviso del descanso no puede sonar, se dice aquí mismo: un SnackBar quedaría tapado por el teclado
-        if (timer.alertUnavailable) ...[
-          const SizedBox(height: 8),
-          Row(
-            mainAxisSize: MainAxisSize.min,
+          ),
+        if (after != null) after!,
+      ],
+    );
+  }
+
+  // Se ha acabado el tiempo. Va dentro del panel de oro, así que la tinta la pone él
+  Widget _finished(BuildContext context) {
+    final ink = DefaultTextStyle.of(context).style.color;
+    final button = TextButton.styleFrom(foregroundColor: ink, minimumSize: const Size(44, 44));
+
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      explicitChildNodes: true,
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          const Text('¡Descanso terminado!', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+          Wrap(
             children: [
-              Icon(Icons.notifications_off_outlined, size: 16, color: scheme.onSurfaceVariant),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  'El aviso del descanso no puede sonar: pon otra alarma si la necesitas',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
-                ),
-              ),
+              TextButton(style: button, onPressed: timer.reset, child: Text('Otra vez ${formatRest(timer.duration)}')),
+              TextButton(style: button, onPressed: timer.cancel, child: const Text('Cerrar')),
             ],
           ),
         ],
-      ],
-    );
-  }
-
-  // Se ha acabado el tiempo
-  Widget _finished(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final palette = context.palette;
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                color: palette.accent,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(Icons.check, size: 18, color: palette.onAccent),
-            ),
-            const SizedBox(width: 10),
-            Flexible(
-              child: Text(
-                '¡Descanso terminado!',
-                style: TextStyle(
-                  fontFamily: 'Spotter Display',
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                  color: scheme.onSurface,
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        Wrap(
-          alignment: WrapAlignment.center,
-          spacing: 12,
-          runSpacing: 8,
-          children: [
-            FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: palette.accent,
-                foregroundColor: palette.onAccent,
-              ),
-              onPressed: timer.reset,
-              child: Text('Otra vez ${formatRest(timer.duration)}'),
-            ),
-            TextButton(onPressed: timer.cancel, child: const Text('Cerrar')),
-          ],
-        ),
-      ],
+      ),
     );
   }
 }
 
-// Escala graduada vertical de ticks para visualizar la cuenta atrás con la paleta Spotter
-class _RestTickBar extends StatelessWidget {
-  final double progress;
-  final bool paused;
-  final bool disableAnimations;
+// Los botones redondos de −15 y +15
+class _Adjust extends StatelessWidget {
+  const _Adjust({required this.label, required this.semantics, required this.onTap});
 
-  const _RestTickBar({
-    required this.progress,
-    required this.paused,
-    required this.disableAnimations,
-  });
+  final String label;
+  final String semantics;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    // La escala va siempre sobre una pastilla oscura, como la barra del entreno minimizado
-    final palette = context.palette;
-    final darkPalette = palette.brightness == Brightness.dark ? palette : palette.oppositeBrightness;
-    return ExcludeSemantics(
-      child: Container(
-        height: 36,
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: darkPalette.surface,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: darkPalette.border),
-        ),
-        child: CustomPaint(
-          key: const ValueKey('rest_timer_tick_bar'),
-          painter: _RestTickPainter(
-            progress: progress,
-            paused: paused,
-            showGlow: !disableAnimations && !paused,
-            activeColor: darkPalette.accent,
-            inactiveColor: darkPalette.inkMuted.withValues(alpha: 0.28),
+    return Pressable(
+      onTap: onTap,
+      semanticLabel: semantics,
+      child: MetalSurface(
+        metal: Metal.steel,
+        radius: 99,
+        child: SizedBox.square(
+          dimension: 66,
+          child: Center(
+            child: Text(label, textScaler: TextScaler.noScaling, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
           ),
         ),
       ),
@@ -332,70 +258,23 @@ class _RestTickBar extends StatelessWidget {
   }
 }
 
-class _RestTickPainter extends CustomPainter {
-  static const int _tickCount = 30;
-  final double progress;
-  final bool paused;
-  final bool showGlow;
-  final Color activeColor;
-  final Color inactiveColor;
+class _RestBar extends CustomPainter {
+  const _RestBar(this.progress, this.color);
 
-  const _RestTickPainter({
-    required this.progress,
-    required this.paused,
-    required this.showGlow,
-    required this.activeColor,
-    required this.inactiveColor,
-  });
+  final double progress;
+  final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (size.width <= 0 || size.height <= 0) return;
-
-    final activeCount = (progress * _tickCount).ceil().clamp(0, _tickCount);
-    final step = size.width / (_tickCount - 1);
-    final centerY = size.height / 2;
-    final active = paused ? activeColor.withValues(alpha: 0.65) : activeColor;
-
-    final paint = Paint()
-      ..strokeCap = StrokeCap.round
-      ..strokeWidth = 2.6;
-
-    for (var i = 0; i < _tickCount; i++) {
-      final isMajor = i % 5 == 0;
-      final isActive = i < activeCount;
-      final isCurrent = activeCount > 0 && i == activeCount - 1;
-      final tickHeight = isCurrent
-          ? size.height
-          : isMajor
-              ? size.height * 0.85
-              : size.height * 0.52;
-      final x = i * step;
-      final top = centerY - tickHeight / 2;
-      final bottom = centerY + tickHeight / 2;
-
-      if (isCurrent && showGlow) {
-        final glowPaint = Paint()
-          ..color = activeColor.withValues(alpha: 0.35)
-          ..strokeCap = StrokeCap.round
-          ..strokeWidth = 7.0;
-        canvas.drawLine(Offset(x, top), Offset(x, bottom), glowPaint);
-      }
-
-      paint
-        ..color = isActive ? active : inactiveColor
-        ..strokeWidth = isCurrent ? 3.2 : (isMajor ? 2.8 : 2.2);
-      canvas.drawLine(Offset(x, top), Offset(x, bottom), paint);
-    }
+    if (progress <= 0) return;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Rect.fromLTWH(0, 0, size.width * progress, size.height), Radius.circular(size.height / 2)),
+      Paint()..color = color,
+    );
   }
 
   @override
-  bool shouldRepaint(_RestTickPainter oldDelegate) =>
-      oldDelegate.progress != progress ||
-      oldDelegate.paused != paused ||
-      oldDelegate.showGlow != showGlow ||
-      oldDelegate.activeColor != activeColor ||
-      oldDelegate.inactiveColor != inactiveColor;
+  bool shouldRepaint(_RestBar old) => old.progress != progress || old.color != color;
 }
 
 // Diálogo para escribir un tiempo propio. Tiene sus propios campos de texto, por eso es un StatefulWidget aparte
@@ -468,72 +347,6 @@ class _CustomTimeDialogState extends State<_CustomTimeDialog> {
         TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancelar')),
         TextButton(onPressed: _accept, child: const Text('Aceptar')),
       ],
-    );
-  }
-}
-
-// El botón "Descanso: 1:30" de cada ejercicio. Al pulsarlo se puede subir o bajar.
-// Si el temporizador está desactivado no sale.
-class RestButton extends StatelessWidget {
-  final RestTimer timer;
-  final String exerciseId;
-
-  const RestButton({super.key, required this.timer, required this.exerciseId});
-
-  void _open(BuildContext context) {
-    showModalBottomSheet<void>(
-      context: context,
-      builder: (sheetContext) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: ListenableBuilder(
-            listenable: timer,
-            builder: (context, _) => Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text('Descanso entre series'),
-                const SizedBox(height: 8),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    IconButton.filledTonal(
-                      icon: const Icon(Icons.remove),
-                      tooltip: 'Menos descanso',
-                      onPressed: () => timer.adjustFor(exerciseId, -RestTimer.step),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 24),
-                      child: Text(formatRest(timer.timeFor(exerciseId)), style: Theme.of(context).textTheme.headlineMedium),
-                    ),
-                    IconButton.filledTonal(
-                      icon: const Icon(Icons.add),
-                      tooltip: 'Más descanso',
-                      onPressed: () => timer.adjustFor(exerciseId, RestTimer.step),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                TextButton(onPressed: () => Navigator.of(sheetContext).pop(), child: const Text('Hecho')),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: timer,
-      builder: (context, _) => !timer.autoStart
-          ? const SizedBox.shrink()
-          : OutlinedButton.icon(
-              onPressed: () => _open(context),
-              icon: const Icon(Icons.timer_outlined, size: 18),
-              label: Text('Descanso: ${formatRest(timer.timeFor(exerciseId))}'),
-              style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact),
-            ),
     );
   }
 }
