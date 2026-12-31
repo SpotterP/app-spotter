@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import '../models/progress.dart';
 import '../models/training.dart';
 import '../services/rest_timer.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
 import 'chrome_card.dart';
 import 'exercise_media.dart';
@@ -43,12 +43,13 @@ class CurrentExerciseCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // La tarjeta activa se destaca con el borde amarillo, que sube de color al aparecer. Va sobre la
-    // chapa Cromo, con un tinte muy suave del mismo amarillo
+    // La tarjeta activa se destaca con el borde del acento, que sube de color al aparecer. Va sobre la
+    // chapa del tema, con un tinte muy suave del mismo acento
+    final accent = context.palette.accent;
     Widget card(double lit) => ChromeCard(
           margin: const EdgeInsets.only(bottom: 12),
-          tint: AppColors.spot.withValues(alpha: 0.06),
-          borderColor: AppColors.spot.withValues(alpha: 0.55 + 0.45 * lit),
+          tint: accent.withValues(alpha: 0.06),
+          borderColor: accent.withValues(alpha: 0.55 + 0.45 * lit),
           // El borde sube de grosor a la vez que de color, como antes
           borderWidth: 1 + 0.8 * lit,
           child: Padding(padding: const EdgeInsets.all(14), child: CurrentExerciseBody(exercise: exercise, data: data)),
@@ -84,8 +85,8 @@ class CurrentExerciseBody extends StatelessWidget {
           children: [
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(color: AppColors.spot.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(999)),
-              child: Text('Toca ahora', style: AppTheme.section(context, size: 11, color: AppColors.spot)),
+              decoration: BoxDecoration(color: context.palette.accent.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(999)),
+              child: Text('Toca ahora', style: AppTheme.section(context, size: 11, color: context.palette.accent)),
             ),
             if (data.onRemove != null)
               IconButton(
@@ -194,7 +195,7 @@ class _ExerciseRowState extends State<ExerciseRow> {
             child: Row(
               children: [
                 if (e.isDone) ...[
-                  const CircleAvatar(radius: 14, backgroundColor: AppColors.spot, child: Icon(Icons.check, size: 18, color: AppColors.onSpot)),
+                  CircleAvatar(radius: 14, backgroundColor: context.palette.accent, child: Icon(Icons.check, size: 18, color: context.palette.onAccent)),
                   const SizedBox(width: 12),
                 ],
                 Expanded(
@@ -301,7 +302,7 @@ class SupersetGroupCard extends StatelessWidget {
             ),
             for (final e in exercises)
               Container(
-                decoration: const BoxDecoration(border: Border(left: BorderSide(color: AppColors.spot, width: 3))),
+                decoration: BoxDecoration(border: Border(left: BorderSide(color: context.palette.accent, width: 3))),
                 padding: const EdgeInsets.only(left: 10),
                 child: identical(e, current)
                     ? Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: CurrentExerciseBody(exercise: e, data: dataFor(e)))

@@ -10,7 +10,7 @@ import '../providers/auth_provider.dart';
 import '../services/friend_service.dart';
 import '../services/http_client.dart';
 import '../services/usage_tracker.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_palette.dart';
 import '../widgets/friend_tile.dart';
 import 'friend_profile_screen.dart';
 import '../widgets/chrome_card.dart';
@@ -149,9 +149,9 @@ class _CompareScreenState extends State<CompareScreen> {
   // Leyenda y barras enfrentadas por grupo muscular
   List<Widget> _bars(BuildContext context, MuscleComparison data) {
     final scheme = Theme.of(context).colorScheme;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final meColor = dark ? AppColors.spot : AppColors.lightSpotText;
-    final friendColor = dark ? AppColors.darkSuccess : AppColors.lightSuccess;
+    final palette = context.palette;
+    final meColor = palette.accentText;
+    final friendColor = palette.success;
     final maxVal = data.muscles.fold<double>(1, (m, item) => math.max(m, math.max(item.me, item.friend)));
 
     return [

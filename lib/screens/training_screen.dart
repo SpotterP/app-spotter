@@ -19,7 +19,7 @@ import '../services/progress_service.dart';
 import '../services/training_draft_store.dart';
 import '../services/usage_tracker.dart';
 import '../services/workout_service.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
 import '../widgets/chrome_card.dart';
 import '../widgets/chrome_scaffold.dart';
@@ -537,12 +537,13 @@ class RecoveryTodayCard extends StatelessWidget {
   }
 
   static Color _dotColor(RecoveryState state, ThemeData theme) {
+    final palette = theme.extension<AppPalette>() ?? AppPalette.ofTheme(VisualTheme.cromo, theme.brightness);
     final dark = theme.brightness == Brightness.dark;
     return switch (state) {
-      RecoveryState.recovered => dark ? AppColors.darkSuccess : AppColors.lightSuccess,
+      RecoveryState.recovered => palette.success,
       RecoveryState.loaded => theme.colorScheme.error,
       // En claro el naranja de la figura no contrasta sobre blanco: va el dorado oscuro
-      RecoveryState.almost => dark ? AppColors.darkFigureRecovery[1] : AppColors.lightSpotText,
+      RecoveryState.almost => dark ? palette.figureRecovery[1] : palette.accentText,
       RecoveryState.noData => theme.colorScheme.outlineVariant,
     };
   }

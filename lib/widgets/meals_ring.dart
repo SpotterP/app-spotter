@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../theme/app_colors.dart';
+import '../theme/app_palette.dart';
 import 'tick_ring_gauge.dart';
 
 // 1450 -> "1.450" (separador de miles a la española)
@@ -30,11 +30,10 @@ class MealsRing extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final dark = theme.brightness == Brightness.dark;
-    final track = dark ? AppColors.darkBorder : AppColors.lightBorder;
+    final palette = context.palette;
+    final track = palette.border;
     final over = goal != null && eaten > goal!;
-    final color = over ? (dark ? AppColors.darkDanger : AppColors.lightDanger) : AppColors.spot;
+    final color = over ? palette.danger : palette.accent;
     final goal_ = goal;
 
     return Column(

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/progress.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_palette.dart';
 import 'tactile_press.dart';
 
 // Qué casilla está editando el teclado numérico y qué pasa al cambiar o pulsar Siguiente
@@ -111,6 +111,7 @@ class _NumericKeypadState extends State<NumericKeypad>
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final palette = context.palette;
     final step = target.decimal ? 2.5 : 1.0;
     final minusLabel = target.decimal ? '−2,5' : '−1';
     final plusLabel = target.decimal ? '+2,5' : '+1';
@@ -123,15 +124,11 @@ class _NumericKeypadState extends State<NumericKeypad>
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: Theme.of(context).brightness == Brightness.dark
-              ? const [AppColors.chromeButtonTop, AppColors.chromeButtonBottom]
-              : const [AppColors.chromeLightTop, AppColors.chromeLightEnd],
+          colors: [palette.buttonAltTop, palette.buttonAltBottom],
         ),
         border: Border(
             top: BorderSide(
-                color: Theme.of(context).brightness == Brightness.dark
-                    ? AppColors.chromeEdge
-                    : AppColors.chromeLightEdge)),
+                color: palette.cardEdge)),
       ),
       child: Material(
         color: Colors.transparent,
@@ -239,10 +236,11 @@ class _NumericKeypadState extends State<NumericKeypad>
       bool secondary = false,
       bool accent = false}) {
     final scheme = Theme.of(context).colorScheme;
+    final palette = context.palette;
     final bg = accent
-        ? AppColors.spot
+        ? palette.accent
         : (secondary ? scheme.surfaceContainerHighest : scheme.surface);
-    final fg = accent ? AppColors.onSpot : scheme.onSurface;
+    final fg = accent ? palette.onAccent : scheme.onSurface;
 
     return TactilePress(
       pressedScale: 0.93,

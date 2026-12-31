@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../theme/app_colors.dart';
+import '../theme/app_palette.dart';
 
 // Limita el valor al rango 0..1 y trata NaN o infinitos de forma segura,
 // igual que el resto de primitivas del diseño (ver clampRingValue).
@@ -39,14 +39,15 @@ class HealthBufferBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = context.palette;
     final dark = theme.brightness == Brightness.dark;
     final clamped = clampBufferValue(value);
-    final activeColor = fillColor ?? AppColors.spot;
+    final activeColor = fillColor ?? palette.accent;
     final baseTrackColor = trackColor ??
-        (dark ? Colors.white : AppColors.lightInk).withValues(alpha: dark ? 0.10 : 0.08);
-    // La muesca necesita alto contraste: amarillo Spot en oscuro, dorado oscuro
-    // en claro (el amarillo no se leería sobre blanco).
-    final markerColor = dark ? AppColors.spot : AppColors.lightSpotText;
+        (dark ? Colors.white : palette.ink).withValues(alpha: dark ? 0.10 : 0.08);
+    // La muesca necesita alto contraste: el acento en oscuro, el texto de acento
+    // en claro (el acento vivo no se leería sobre blanco).
+    final markerColor = dark ? palette.accent : palette.accentText;
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
 
     Widget buildBar(double progress) => SizedBox(

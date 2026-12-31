@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../theme/app_colors.dart';
+import '../theme/app_palette.dart';
 import '../utils/chart_math.dart';
 
 // Un punto de la gráfica: su fecha, su valor, y una línea más para el tooltip (por ejemplo "3 series")
@@ -151,9 +151,10 @@ class _LineChartState extends State<LineChart> with TickerProviderStateMixin {
 
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final palette = context.palette;
     final dark = theme.brightness == Brightness.dark;
-    // El acento es el amarillo de Spotter en oscuro y el dorado oscuro en claro, igual que en la web
-    final accent = dark ? AppColors.spot : AppColors.lightSpotText;
+    // El acento es el texto de acento de la paleta (amarillo en oscuro y dorado oscuro en claro en Cromo)
+    final accent = palette.accentText;
     final dimmed = scheme.onSurfaceVariant.withValues(alpha: dark ? 0.6 : 0.55);
 
     return Semantics(
@@ -230,10 +231,10 @@ class _LineChartState extends State<LineChart> with TickerProviderStateMixin {
                                     detail: widget.points[active].detail,
                                     delta: _deltaFor(active),
                                     deltaColor: _deltaColor(active),
-                                    background: dark ? AppColors.darkSurfaceRaised : AppColors.lightSurfaceRaised,
-                                    border: dark ? AppColors.darkBorder : AppColors.lightBorder,
-                                    ink: dark ? AppColors.darkInk : AppColors.lightInk,
-                                    muted: dark ? AppColors.darkInkMuted : AppColors.lightInkMuted,
+                                    background: palette.surfaceRaised,
+                                    border: palette.border,
+                                    ink: palette.ink,
+                                    muted: palette.inkMuted,
                                   ),
                           ),
                         ),
@@ -259,10 +260,10 @@ class _LineChartState extends State<LineChart> with TickerProviderStateMixin {
   }
 
   Color _deltaColor(int index) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
+    final palette = context.palette;
     final up = widget.points[index].value >= widget.points.first.value;
-    if (up) return dark ? AppColors.darkSuccess : AppColors.lightSuccess;
-    return dark ? AppColors.darkDanger : AppColors.lightDanger;
+    if (up) return palette.success;
+    return palette.danger;
   }
 }
 

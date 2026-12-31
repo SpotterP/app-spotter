@@ -8,6 +8,7 @@ import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
 import '../services/progress_service.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_palette.dart';
 import '../utils/weekly_bars.dart';
 import 'chrome_card.dart';
 
@@ -129,8 +130,12 @@ class _WeeklyBarsCardState extends State<WeeklyBarsCard> {
 
   Widget _chart(List<WeekVolume> allWeeks) {
     final scheme = Theme.of(context).colorScheme;
+    final palette = context.palette;
     final dark = Theme.of(context).brightness == Brightness.dark;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final accent = palette.accent;
+    final topAccent = Color.lerp(accent, Colors.white, 0.35)!;
+    final sideAccent = Color.lerp(accent, Colors.black, 0.18)!;
 
     final shown = weeksOf(allWeeks, _period);
     final values = [for (final week in shown) weekValue(week, _metric)];
@@ -197,17 +202,17 @@ class _WeeklyBarsCardState extends State<WeeklyBarsCard> {
             selectedIndex: current,
             onSelect: _select,
             semanticsLabel: 'Una barra por cada semana',
-            accent: AppColors.spot,
-            topAccent: _spotTopFace,
-            sideAccent: _spotSideFace,
-            mutedInk: dark ? AppColors.darkInk : AppColors.lightInk,
+            accent: accent,
+            topAccent: topAccent,
+            sideAccent: sideAccent,
+            mutedInk: palette.ink,
             wireframe: dark ? const Color(0x2EFFFFFF) : const Color(0x2E12110D),
             baseline: scheme.outlineVariant,
             dark: dark,
           ),
         ),
         const SizedBox(height: 10),
-        _legend(values: values, max: max, current: current, scheme: scheme),
+        _legend(values: values, max: max, current: current, scheme: scheme, accent: accent),
         const SizedBox(height: 12),
         SegmentedButton<WeekPeriod>(
           segments: const [
@@ -231,6 +236,7 @@ class _WeeklyBarsCardState extends State<WeeklyBarsCard> {
     required double max,
     required int current,
     required ColorScheme scheme,
+    required Color accent,
   }) {
     final numericStyle = TextStyle(
       fontSize: 12,
@@ -261,7 +267,7 @@ class _WeeklyBarsCardState extends State<WeeklyBarsCard> {
                   Container(
                     width: 8,
                     height: 8,
-                    decoration: const BoxDecoration(shape: BoxShape.circle, color: AppColors.spot),
+                    decoration: BoxDecoration(shape: BoxShape.circle, color: accent),
                   ),
                   const SizedBox(width: 6),
                   Text(

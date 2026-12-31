@@ -9,7 +9,7 @@ import '../providers/auth_provider.dart';
 import '../screens/training_session_screen.dart';
 import '../services/training_draft_store.dart';
 import '../services/usage_tracker.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_palette.dart';
 import 'elapsed_time.dart';
 
 // La barra del entrenamiento minimizado (o que quedó a medias): cuánto lleva y el ejercicio que toca.
@@ -74,17 +74,21 @@ class _TrainingBarState extends State<TrainingBar> {
         final ratio = plannedSets > 0 ? (doneSets / plannedSets).clamp(0.0, 1.0) : 0.0;
         final progressText = plannedSets > 0 ? '$doneSets/$plannedSets series' : '${draft.exercises.length} ej.';
 
+        // La píldora va siempre oscura: se usa la variante oscura de la paleta del tema activo
+        final palette = context.palette;
+        final darkPalette = palette.brightness == Brightness.dark ? palette : palette.oppositeBrightness;
+
         // Píldora oscura flotante estilo Live Activity, separada de las pestañas
         return Padding(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
           child: Material(
-            color: AppColors.darkSurface,
+            color: darkPalette.surface,
             elevation: 6,
             shadowColor: Colors.black.withValues(alpha: 0.45),
             clipBehavior: Clip.antiAlias,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(24),
-              side: const BorderSide(color: AppColors.darkBorder),
+              side: BorderSide(color: darkPalette.border),
             ),
             child: InkWell(
               onTap: () => _open(draft),
@@ -122,19 +126,19 @@ class _TrainingBarState extends State<TrainingBar> {
                                           alignment: Alignment.centerLeft,
                                           child: Row(
                                             children: [
-                                              const Text(
+                                              Text(
                                                 'Entrenamiento ',
                                                 style: TextStyle(
                                                   fontWeight: FontWeight.w700,
-                                                  color: AppColors.darkInk,
+                                                  color: darkPalette.ink,
                                                 ),
                                               ),
                                               ElapsedTime(
                                                 since: draft.startedAt,
-                                                style: const TextStyle(
+                                                style: TextStyle(
                                                   fontWeight: FontWeight.w700,
-                                                  color: AppColors.spot,
-                                                  fontFeatures: [FontFeature.tabularFigures()],
+                                                  color: darkPalette.accent,
+                                                  fontFeatures: const [FontFeature.tabularFigures()],
                                                 ),
                                               ),
                                             ],
@@ -150,25 +154,25 @@ class _TrainingBarState extends State<TrainingBar> {
                                                 name,
                                                 maxLines: 1,
                                                 overflow: TextOverflow.ellipsis,
-                                                style: const TextStyle(
+                                                style: TextStyle(
                                                   fontSize: 12,
-                                                  color: AppColors.darkInkMuted,
+                                                  color: darkPalette.inkMuted,
                                                 ),
                                               ),
-                                              const Text(
+                                              Text(
                                                 ' · ',
                                                 style: TextStyle(
                                                   fontSize: 12,
-                                                  color: AppColors.darkInkMuted,
+                                                  color: darkPalette.inkMuted,
                                                 ),
                                               ),
                                               Text(
                                                 progressText,
-                                                style: const TextStyle(
+                                                style: TextStyle(
                                                   fontSize: 12,
                                                   fontWeight: FontWeight.w600,
-                                                  color: AppColors.darkInkMuted,
-                                                  fontFeatures: [FontFeature.tabularFigures()],
+                                                  color: darkPalette.inkMuted,
+                                                  fontFeatures: const [FontFeature.tabularFigures()],
                                                 ),
                                               ),
                                             ],
@@ -189,8 +193,8 @@ class _TrainingBarState extends State<TrainingBar> {
                             message: 'Abrir entrenamiento',
                             child: FilledButton(
                               style: FilledButton.styleFrom(
-                                backgroundColor: AppColors.spot,
-                                foregroundColor: AppColors.onSpot,
+                                backgroundColor: darkPalette.accent,
+                                foregroundColor: darkPalette.onAccent,
                                 padding: const EdgeInsets.symmetric(horizontal: 14),
                                 minimumSize: const Size(0, 36),
                                 shape: const StadiumBorder(),
@@ -201,7 +205,7 @@ class _TrainingBarState extends State<TrainingBar> {
                           ),
                         ),
                         IconButton(
-                          icon: const Icon(Icons.delete_outline, color: AppColors.darkDanger),
+                          icon: Icon(Icons.delete_outline, color: darkPalette.danger),
                           tooltip: 'Descartar entrenamiento',
                           onPressed: _discard,
                         ),
@@ -212,8 +216,8 @@ class _TrainingBarState extends State<TrainingBar> {
                     key: const ValueKey('training_bar_progress'),
                     value: ratio,
                     minHeight: 2.5,
-                    backgroundColor: AppColors.darkBorder,
-                    color: AppColors.spot,
+                    backgroundColor: darkPalette.border,
+                    color: darkPalette.accent,
                   ),
                 ],
               ),
@@ -299,7 +303,7 @@ class _LiveEqualizerState extends State<_LiveEqualizer> {
               width: 3,
               height: heights[i],
               decoration: BoxDecoration(
-                color: AppColors.spot,
+                color: context.palette.accent,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),

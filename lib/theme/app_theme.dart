@@ -1,26 +1,31 @@
 import 'package:flutter/material.dart';
 
-import 'app_colors.dart';
+import 'app_palette.dart';
 
-// Tema de la app con la identidad de Spotter, el mismo para claro y oscuro: solo cambian los colores.
-// Las pantallas no ponen colores a mano: cogen los del tema (Theme.of(context).colorScheme), así
-// cambian solas al pasar de claro a oscuro.
+// Tema de la app con la identidad de Spotter. Cada tema visual (Cromo, Neón, Pastel y Océano) trae
+// su paleta para claro y para oscuro (lib/theme/app_palette.dart); aquí se monta el ThemeData de
+// cada combinación con el mapeo token -> ColorScheme del artboard de diseño.
+// Las pantallas no ponen colores a mano: cogen los del tema (o la paleta con `context.palette`),
+// así cambian solas al pasar de claro a oscuro o al elegir otro tema visual.
 //
-// Aquí viven también los dos textos que se repiten en toda la app y que, puestos igual en cada pantalla,
-// son los que le dan el aire del diseño: las cifras (figure) y las etiquetas (label).
+// Aquí viven también los tres textos que se repiten en toda la app y que, puestos igual en cada
+// pantalla, son los que le dan el aire del diseño: las cifras (figure), las etiquetas (label) y los
+// títulos pequeños (section).
 class AppTheme {
-  // El amarillo del botón principal, de claro arriba a intenso abajo: el degradado que lo hace parecer
-  // metal pulido en vez de un plano
+  // El degradado del botón principal de Cromo, de claro arriba a intenso abajo: el que lo hace
+  // parecer metal pulido en vez de un plano. Se conserva por compatibilidad; el tema usa la paleta
   static const spotMetal = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
-    colors: [AppColors.spotMetalTop, AppColors.spotMetalMid, AppColors.spotMetalBottom],
+    colors: [Color(0xFFFFE96B), Color(0xFFF3C400), Color(0xFFFFD012)],
     stops: [0, 0.55, 1],
   );
 
   // Las cifras: Spotter Display con el tracking apretado (0.03em negativo por punto de tamaño).
-  // Es lo que hace que un número grande pese como en el diseño en vez de quedar abierto
+  // Es lo que hace que un número grande pese como en el diseño en vez de quedar abierto.
+  // Si el tema tiene halo para las cifras (Neón, Pastel y Océano en oscuro), se lo pone aquí.
   static TextStyle figure(BuildContext context, {double size = 30, FontWeight weight = FontWeight.w700, Color? color}) {
+    final palette = context.palette;
     return TextStyle(
       fontFamily: 'Spotter Display',
       fontSize: size,
@@ -28,6 +33,7 @@ class AppTheme {
       letterSpacing: -size * 0.03,
       height: 1.05,
       color: color ?? Theme.of(context).colorScheme.onSurface,
+      shadows: palette.numberGlow.isEmpty ? null : palette.numberGlow,
     );
   }
 
@@ -57,74 +63,51 @@ class AppTheme {
     );
   }
 
-  static ThemeData light() => _build(
-        const ColorScheme(
-          brightness: Brightness.light,
-          // primary es el color del texto y las líneas destacadas (enlaces, la gráfica). En claro es
-          // el dorado oscuro, porque el amarillo no se lee sobre blanco
-          primary: AppColors.lightSpotText,
-          onPrimary: AppColors.lightBg,
-          // primaryContainer es el relleno amarillo (botones principales, el avatar)
-          primaryContainer: AppColors.spot,
-          onPrimaryContainer: AppColors.onSpot,
-          secondary: AppColors.lightSpotText,
-          onSecondary: AppColors.lightBg,
-          // El fondo suave de lo que está elegido (un chip, el tema en Perfil)
-          secondaryContainer: AppColors.lightSpotTint,
-          onSecondaryContainer: AppColors.lightInk,
-          tertiary: AppColors.lightSuccess,
-          onTertiary: AppColors.lightBg,
-          error: AppColors.lightDanger,
-          onError: AppColors.lightOnDanger,
-          surface: AppColors.lightBg,
-          onSurface: AppColors.lightInk,
-          onSurfaceVariant: AppColors.lightInkMuted,
-          surfaceContainerLowest: AppColors.lightBg,
-          surfaceContainerLow: AppColors.lightSurface,
-          surfaceContainer: AppColors.lightSurface,
-          surfaceContainerHigh: AppColors.lightSurfaceRaised,
-          surfaceContainerHighest: AppColors.lightSurfaceRaised,
-          outline: AppColors.lightBorderStrong,
-          outlineVariant: AppColors.lightBorder,
-          inverseSurface: AppColors.lightInk,
-          onInverseSurface: AppColors.lightBg,
-          inversePrimary: AppColors.spot,
-        ),
-      );
+  // El ThemeData de un tema visual para un brillo (claro u oscuro)
+  static ThemeData theme(VisualTheme visualTheme, Brightness brightness) =>
+      _build(visualTheme.palette(brightness));
 
-  static ThemeData dark() => _build(
-        const ColorScheme(
-          brightness: Brightness.dark,
-          // En oscuro el amarillo sí se lee, así que el texto destacado también es amarillo
-          primary: AppColors.darkSpotText,
-          onPrimary: AppColors.onSpot,
-          primaryContainer: AppColors.spot,
-          onPrimaryContainer: AppColors.onSpot,
-          secondary: AppColors.darkSpotText,
-          onSecondary: AppColors.onSpot,
-          secondaryContainer: AppColors.darkSpotTint,
-          onSecondaryContainer: AppColors.darkInk,
-          tertiary: AppColors.darkSuccess,
-          onTertiary: AppColors.onSpot,
-          error: AppColors.darkDanger,
-          onError: AppColors.darkOnDanger,
-          surface: AppColors.darkBg,
-          onSurface: AppColors.darkInk,
-          onSurfaceVariant: AppColors.darkInkMuted,
-          surfaceContainerLowest: AppColors.darkBg,
-          surfaceContainerLow: AppColors.darkSurface,
-          surfaceContainer: AppColors.darkSurface,
-          surfaceContainerHigh: AppColors.darkSurfaceRaised,
-          surfaceContainerHighest: AppColors.darkSurfaceRaised,
-          outline: AppColors.darkBorderStrong,
-          outlineVariant: AppColors.darkBorder,
-          inverseSurface: AppColors.darkInk,
-          onInverseSurface: AppColors.darkBg,
-          inversePrimary: AppColors.lightSpotText,
-        ),
-      );
+  // Cromo en claro y oscuro, el aspecto de siempre, para lo que no elige tema
+  static ThemeData light() => theme(VisualTheme.cromo, Brightness.light);
 
-  static ThemeData _build(ColorScheme scheme) {
+  static ThemeData dark() => theme(VisualTheme.cromo, Brightness.dark);
+
+  static ThemeData _build(AppPalette palette) {
+    final dark = palette.brightness == Brightness.dark;
+
+    // Mapeo token -> ColorScheme del pie del artboard design/spotter-temas-visuales
+    final scheme = ColorScheme(
+      brightness: palette.brightness,
+      // primary y secondary son el color del texto y las líneas destacadas (enlaces, la gráfica)
+      primary: palette.accentText,
+      onPrimary: dark ? palette.onAccent : palette.bg,
+      // primaryContainer es el relleno del acento (botones principales, el avatar)
+      primaryContainer: palette.accent,
+      onPrimaryContainer: palette.onAccent,
+      secondary: palette.accentText,
+      onSecondary: dark ? palette.onAccent : palette.bg,
+      // El fondo suave de lo que está elegido (un chip, el tema en Perfil)
+      secondaryContainer: palette.accentTint,
+      onSecondaryContainer: palette.ink,
+      tertiary: palette.success,
+      onTertiary: dark ? palette.onAccent : palette.bg,
+      error: palette.danger,
+      onError: palette.onDanger,
+      surface: palette.bg,
+      onSurface: palette.ink,
+      onSurfaceVariant: palette.inkMuted,
+      surfaceContainerLowest: palette.bg,
+      surfaceContainerLow: palette.surface,
+      surfaceContainer: palette.surface,
+      surfaceContainerHigh: palette.surfaceRaised,
+      surfaceContainerHighest: palette.surfaceRaised,
+      outline: palette.borderStrong,
+      outlineVariant: palette.border,
+      inverseSurface: palette.ink,
+      onInverseSurface: palette.bg,
+      inversePrimary: dark ? palette.oppositeBrightness.accentText : palette.accent,
+    );
+
     // Hanken Grotesk para el texto y Spotter Display para los títulos, como en la web
     final base = ThemeData(useMaterial3: true, colorScheme: scheme, fontFamily: 'Hanken Grotesk');
     // Los títulos van en Spotter Display y con el tracking apretado: así las cifras y los nombres
@@ -136,7 +119,7 @@ class AppTheme {
     final t = base.textTheme;
 
     return base.copyWith(
-      scaffoldBackgroundColor: scheme.surface,
+      scaffoldBackgroundColor: palette.bg,
       textTheme: t.copyWith(
         displayLarge: t.displayLarge?.merge(display),
         displayMedium: t.displayMedium?.merge(display),
@@ -162,15 +145,15 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         titleTextStyle: display.copyWith(fontSize: 20, color: scheme.onSurface),
       ),
-      // Los botones principales: el degradado del amarillo (backgroundBuilder lo pinta encima del
-      // amarillo del Material, que sigue siendo AppColors.spot), texto oscuro, radio 18 y las letras
-      // pesadas con aire
+      // Los botones principales: el degradado vertical del tema, su texto y las letras pesadas con aire
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: AppColors.spot,
-          foregroundColor: AppColors.onSpotMetal,
+          backgroundColor: palette.accent,
+          foregroundColor: palette.onButton,
           minimumSize: const Size(0, 48),
           padding: const EdgeInsets.symmetric(horizontal: 20),
+          elevation: palette.accentGlow.isEmpty ? 0 : 3,
+          shadowColor: palette.accentGlow.isEmpty ? null : palette.accentGlow.first.color,
           textStyle: const TextStyle(fontFamily: 'Hanken Grotesk', fontWeight: FontWeight.w800, fontSize: 12.5, letterSpacing: 1.2),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         ).copyWith(
@@ -178,7 +161,7 @@ class AppTheme {
           // texto y su relleno), así que hay que devolverlo dentro o el botón se queda vacío. El
           // Material recorta el degradado con el radio de la forma
           backgroundBuilder: (context, states, child) => DecoratedBox(
-            decoration: const BoxDecoration(gradient: spotMetal),
+            decoration: BoxDecoration(gradient: palette.buttonGradient),
             child: child,
           ),
         ),
@@ -189,7 +172,7 @@ class AppTheme {
           foregroundColor: scheme.onSurface,
           minimumSize: const Size(0, 48),
           padding: const EdgeInsets.symmetric(horizontal: 20),
-          side: BorderSide(color: scheme.brightness == Brightness.dark ? AppColors.chromeEdge : AppColors.chromeLightEdge),
+          side: BorderSide(color: palette.cardEdge),
           textStyle: const TextStyle(fontFamily: 'Hanken Grotesk', fontWeight: FontWeight.w800, fontSize: 12.5, letterSpacing: 1.2),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         ).copyWith(
@@ -198,9 +181,7 @@ class AppTheme {
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: scheme.brightness == Brightness.dark
-                    ? const [AppColors.chromeButtonTop, AppColors.chromeButtonBottom]
-                    : const [AppColors.chromeLightTop, AppColors.chromeLightEnd],
+                colors: [palette.buttonAltTop, palette.buttonAltBottom],
               ),
             ),
             child: child,
@@ -222,7 +203,7 @@ class AppTheme {
         titleTextStyle: display.copyWith(fontSize: 19, color: scheme.onSurface),
       ),
       // Las fichas (las secciones de Progreso, los filtros): la chapa del tema, y la elegida con la
-      // superficie más alta. El amarillo no se usa aquí
+      // superficie más alta. El acento no se usa aquí
       chipTheme: ChipThemeData(
         backgroundColor: scheme.surfaceContainerLow,
         selectedColor: scheme.surfaceContainerHighest,
@@ -234,7 +215,7 @@ class AppTheme {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
       // Los selectores de dos o tres opciones (Semana/Mes, las secciones de Progreso): el elegido se
-      // marca con la superficie más alta del tema, no con amarillo, que se guarda para la acción principal
+      // marca con la superficie más alta del tema, no con el acento, que se guarda para la acción principal
       segmentedButtonTheme: SegmentedButtonThemeData(
         style: SegmentedButton.styleFrom(
           backgroundColor: scheme.surfaceContainerLow,
@@ -250,17 +231,17 @@ class AppTheme {
           textStyle: const TextStyle(fontFamily: 'Hanken Grotesk', fontWeight: FontWeight.w700),
         ),
       ),
-      floatingActionButtonTheme: const FloatingActionButtonThemeData(
-        backgroundColor: AppColors.spot,
-        foregroundColor: AppColors.onSpot,
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: palette.accent,
+        foregroundColor: palette.onAccent,
       ),
-      // La pestaña elegida abajo se marca en amarillo
+      // La pestaña elegida abajo se marca con el acento del tema
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: scheme.surfaceContainerLow,
-        indicatorColor: AppColors.spot,
+        indicatorColor: palette.accent,
         surfaceTintColor: Colors.transparent,
         iconTheme: WidgetStateProperty.resolveWith(
-          (states) => IconThemeData(color: states.contains(WidgetState.selected) ? AppColors.onSpot : scheme.onSurfaceVariant),
+          (states) => IconThemeData(color: states.contains(WidgetState.selected) ? palette.onAccent : scheme.onSurfaceVariant),
         ),
       ),
       cardTheme: CardThemeData(
@@ -272,12 +253,12 @@ class AppTheme {
           side: BorderSide(color: scheme.outlineVariant),
         ),
       ),
-      // El interruptor encendido en amarillo
+      // El interruptor encendido con el acento del tema
       switchTheme: SwitchThemeData(
-        trackColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.selected) ? AppColors.spot : null),
-        thumbColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.selected) ? AppColors.onSpot : null),
+        trackColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.selected) ? palette.accent : null),
+        thumbColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.selected) ? palette.onAccent : null),
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(color: scheme.primary),
-    );
+    ).copyWith(extensions: [palette]);
   }
 }

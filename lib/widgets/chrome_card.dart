@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../theme/app_colors.dart';
+import '../theme/app_palette.dart';
 
 // La tarjeta de la app: una chapa de metal con el degradado en diagonal, el borde de 1px y el bisel
 // (una línea clara por arriba y una oscura por abajo) que le da el relieve. Radio 20.
@@ -39,7 +39,7 @@ class ChromeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
+    final palette = context.palette;
     final borderRadius = BorderRadius.circular(radius);
 
     // El degradado base del metal, de arriba a la izquierda a abajo a la derecha. Con tinte, los
@@ -48,9 +48,7 @@ class ChromeCard extends StatelessWidget {
     final gradient = LinearGradient(
       begin: Alignment.topLeft,
       end: Alignment.bottomRight,
-      colors: dark
-          ? [mix(AppColors.chromeTop), mix(AppColors.chromeMid), mix(AppColors.chromeEnd)]
-          : [mix(AppColors.chromeLightTop), mix(AppColors.chromeLightMid), mix(AppColors.chromeLightEnd)],
+      colors: [mix(palette.cardTop), mix(palette.cardMid), mix(palette.cardEnd)],
       // El tono más oscuro cae pasada la mitad: es lo que hace que parezca una chapa y no un plano
       stops: const [0, 0.58, 1],
     );
@@ -65,18 +63,19 @@ class ChromeCard extends StatelessWidget {
       // quien mire la tarjeta por dentro vea el borde que tiene
       shape: RoundedRectangleBorder(
         borderRadius: borderRadius,
-        side: BorderSide(color: borderColor ?? (dark ? AppColors.chromeEdge : AppColors.chromeLightEdge), width: borderWidth),
+        side: BorderSide(color: borderColor ?? palette.cardEdge, width: borderWidth),
       ),
       child: DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: borderRadius,
           gradient: gradient,
-          border: Border.all(color: borderColor ?? (dark ? AppColors.chromeEdge : AppColors.chromeLightEdge), width: borderWidth),
+          border: Border.all(color: borderColor ?? palette.cardEdge, width: borderWidth),
         ),
         // El bisel va encima de todo, debajo del contenido: 1px claro arriba y oscuro abajo
         child: CustomPaint(
           painter: _BevelPainter(
-            light: dark ? AppColors.chromeBevelLight : Colors.white,
+            light: palette.bevelLight,
+            dark: palette.bevelDark,
             edge: borderRadius,
           ),
           child: onTap == null ? child : InkWell(onTap: onTap, child: child),
@@ -90,13 +89,7 @@ class ChromeCard extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: borderRadius,
-          boxShadow: [
-            BoxShadow(
-              color: dark ? AppColors.chromeShadow : AppColors.chromeLightShadow,
-              blurRadius: dark ? 18 : 14,
-              offset: const Offset(0, 6),
-            ),
-          ],
+          boxShadow: palette.cardShadows,
         ),
         child: card,
       ),
@@ -108,9 +101,10 @@ class ChromeCard extends StatelessWidget {
 // arriba a la izquierda al negro de abajo a la derecha. Eso es lo que hace que la tarjeta tenga relieve
 class _BevelPainter extends CustomPainter {
   final Color light;
+  final Color dark;
   final BorderRadius edge;
 
-  const _BevelPainter({required this.light, required this.edge});
+  const _BevelPainter({required this.light, required this.dark, required this.edge});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -123,7 +117,7 @@ class _BevelPainter extends CustomPainter {
       ..shader = LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: [light, light.withValues(alpha: 0), Colors.black.withValues(alpha: 0.55)],
+        colors: [light, light.withValues(alpha: 0), dark],
         stops: const [0, 0.55, 1],
       ).createShader(rect);
 
@@ -131,5 +125,5 @@ class _BevelPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_BevelPainter old) => old.light != light || old.edge != edge;
+  bool shouldRepaint(_BevelPainter old) => old.light != light || old.dark != dark || old.edge != edge;
 }

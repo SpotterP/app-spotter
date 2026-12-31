@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../models/progress.dart';
 import '../models/training.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_palette.dart';
 import 'numeric_keypad.dart';
 
 // Las letras que salen en la casilla de la serie según su tipo. Una serie normal enseña su número
@@ -374,8 +374,7 @@ class _SetTableState extends State<SetTable> with AutomaticKeepAliveClientMixin 
     final row = _rows[i];
     final done = row.saved != null;
     final scheme = Theme.of(context).colorScheme;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final success = dark ? AppColors.darkSuccess : AppColors.lightSuccess;
+    final success = context.palette.success;
     final previous = _previous(i);
     final weightHint = _weightHint(i);
     final reduce = MediaQuery.disableAnimationsOf(context);
@@ -486,8 +485,7 @@ class _SetTickButtonState extends State<_SetTickButton> with SingleTickerProvide
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final success = dark ? AppColors.darkSuccess : AppColors.lightSuccess;
+    final success = context.palette.success;
     final reduce = MediaQuery.disableAnimationsOf(context);
     final duration = reduce ? Duration.zero : const Duration(milliseconds: 220);
 

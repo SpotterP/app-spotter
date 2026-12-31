@@ -95,10 +95,11 @@ class MyApp extends StatelessWidget {
         builder: (_, themeProvider, __) => GetMaterialApp(
           title: 'Spotter',
           debugShowCheckedModeBanner: false,
-          // Tema claro y tema oscuro, con los colores y las letras de Spotter (lib/theme/app_theme.dart).
+          // Tema claro y tema oscuro del tema visual elegido (Cromo, Neón, Pastel u Océano), con los
+          // colores y las letras de Spotter (lib/theme/app_theme.dart).
           // themeMode dice cuál se usa: el elegido o el del móvil
-          theme: AppTheme.light(),
-          darkTheme: AppTheme.dark(),
+          theme: AppTheme.theme(themeProvider.visualTheme, Brightness.light),
+          darkTheme: AppTheme.theme(themeProvider.visualTheme, Brightness.dark),
           themeMode: themeProvider.mode,
           // Le dice a Skeletonizer (el esqueleto que se ve mientras cargan los datos) qué tema usar. Sin
           // esto usaría siempre el del móvil, aunque el usuario haya elegido otro en Perfil.

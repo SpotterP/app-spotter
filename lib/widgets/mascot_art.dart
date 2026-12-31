@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../theme/app_colors.dart';
+import '../theme/app_palette.dart';
 import '../utils/streak_pet.dart';
 
 // La mascota dibujada a mano con CustomPaint (sin imágenes), sobre una cuadrícula de 100x100
@@ -70,7 +70,7 @@ class _MascotIllustrationState extends State<MascotIllustration> with SingleTick
             final breath = math.sin(_controller.value * _breaths * math.pi);
             return Transform.scale(scaleY: 1 + 0.035 * breath * breath, alignment: Alignment.bottomCenter, child: child);
           },
-          child: CustomPaint(painter: _MascotPainter(widget.species, widget.stage)),
+          child: CustomPaint(painter: _MascotPainter(widget.species, widget.stage, accent: context.palette.accent, accentPressed: context.palette.accentPressed)),
         ),
       ),
     );
@@ -143,8 +143,10 @@ const _koalaNose = Color(0xFF3E3D3A);
 class _MascotPainter extends CustomPainter {
   final PetSpecies species;
   final PetStage stage;
+  final Color accent;
+  final Color accentPressed;
 
-  _MascotPainter(this.species, this.stage);
+  _MascotPainter(this.species, this.stage, {required this.accent, required this.accentPressed});
 
   _Coat get coat => _coats[species]!;
 
@@ -1049,8 +1051,8 @@ class _MascotPainter extends CustomPainter {
       ..close();
     canvas.save();
     canvas.clipPath(headPath);
-    canvas.drawPath(band, _fill(AppColors.spot));
-    canvas.drawPath(band, _stroke(AppColors.spotPressed, 1.4));
+    canvas.drawPath(band, _fill(accent));
+    canvas.drawPath(band, _stroke(accentPressed, 1.4));
     canvas.restore();
   }
 
@@ -1064,7 +1066,7 @@ class _MascotPainter extends CustomPainter {
       ..lineTo(66, base - 9)
       ..lineTo(63, base + 5)
       ..close();
-    canvas.drawPath(crown, _fill(AppColors.spot));
+    canvas.drawPath(crown, _fill(accent));
     canvas.drawPath(crown, _stroke(const Color(0xFFB38F00), 1.6));
     canvas.drawCircle(Offset(50, base - 1), 2.2, _fill(_pink));
   }
@@ -1075,7 +1077,7 @@ class _MascotPainter extends CustomPainter {
       ..lineTo(50, 79)
       ..lineTo(60, 67);
     canvas.drawPath(ribbon, _stroke(const Color(0xFF3A6EA5), 3.2));
-    canvas.drawCircle(const Offset(50, 81), 5.5, _fill(AppColors.spot));
+    canvas.drawCircle(const Offset(50, 81), 5.5, _fill(accent));
     canvas.drawCircle(const Offset(50, 81), 5.5, _stroke(const Color(0xFFB38F00), 1.4));
   }
 
@@ -1094,7 +1096,7 @@ class _MascotPainter extends CustomPainter {
     canvas.drawCircle(
       const Offset(50, 52),
       50,
-      Paint()..shader = RadialGradient(colors: [AppColors.spot.withValues(alpha: 0.55), AppColors.spot.withValues(alpha: 0)]).createShader(const Rect.fromLTWH(0, 2, 100, 100)),
+      Paint()..shader = RadialGradient(colors: [accent.withValues(alpha: 0.55), accent.withValues(alpha: 0)]).createShader(const Rect.fromLTWH(0, 2, 100, 100)),
     );
     for (final (x, y, r) in [(12.0, 26.0, 6.0), (88.0, 34.0, 5.0), (86.0, 10.0, 3.5), (9.0, 58.0, 3.5)]) {
       final sparkle = Path()
@@ -1104,10 +1106,10 @@ class _MascotPainter extends CustomPainter {
         ..quadraticBezierTo(x, y, x - r, y)
         ..quadraticBezierTo(x, y, x, y - r)
         ..close();
-      canvas.drawPath(sparkle, _fill(AppColors.spotPressed));
+      canvas.drawPath(sparkle, _fill(accentPressed));
     }
   }
 
   @override
-  bool shouldRepaint(_MascotPainter old) => old.species != species || old.stage != stage;
+  bool shouldRepaint(_MascotPainter old) => old.species != species || old.stage != stage || old.accent != accent || old.accentPressed != accentPressed;
 }

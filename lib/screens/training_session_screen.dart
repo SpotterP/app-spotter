@@ -22,7 +22,7 @@ import '../services/training_draft_store.dart';
 import '../services/usage_tracker.dart';
 import '../services/workout_lock_screen.dart';
 import '../services/workout_service.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_palette.dart';
 import '../widgets/elapsed_time.dart';
 import '../widgets/current_exercise_card.dart';
 import '../widgets/chrome_scaffold.dart';
@@ -447,7 +447,7 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
     return showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Row(children: [Icon(Icons.fitness_center, color: AppColors.spot), SizedBox(width: 8), Text('¿Y la rutina?')]),
+        title: Row(children: [Icon(Icons.fitness_center, color: dialogContext.palette.accent), const SizedBox(width: 8), const Text('¿Y la rutina?')]),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -468,7 +468,7 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
     return showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Row(children: [Icon(Icons.military_tech, color: AppColors.spot), SizedBox(width: 8), Text('¡Nuevo logro!')]),
+        title: Row(children: [Icon(Icons.military_tech, color: context.palette.accent), const SizedBox(width: 8), const Text('¡Nuevo logro!')]),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -484,7 +484,7 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
     return showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Row(children: [Icon(Icons.emoji_events, color: AppColors.spot), SizedBox(width: 8), Text('¡Nuevo récord!')]),
+        title: Row(children: [Icon(Icons.emoji_events, color: context.palette.accent), const SizedBox(width: 8), const Text('¡Nuevo récord!')]),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,

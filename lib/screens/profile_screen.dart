@@ -25,6 +25,7 @@ import '../widgets/health_card.dart';
 import '../widgets/music_card.dart';
 import '../widgets/strava_card.dart';
 import '../widgets/theme_mode_picker.dart';
+import '../widgets/visual_theme_picker.dart';
 import 'change_password_screen.dart';
 import 'delete_account_screen.dart';
 import 'friends_screen.dart';
@@ -376,7 +377,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Tema', style: TextStyle(fontWeight: FontWeight.bold)),
+                  const Text('Tema visual', style: TextStyle(fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 12),
+                  VisualThemePicker(
+                    selected: context.watch<ThemeProvider>().visualTheme,
+                    onChanged: (theme) => context.read<ThemeProvider>().setVisual(theme),
+                  ),
+                  const SizedBox(height: 16),
+                  const Text('Modo', style: TextStyle(fontWeight: FontWeight.bold)),
                   const SizedBox(height: 12),
                   ThemeModePicker(
                     selected: context.watch<ThemeProvider>().mode,

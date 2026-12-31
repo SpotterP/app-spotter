@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../theme/app_colors.dart';
+import '../theme/app_palette.dart';
 import '../utils/meal_math.dart';
 import 'health_buffer_bar.dart';
 import 'odometer_text.dart';
@@ -17,11 +17,12 @@ class MacrosCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = context.palette;
     final dark = theme.brightness == Brightness.dark;
-    // Tres tonos del amarillo de Spotter, del más fuerte al más suave, como en la web
+    // Tres tonos del acento del tema, del más fuerte al más suave, como en la web
     final colors = dark
-        ? [AppColors.spot, AppColors.darkFigureIntensity[2], AppColors.darkFigureIntensity[1]]
-        : [AppColors.spot, AppColors.lightFigureIntensity[2], AppColors.lightFigureIntensity[3]];
+        ? [palette.accent, palette.figureIntensity[2], palette.figureIntensity[1]]
+        : [palette.accent, palette.figureIntensity[2], palette.figureIntensity[3]];
     final rows = [
       ('Proteína', macros.protein, colors[0]),
       ('Hidratos', macros.carbs, colors[1]),

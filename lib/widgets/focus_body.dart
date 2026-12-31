@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/training.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_palette.dart';
 import 'current_exercise_card.dart';
 import 'chrome_card.dart';
 
@@ -14,14 +14,15 @@ class SetDot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final accent = context.palette.accent;
 
     return Container(
       width: 14,
       height: 14,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: done ? AppColors.spot : Colors.transparent,
-        border: Border.all(color: done ? AppColors.spot : scheme.outline),
+        color: done ? accent : Colors.transparent,
+        border: Border.all(color: done ? accent : scheme.outline),
       ),
     );
   }

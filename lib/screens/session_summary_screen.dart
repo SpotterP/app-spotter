@@ -5,7 +5,7 @@ import '../models/period_muscles.dart';
 import '../models/soreness.dart';
 import '../models/training.dart';
 import '../services/usage_tracker.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
 import '../widgets/chrome_card.dart';
 import '../widgets/chrome_scaffold.dart';
@@ -173,7 +173,7 @@ class _SessionSummaryScreenState extends State<SessionSummaryScreen> {
               itemCount: 5,
               itemSize: 36,
               glow: false,
-              itemBuilder: (_, __) => const Icon(Icons.star, color: AppColors.spot),
+              itemBuilder: (_, __) => Icon(Icons.star, color: context.palette.accent),
               onRatingUpdate: (value) => setState(() => _rating = value.round()),
             ),
           ),
@@ -233,15 +233,16 @@ class _SessionSummaryScreenState extends State<SessionSummaryScreen> {
   // les pasa un brillo metálico único. Con "menos movimiento" salen quietas y sin brillo.
   Widget _highlightCard(BuildContext context, {required IconData icon, required String title, required String subtitle}) {
     final scheme = Theme.of(context).colorScheme;
+    final palette = context.palette;
     final reduced = MediaQuery.disableAnimationsOf(context);
 
-    // El récord va en la chapa Cromo, con un tinte suave y el borde amarillo: es lo destacado
+    // El récord va en la chapa del tema, con un tinte suave y el borde del acento: es lo destacado
     final card = ChromeCard(
       radius: 14,
-      tint: AppColors.spot.withValues(alpha: 0.06),
-      borderColor: AppColors.spot.withValues(alpha: 0.55),
+      tint: palette.accent.withValues(alpha: 0.06),
+      borderColor: palette.accent.withValues(alpha: 0.55),
       child: ListTile(
-        leading: Icon(icon, color: AppColors.spot),
+        leading: Icon(icon, color: palette.accent),
         title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
         subtitle: Text(subtitle, style: TextStyle(color: scheme.onSurfaceVariant)),
       ),

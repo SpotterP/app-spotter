@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../theme/app_colors.dart';
+import '../theme/app_palette.dart';
 
 /// Tactile 3-option visual theme picker (Sistema / Claro / Oscuro) with
 /// mini-UI surface previews, Spotter yellow active highlight, >=48dp touch
@@ -64,6 +64,7 @@ class _ThemeOptionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final palette = context.palette;
     final radius = BorderRadius.circular(12);
 
     return Semantics(
@@ -88,7 +89,7 @@ class _ThemeOptionCard extends StatelessWidget {
                   : scheme.surfaceContainer,
               borderRadius: radius,
               border: Border.all(
-                color: isSelected ? AppColors.spot : scheme.outlineVariant,
+                color: isSelected ? palette.accent : scheme.outlineVariant,
                 width: isSelected ? 2 : 1,
               ),
             ),
@@ -105,8 +106,8 @@ class _ThemeOptionCard extends StatelessWidget {
                       Container(
                         width: 7,
                         height: 7,
-                        decoration: const BoxDecoration(
-                          color: AppColors.spot,
+                        decoration: BoxDecoration(
+                          color: palette.accent,
                           shape: BoxShape.circle,
                         ),
                       ),
@@ -147,6 +148,9 @@ class _MiniThemePreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final borderColor = Theme.of(context).colorScheme.outlineVariant;
+    final palette = context.palette;
+    final light = palette.brightness == Brightness.light ? palette : palette.oppositeBrightness;
+    final dark = palette.brightness == Brightness.dark ? palette : palette.oppositeBrightness;
 
     return AspectRatio(
       aspectRatio: 1.55,
@@ -159,34 +163,38 @@ class _MiniThemePreview extends StatelessWidget {
           ),
           child: switch (mode) {
             ThemeMode.light => _surface(
-                bg: AppColors.lightBg,
-                card: AppColors.lightSurface,
-                ink: AppColors.lightInk.withValues(alpha: 0.7),
-                muted: AppColors.lightBorder,
+                bg: light.bg,
+                card: light.surface,
+                ink: light.ink.withValues(alpha: 0.7),
+                muted: light.border,
+                accent: light.accent,
               ),
             ThemeMode.dark => _surface(
-                bg: AppColors.darkBg,
-                card: AppColors.darkSurfaceRaised,
-                ink: AppColors.darkInk.withValues(alpha: 0.8),
-                muted: AppColors.darkBorder,
+                bg: dark.bg,
+                card: dark.surfaceRaised,
+                ink: dark.ink.withValues(alpha: 0.8),
+                muted: dark.border,
+                accent: dark.accent,
               ),
             ThemeMode.system => Row(
                 children: [
                   Expanded(
                     child: _surface(
-                      bg: AppColors.lightBg,
-                      card: AppColors.lightSurface,
-                      ink: AppColors.lightInk.withValues(alpha: 0.7),
-                      muted: AppColors.lightBorder,
+                      bg: light.bg,
+                      card: light.surface,
+                      ink: light.ink.withValues(alpha: 0.7),
+                      muted: light.border,
+                      accent: light.accent,
                       half: true,
                     ),
                   ),
                   Expanded(
                     child: _surface(
-                      bg: AppColors.darkBg,
-                      card: AppColors.darkSurfaceRaised,
-                      ink: AppColors.darkInk.withValues(alpha: 0.8),
-                      muted: AppColors.darkBorder,
+                      bg: dark.bg,
+                      card: dark.surfaceRaised,
+                      ink: dark.ink.withValues(alpha: 0.8),
+                      muted: dark.border,
+                      accent: dark.accent,
                       half: true,
                     ),
                   ),
@@ -203,6 +211,7 @@ class _MiniThemePreview extends StatelessWidget {
     required Color card,
     required Color ink,
     required Color muted,
+    required Color accent,
     bool half = false,
   }) {
     return ColoredBox(
@@ -227,7 +236,7 @@ class _MiniThemePreview extends StatelessWidget {
                   width: half ? 6 : 10,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: AppColors.spot,
+                    color: accent,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),

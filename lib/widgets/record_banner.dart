@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/progress.dart';
 import '../models/training.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_palette.dart';
 
 // El récord de este entrenamiento frente a la última vez: la serie de más peso (a igualdad, más repeticiones)
 // que supera el mejor peso de la última vez del mismo ejercicio. Es un aviso al momento: el récord de verdad
@@ -83,7 +83,8 @@ class _RecordBannerState extends State<RecordBanner> with SingleTickerProviderSt
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
+    final palette = context.palette;
+    final dark = palette.brightness == Brightness.dark;
     final text = Theme.of(context).colorScheme.onSurface;
 
     return SlideTransition(
@@ -98,15 +99,15 @@ class _RecordBannerState extends State<RecordBanner> with SingleTickerProviderSt
           padding: const EdgeInsets.only(left: 14),
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
-            color: dark ? AppColors.darkSpotTint : AppColors.spot.withValues(alpha: 0.18),
-            border: Border.all(color: AppColors.spot.withValues(alpha: 0.5)),
+            color: dark ? palette.accentTint : palette.accent.withValues(alpha: 0.18),
+            border: Border.all(color: palette.accent.withValues(alpha: 0.5)),
             borderRadius: BorderRadius.circular(14),
           ),
           child: CustomPaint(
-            foregroundPainter: _GoldShimmerPainter(progress: _shimmer),
+            foregroundPainter: _GoldShimmerPainter(progress: _shimmer, color: palette.accent),
             child: Row(
               children: [
-                const Icon(Icons.military_tech, color: AppColors.spot),
+                Icon(Icons.military_tech, color: palette.accent),
                 const SizedBox(width: 10),
                 Expanded(child: Text(RecordBanner.textFor(widget.record), style: TextStyle(fontWeight: FontWeight.w600, color: text))),
                 IconButton(icon: const Icon(Icons.close, size: 20), tooltip: 'Cerrar aviso', onPressed: widget.onClose),
@@ -123,9 +124,10 @@ class _RecordBannerState extends State<RecordBanner> with SingleTickerProviderSt
 // al acabar la animación no queda nada que pintar ni que refrescar.
 class _GoldShimmerPainter extends CustomPainter {
   final Animation<double> progress;
+  final Color color;
 
   // Se repinta con la animación, sin reconstruir widgets
-  _GoldShimmerPainter({required this.progress}) : super(repaint: progress);
+  _GoldShimmerPainter({required this.progress, required this.color}) : super(repaint: progress);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -152,7 +154,7 @@ class _GoldShimmerPainter extends CustomPainter {
           end: Alignment.centerRight,
           colors: [
             Colors.white.withValues(alpha: 0),
-            AppColors.spot.withValues(alpha: 0.55),
+            color.withValues(alpha: 0.55),
             Colors.white.withValues(alpha: 0.75),
             Colors.white.withValues(alpha: 0),
           ],
@@ -162,5 +164,5 @@ class _GoldShimmerPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_GoldShimmerPainter old) => old.progress != progress;
+  bool shouldRepaint(_GoldShimmerPainter old) => old.progress != progress || old.color != color;
 }
