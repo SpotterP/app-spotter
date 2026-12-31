@@ -117,8 +117,7 @@ void main() {
 
       await tickSet(tester, weight: '60');
 
-      await tester.tap(find.text('Finalizar'));
-      await tester.pumpAndSettle();
+      await finishSession(tester);
       await tester.tap(find.text('Guardar entreno'));
       await tester.pumpAndSettle();
       // Al venir de una rutina se pregunta qué hacer con ella: estos tests la mantienen

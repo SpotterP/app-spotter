@@ -3,45 +3,44 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../models/achievements.dart';
 import '../models/pending_session.dart';
 import '../models/progress.dart';
-import '../models/readiness.dart';
 import '../models/music.dart';
 import '../models/training.dart';
 import '../models/training_draft.dart';
 import '../models/workout.dart';
 import '../providers/auth_provider.dart';
 import '../services/health_sync_service.dart';
-import '../services/home_widget_service.dart';
 import '../services/music_service.dart';
 import '../services/http_client.dart';
 import '../services/pending_session_store.dart';
 import '../services/rest_timer.dart';
 import '../services/training_draft_store.dart';
 import '../services/usage_tracker.dart';
-import '../services/workout_lock_screen.dart';
 import '../services/workout_service.dart';
-import '../theme/app_palette.dart';
-import '../widgets/elapsed_time.dart';
-import '../widgets/current_exercise_card.dart';
 import '../widgets/chrome_scaffold.dart';
-import '../widgets/focus_body.dart';
-import '../widgets/numeric_keypad.dart';
+import '../widgets/exercise_media.dart';
+import '../widgets/kit/kit.dart';
 import '../widgets/readiness_card.dart';
 import '../widgets/record_banner.dart';
-import '../widgets/rest_timer_panel.dart';
-import '../widgets/session_muscles_card.dart';
+import '../widgets/session/saved_dialogs.dart';
+import '../widgets/session/session_actions.dart';
+import '../widgets/session/session_body.dart';
+import '../widgets/session/session_console.dart';
+import '../widgets/session/session_controller.dart';
+import '../widgets/session/session_header.dart';
+import '../widgets/session/session_rows.dart';
+import '../widgets/session/session_sheets.dart';
+import '../widgets/session/set_rows.dart';
 import '../widgets/session_progress_header.dart';
+import '../widgets/set_table.dart';
 import 'exercise_picker_screen.dart';
 import 'session_summary_screen.dart';
-import '../widgets/chrome_card.dart';
 
 // Entrenamiento en curso. Si recibe una rutina, enseña sus ejercicios en orden con las series y
 // repeticiones previstas. Si no (workout null), empieza vacío y se van añadiendo ejercicios.
-// En cada ejercicio se apuntan las series hechas. Arriba se ve cómo va (series hechas, el ejercicio que toca
-// y lo que queda), cada ejercicio dice si está hecho, si toca o si está pendiente, y debajo la figura del
-// cuerpo se va coloreando con los músculos trabajados. Al finalizar se guarda (POST /users/me/sessions).
+// Se ve un ejercicio cada vez: arriba los tramos de todo el entreno, en medio sus series y abajo el
+// panel de la serie que toca (o el descanso). Al finalizar se guarda (POST /users/me/sessions).
 // Mientras se entrena, lo apuntado se guarda en el móvil: si se cierra la app o falla el guardado, se puede
 // continuar después con un borrador (draft). Se borra al guardar el entrenamiento o al descartarlo.
 class TrainingSessionScreen extends StatefulWidget {
@@ -65,55 +64,25 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
   String? get _workoutId => widget.draft != null ? widget.draft!.workoutId : widget.workout?.id;
   String? get _workoutName => widget.draft != null ? widget.draft!.workoutName : widget.workout?.name;
 
-  // Ejercicios del entrenamiento, en orden
-  late final List<ActiveExercise> _exercises;
+  // Los ejercicios, la serie que toca, el descanso y el teclado
+  late final SessionController _session;
+  List<ActiveExercise> get _exercises => _session.exercises;
 
   bool _saving = false;
-
-  // Modo enfoque: solo el ejercicio que toca, sus series, el descanso y el siguiente. La rutina completa
-  // vuelve a un toque, con las series ya apuntadas intactas
-  bool _focus = false;
   // El servicio de Health Connect / Apple Salud: envía el entreno si la persona lo tiene conectado
   late final HealthSyncService _health = widget.healthService ?? HealthSyncService();
-
-  // Temporizador de descanso entre series. Vive mientras dura el entrenamiento, también minimizado
-  late final RestTimer _restTimer;
   // true al salir con el entreno a medias: el temporizador no se para
   bool _minimized = false;
-  // Lo último que se publicó en la pantalla de bloqueo, para no repetirlo con cada tick del descanso
-  WorkoutLockState? _lockState;
-  // true al guardar o descartar: ya no se publica nada más en la pantalla de bloqueo
-  bool _lockCleared = false;
-  // Casilla activa del teclado numérico propio (null cuando está oculto)
-  NumericKeypadTarget? _keypad;
+  // Para saber cuánto ocupa el panel y poner los avisos por encima
+  final GlobalKey _consoleKey = GlobalKey();
 
   // Lo que hizo la última vez en cada ejercicio de la rutina (la clave es el id del ejercicio)
   final Map<String, List<SessionSet>> _lastTime = {};
-  // Última altura anotada para la máquina de cada ejercicio
-  final Map<String, double> _lastHeight = {};
 
   // La playlist elegida para hoy, si hay cuenta de música conectada. Si no, es null y no se enseña nada
   MusicPlaylist? _playlist;
   // true si hay cuenta de música conectada: al guardar se pedirán las canciones del entreno
   bool _musicConnected = false;
-
-  // Sube cada vez que se aplica el ajuste de la readiness: cambia las claves de las tarjetas para que
-  // las tablas se vuelvan a montar con las series previstas nuevas
-  int _planVersion = 0;
-
-  // Aplica la propuesta de la readiness (bajar o subir una serie en cada ejercicio con series previstas).
-  // Lo ya apuntado no se toca
-  void _applyReadiness(String recommendation) {
-    setState(() {
-      for (final e in _exercises) {
-        e.plannedSets = adjustedPlannedSets(e.plannedSets, recommendation);
-        e.tableRows = null;
-      }
-      _planVersion++;
-    });
-    _saveDraft();
-    _publishLock();
-  }
 
   // El aviso de récord que se ha cerrado (su texto): no vuelve a salir hasta que cambie el récord
   String? _closedRecord;
@@ -125,63 +94,22 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
     // Con borrador se continúa uno que ya se había apuntado como empezado
     if (widget.draft == null) UsageTracker.instance.workoutStarted();
     final kept = widget.draft == null ? null : TrainingDraftStore.takeRestTimer();
-    _restTimer = kept ?? (RestTimer()..load());
-    // Con borrador, partimos de lo que había apuntado. Con rutina, de sus ejercicios y de lo que tenía previsto en cada uno
-    _exercises = widget.draft != null
-        ? widget.draft!.exercises
-        : (widget.workout?.exercises ?? []).map((e) => ActiveExercise(exercise: e.exercise, plannedSets: e.sets, plannedReps: e.reps, supersetGroup: e.supersetGroup)).toList();
+    _session = SessionController(
+      // Con borrador, partimos de lo que había apuntado. Con rutina, de sus ejercicios y de lo que tenía previsto en cada uno
+      exercises: widget.draft != null
+          ? widget.draft!.exercises
+          : (widget.workout?.exercises ?? []).map((e) => ActiveExercise(exercise: e.exercise, plannedSets: e.sets, plannedReps: e.reps, supersetGroup: e.supersetGroup)).toList(),
+      restTimer: kept ?? (RestTimer()..load()),
+      saveDraft: _saveDraft,
+      workout: widget.workout,
+      routineName: _workoutName,
+    )..addListener(_repaint);
     _loadLastTime();
     _loadMusic();
-    // El descanso avisa cada 250 ms: solo se publica en la pantalla de bloqueo si cambia de verdad algo
-    _restTimer.addListener(_onRestTimerChanged);
-    _publishLock();
   }
 
-  // Cambia el descanso: se vuelve a calcular lo que se enseña en la pantalla de bloqueo
-  void _onRestTimerChanged() => _publishLock();
-
-  // Publica el ejercicio, la serie y el descanso en la pantalla de bloqueo (o lo quita si no hay ejercicios)
-  void _publishLock() {
-    if (_lockCleared) return;
-
-    final state = buildWorkoutLockState(
-      exercises: _exercises,
-      routineName: _workoutName,
-      restState: _restTimer.state,
-      restEndsAt: _restTimer.endsAt,
-      restTotal: _restTimer.duration,
-      restRemaining: _restTimer.remaining,
-    );
-
-    if (state == null) {
-      if (_lockState == null) return;
-      _lockState = null;
-      unawaited(WorkoutLockScreen.clear());
-      unawaited(HomeWidgetService.clear());
-      return;
-    }
-    if (state == _lockState) return;
-    _lockState = state;
-    unawaited(WorkoutLockScreen.show(state));
-    // El widget de la pantalla de inicio enseña el mismo entreno en curso
-    unawaited(HomeWidgetService.publishWorkout(state));
-  }
-
-  // Al guardar o descartar el entreno se quita de la pantalla de bloqueo y el widget de inicio
-  // vuelve a la rutina de hoy (la del entreno si venía de una rutina; al volver a Entrenar se refresca)
-  void _clearLock() {
-    _lockState = null;
-    _lockCleared = true;
-    unawaited(WorkoutLockScreen.clear());
-    unawaited(_publishHomePlanned());
-  }
-
-  // El widget de inicio vuelve a planned: con la rutina del entreno (si venía de una), o con su nombre
-  // si se continúa un borrador; sin ninguno, planned sin rutina
-  Future<void> _publishHomePlanned() async {
-    final workout = widget.workout;
-    if (workout != null) return HomeWidgetService.publishPlanned(workout);
-    await HomeWidgetService.publish(HomeWidgetState.planned(routineName: _workoutName));
+  void _repaint() {
+    if (mounted) setState(() {});
   }
 
   // Pide si hay cuenta de música conectada y su playlist del entreno (GET /users/me/music).
@@ -227,44 +155,123 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
     }
     if (!mounted) return;
 
-    setState(() {
-      // Vienen de la más nueva a la más antigua: la primera vez que sale un ejercicio es su última vez
-      for (final session in sessions) {
-        for (final item in session.exercises) {
-          if (item.id.isNotEmpty && item.sets.isNotEmpty) _lastTime.putIfAbsent(item.id, () => item.sets);
-          if (item.id.isNotEmpty && item.height != null) _lastHeight.putIfAbsent(item.id, () => item.height!);
-        }
+    // Vienen de la más nueva a la más antigua: la primera vez que sale un ejercicio es su última vez
+    for (final session in sessions) {
+      for (final item in session.exercises) {
+        if (item.id.isNotEmpty && item.sets.isNotEmpty) _lastTime.putIfAbsent(item.id, () => item.sets);
+        if (item.id.isNotEmpty && item.height != null) _session.lastHeight.putIfAbsent(item.id, () => item.height!);
       }
-    });
+    }
+    _session.setLastTime(_lastTime);
   }
 
   @override
   void dispose() {
-    _restTimer.removeListener(_onRestTimerChanged);
+    _session.removeListener(_repaint);
     if (_minimized) {
-      TrainingDraftStore.keepRestTimer(_restTimer);
+      TrainingDraftStore.keepRestTimer(_session.restTimer);
     } else {
-      _restTimer.dispose();
+      _session.restTimer.dispose();
     }
+    _session.dispose();
     super.dispose();
   }
 
-  // Al marcar una serie, se cierra el teclado para dejar el temporizador visible y el descanso arranca solo
-  // (si Marta lo tiene activado). También se repinta la pantalla para que el resumen y la figura cuenten la serie
-  void _onSetAdded(ActiveExercise exercise) {
-    FocusManager.instance.primaryFocus?.unfocus();
-    setState(() => _keypad = null);
-    _saveDraft();
-    // En una superserie no se descansa hasta cerrar la vuelta
-    if (_restTimer.autoStart && TrainingProgress(_exercises).restsAfter(exercise)) _restTimer.start(_restTimer.timeFor(exercise.exercise.id));
-    _publishLock();
+  // Un aviso corto por encima del panel
+  void _notice(String message, {VoidCallback? onUndo}) {
+    showNotice(context, message, onUndo: onUndo, bottom: (_consoleKey.currentContext?.size?.height ?? 0) + 12);
   }
 
-  // Al desmarcar, corregir o quitar una serie solo se repinta (el temporizador no arranca)
-  void _onSetRemoved() {
-    setState(() {});
-    _saveDraft();
-    _publishLock();
+  // Marca la serie y lleva la lista hasta la siguiente
+  void _done(SetPlace place) {
+    if (!_session.mark(place)) {
+      _notice('Escribe las repeticiones (1 o más) y el peso en kg (0 o más)');
+      return;
+    }
+    _showTarget();
+  }
+
+  void _toggle(SetRows rows, int index) {
+    if (rows.rows[index].done) return _session.unmark(rows, index);
+    _done((rows: rows, index: index));
+  }
+
+  // Lleva la lista hasta la serie que toca, si no se ve
+  void _showTarget() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final target = mounted ? _session.target : null;
+      final row = target == null ? null : SetTable.rowKey(target.rows.rows[target.index]).currentContext;
+      if (row == null) return;
+      Scrollable.ensureVisible(
+        row,
+        duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 250),
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      );
+    });
+  }
+
+  Future<void> _openSet(SetRows rows, int index) => openSetSheet(context, _session, rows, index, onDelete: () => _delete(rows, index));
+
+  // Borra una serie, con «Deshacer». Sin series, el ejercicio también se va
+  void _delete(SetRows rows, int index) {
+    if (index < 0) return;
+    if (rows.rows.length == 1) return _removeExercise(rows.exercise);
+
+    final undo = _session.removeSet(rows, index);
+    _notice('Serie ${index + 1} borrada', onUndo: () {
+      if (mounted && !_saving) undo();
+    });
+  }
+
+  void _removeExercise(ActiveExercise exercise) {
+    final undo = _session.removeExercise(exercise);
+    _notice('${exercise.exercise.displayName()}, quitado', onUndo: () {
+      if (mounted && !_saving) undo();
+    });
+  }
+
+  Future<void> _openOptions(ActiveExercise exercise) async {
+    _session.hideKeypad();
+    final option = await showOptionsSheet(
+      context,
+      exercise: exercise,
+      timer: _session.restTimer,
+      lastHeight: _session.lastHeight[exercise.exercise.id],
+      onHeight: _session.changed,
+    );
+    if (!mounted || option == null) return;
+
+    switch (option) {
+      case ExerciseOption.howTo:
+        showExerciseMediaSheet(context, exercise);
+      case ExerciseOption.add:
+        await _addExercise();
+      case ExerciseOption.remove:
+        _removeExercise(exercise);
+    }
+  }
+
+  // La rutina completa en una hoja
+  Future<void> _openList() async {
+    _session.hideKeypad();
+    final chosen = await showExercisesSheet(context, name: _workoutName ?? 'Entrenamiento libre', exercises: _exercises, rows: _session.rows);
+    if (!mounted || chosen == null) return;
+    if (chosen.add) return _addExercise();
+    _session.select(chosen.exercise!);
+  }
+
+  // «Acabar»: con todo hecho se va directo al resumen; si no, se pregunta antes
+  Future<void> _askFinish() async {
+    _session.hideKeypad();
+    final all = _session.allRows;
+    final total = all.fold(0, (sum, rows) => sum + rows.rows.length);
+    final done = all.fold(0, (sum, rows) => sum + rows.doneCount);
+    if (done > 0 && done == total) return _finish();
+
+    final choice = await showFinishSheet(context, done: done, total: total);
+    if (!mounted) return;
+    if (choice == FinishChoice.finish) await _finish();
+    if (choice == FinishChoice.discard) await _cancel();
   }
 
   // Guarda en el móvil lo que lleva el entrenamiento, para no perderlo. Sin sesión no hay a nombre de quién guardarlo
@@ -285,26 +292,12 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
 
   // Abre el selector de ejercicios y añade el elegido al final del entrenamiento
   Future<void> _addExercise() async {
+    _session.hideKeypad();
     final chosen = await Navigator.of(context).push<Exercise>(
       MaterialPageRoute(builder: (_) => ExercisePickerScreen(selectedIds: _exercises.map((e) => e.exercise.id).toSet())),
     );
 
-    if (chosen != null) {
-      setState(() => _exercises.add(ActiveExercise(exercise: chosen)));
-      _saveDraft();
-      _publishLock();
-    }
-  }
-
-  // Quita un ejercicio del entrenamiento en curso sin perder los demás ni cerrar el entreno
-  void _removeExercise(ActiveExercise exercise) {
-    FocusManager.instance.primaryFocus?.unfocus();
-    setState(() {
-      _exercises.remove(exercise);
-      _keypad = null;
-    });
-    _saveDraft();
-    _publishLock();
+    if (chosen != null) _session.addExercise(chosen);
   }
 
   // Pide confirmación y, si el usuario acepta, descarta el entrenamiento y vuelve atrás
@@ -327,7 +320,7 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
     if (confirmed == true) {
       UsageTracker.instance.workoutDiscarded();
       await TrainingDraftStore.clear();
-      _clearLock();
+      _session.clearLock();
       if (mounted) Navigator.of(context).pop();
     }
   }
@@ -402,7 +395,7 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
         // Cuenta como terminado ahora: cuando se suba no se vuelve a apuntar
         UsageTracker.instance.workoutFinished();
         await TrainingDraftStore.clear();
-        _clearLock();
+        _session.clearLock();
         messenger.showSnackBar(const SnackBar(content: Text('Sin conexión: el entrenamiento queda guardado y se subirá cuando vuelva la red')));
         if (mounted) Navigator.of(context).pop();
         return;
@@ -416,7 +409,7 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
     UsageTracker.instance.workoutFinished();
     // Ya está en el servidor: el borrador sobra y la pantalla de bloqueo también
     await TrainingDraftStore.clear();
-    _clearLock();
+    _session.clearLock();
     // Se envía a la app de salud sin esperar: si falla allí, el entreno ya está guardado en Spotter
     unawaited(_sendToHealth(finishedAt));
     // Con música conectada se piden las canciones del entreno en segundo plano (si falla, no pasa nada)
@@ -429,7 +422,7 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
     final workoutId = _workoutId;
     if (workoutId != null && mounted) {
       final workoutName = _workoutName ?? workoutId;
-      final update = await _askUpdateRoutine(workoutName);
+      final update = await askUpdateRoutine(context, workoutName);
       if (update == true) {
         try {
           await WorkoutService.updateMyWorkoutFromSession(auth, id: workoutId, name: workoutName, exercises: _exercises);
@@ -441,221 +434,96 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
       }
     }
 
-    if (saved.records.isNotEmpty && mounted) await _showRecords(saved.records);
-    if (saved.achievements.isNotEmpty && mounted) await _showAchievements(saved.achievements);
+    if (saved.records.isNotEmpty && mounted) await showRecords(context, saved.records);
+    if (saved.achievements.isNotEmpty && mounted) await showAchievements(context, saved.achievements);
     if (mounted) Navigator.of(context).pop();
-  }
-
-  // Pregunta qué hacer con la rutina de la que venía el entreno: mantenerla como estaba o dejarla
-  // con los ejercicios que se hicieron hoy. true: guardarlos; false o cerrar sin elegir: mantenerla
-  Future<bool?> _askUpdateRoutine(String workoutName) {
-    return showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Row(children: [Icon(Icons.fitness_center, color: dialogContext.palette.accent), const SizedBox(width: 8), const Text('¿Y la rutina?')]),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('El entrenamiento ya está guardado. ¿Quieres que «$workoutName» se quede con los ejercicios que hiciste hoy?'),
-            const SizedBox(height: 16),
-            FilledButton(onPressed: () => Navigator.of(dialogContext).pop(true), child: const Text('Guardar los ejercicios que hice en la rutina')),
-            const SizedBox(height: 8),
-            TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: const Text('Mantener la rutina original')),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // Avisa de los logros de peso que ha conseguido: el ejercicio y el peso del hito
-  Future<void> _showAchievements(List<NewAchievement> achievements) {
-    return showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Row(children: [Icon(Icons.military_tech, color: context.palette.accent), const SizedBox(width: 8), const Text('¡Nuevo logro!')]),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [for (final a in achievements) Text('${formatWeight(a.weight)} kg en ${a.name}')],
-        ),
-        actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Genial'))],
-      ),
-    );
-  }
-
-  // Avisa de los récords que ha batido: el ejercicio y la serie
-  Future<void> _showRecords(List<NewRecord> records) {
-    return showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Row(children: [Icon(Icons.emoji_events, color: context.palette.accent), const SizedBox(width: 8), const Text('¡Nuevo récord!')]),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [for (final r in records) Text('${r.name}: ${r.reps} x ${formatWeight(r.weight)} kg')],
-        ),
-        actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Genial'))],
-      ),
-    );
-  }
-
-  // Lo que necesita la tabla de un ejercicio: lo de la última vez y qué hacer al apuntar series o quitar el ejercicio
-  ExerciseTableData _tableData(ActiveExercise exercise) => ExerciseTableData(
-        lastSets: _lastTime[exercise.exercise.id],
-        lastHeight: _lastHeight[exercise.exercise.id],
-        onSetDone: () => _onSetAdded(exercise),
-        onChanged: _onSetRemoved,
-        restTimer: _restTimer,
-        onKeypadTarget: (target) => setState(() => _keypad = target),
-        onRemove: () => _removeExercise(exercise),
-      );
-
-  // Las tarjetas de los ejercicios en orden. Los de una misma superserie seguidos van juntos en una sola tarjeta
-  List<Widget> _items(TrainingProgress progress, ActiveExercise? current) {
-    final items = <Widget>[];
-    var i = 0;
-
-    while (i < _exercises.length) {
-      final exercise = _exercises[i];
-      final group = exercise.supersetGroup;
-      var end = i + 1;
-      while (group != null && end < _exercises.length && _exercises[end].supersetGroup == group) {
-        end++;
-      }
-
-      if (group != null && end - i > 1) {
-        items.add(SupersetGroupCard(key: ValueKey('group-$group-${exercise.exercise.id}-$_planVersion'), group: group, exercises: _exercises.sublist(i, end), current: current, dataFor: _tableData));
-      } else {
-        items.add(SessionExerciseItem(key: ValueKey('${exercise.exercise.id}-$_planVersion'), exercise: exercise, isCurrent: identical(exercise, current), data: _tableData(exercise)));
-      }
-      i = end;
-    }
-    return items;
   }
 
   @override
   Widget build(BuildContext context) {
-    final progress = TrainingProgress(_exercises);
-    final current = progress.current;
+    final viewed = _session.viewed;
+    final target = _session.target;
+    final shown = _session.typing ?? target;
     final record = sessionRecord(_exercises, _lastTime);
 
-    // canPop false: el botón de atrás del móvil minimiza, igual que la cruz
+    // canPop false: el botón de atrás del móvil minimiza, igual que la flecha
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _minimize();
       },
       child: ChromeScaffold(
-        // Arriba: minimizar, el nombre con el tiempo que lleva y Finalizar
-        appBar: AppBar(
-          leading: IconButton(icon: const Icon(Icons.keyboard_arrow_down), tooltip: 'Minimizar', onPressed: _minimize),
-          title: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(_workoutName ?? 'Entrenamiento libre', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-              // En un móvil estrecho el tiempo se encoge en vez de desbordarse
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Row(
-                  children: [
-                    const Icon(Icons.schedule, size: 12),
-                    const SizedBox(width: 4),
-                    ElapsedTime(since: _startedAt, style: const TextStyle(fontSize: 12)),
-                    const Text(' en curso', style: TextStyle(fontSize: 12)),
-                  ],
+        body: SafeArea(
+          bottom: false,
+          child: LayoutBuilder(
+            builder: (context, constraints) => Column(
+              children: [
+                SessionHeader(
+                  name: _workoutName ?? 'Entrenamiento libre',
+                  startedAt: _startedAt,
+                  saving: _saving,
+                  onMinimize: _minimize,
+                  onMusic: _playlist == null ? null : () => showMusicSheet(context, playlist: _playlist!, routineName: _workoutName),
+                  onList: _openList,
+                  onFinish: _askFinish,
                 ),
-              ),
-            ],
-          ),
-          actions: [
-            IconButton(
-              icon: Icon(_focus ? Icons.view_list_outlined : Icons.center_focus_strong),
-              tooltip: _focus ? 'Rutina completa' : 'Modo enfoque',
-              onPressed: () => setState(() => _focus = !_focus),
-            ),
-            Padding(
-              padding: const EdgeInsets.only(right: 12),
-              child: FilledButton(onPressed: _saving ? null : _finish, child: Text(_saving ? 'Guardando…' : 'Finalizar')),
-            ),
-          ],
-        ),
-        // Los ajustes del descanso van arriba; la cuenta atrás, fija abajo para tenerla a la vista
-        body: Column(
-          children: [
-            Expanded(
-              child: _focus
-                  ? SingleChildScrollView(
-                      padding: const EdgeInsets.all(16),
-                      child: FocusBody(
-                        progress: progress,
-                        dataFor: _tableData,
-                        onShowAll: () => setState(() => _focus = false),
-                        onFinish: _saving ? () {} : _finish,
-                      ),
-                    )
-                  : ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  // La playlist elegida para hoy, si hay música conectada y playlist
-                  if (_playlist != null) ...[
-                    _PlaylistCard(playlist: _playlist!),
-                    const SizedBox(height: 12),
-                  ],
-                  // La readiness solo al empezar un entrenamiento nuevo, no al continuar un borrador
-                  if (widget.draft == null)
-                    ReadinessCard(canAdjust: _exercises.any((e) => e.plannedSets != null), onApply: _applyReadiness, healthService: _health),
-                  // Sin ejercicios no hay nada que contar ni figura: solo el aviso
-                  if (_exercises.isEmpty) const Text('Entrenamiento vacío. Añade el primer ejercicio.') else SessionProgressHeader(progress: progress),
-                  if (record != null && RecordBanner.textFor(record) != _closedRecord)
-                    RecordBanner(record: record, onClose: () => setState(() => _closedRecord = RecordBanner.textFor(record))),
-                  RestTimerSettings(timer: _restTimer),
-                  ..._items(progress, current),
-                  if (_exercises.isNotEmpty) SessionMusclesCard(progress: progress),
-                  const SizedBox(height: 8),
-                  OutlinedButton.icon(onPressed: _addExercise, icon: const Icon(Icons.add), label: const Text('Añadir ejercicio')),
-                  const SizedBox(height: 16),
-                  TextButton(
-                    onPressed: _saving ? null : _cancel,
-                    child: Text('Descartar entrenamiento', style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                if (viewed != null)
+                  SessionProgressHeader(
+                    exercises: _session.allRows,
+                    current: _session.rows.of(viewed),
+                    target: target == null ? null : (target.rows, target.index),
+                    onSelect: (chosen) => _session.select(chosen.exercise),
                   ),
-                ],
-              ),
+                Expanded(
+                  key: const ValueKey('session-body'),
+                  child: SessionBody(
+                    session: _session,
+                    // La readiness solo al empezar un entrenamiento nuevo, no al continuar un borrador
+                    readiness: widget.draft != null
+                        ? null
+                        : ReadinessCard(canAdjust: _exercises.any((e) => e.plannedSets != null), onApply: _session.applyReadiness, healthService: _health),
+                    onOptions: _openOptions,
+                    onSet: _openSet,
+                    onToggle: _toggle,
+                    onDelete: _delete,
+                    onAddExercise: _addExercise,
+                  ),
+                ),
+                if (viewed != null)
+                  // En pantallas bajas el panel no se come las series: se desplaza por dentro
+                  ConstrainedBox(
+                    key: _consoleKey,
+                    constraints: BoxConstraints(maxHeight: constraints.maxHeight * 0.72),
+                    child: SingleChildScrollView(
+                      child: SessionConsole(
+                        timer: _session.restTimer,
+                        memory: _session.memory,
+                        viewed: viewed,
+                        target: shown,
+                        keypad: _session.keypad,
+                        editing: _session.editing,
+                        saving: _saving,
+                        lastHeight: _session.lastHeight[shown?.rows.exercise.exercise.id],
+                        banner: record == null || RecordBanner.textFor(record) == _closedRecord
+                            ? null
+                            : RecordBanner(record: record, onClose: () => setState(() => _closedRecord = RecordBanner.textFor(record))),
+                        onDone: _done,
+                        onChanged: (_) => _session.changed(),
+                        onEdit: _session.edit,
+                        onLoad: (place) => openLoadSheet(context, _session, place),
+                        onSet: (place) => _openSet(place.rows, place.index),
+                        onEditing: _session.setEditing,
+                        onHideKeypad: _session.hideKeypad,
+                        onAddSet: () => _session.addSet(_session.rows.of(viewed)),
+                        onAddExercise: _addExercise,
+                        onFinish: _finish,
+                      ),
+                    ),
+                  ),
+              ],
             ),
-            SafeArea(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  RestTimerPanel(timer: _restTimer),
-                  if (_keypad != null) NumericKeypad(target: _keypad!, onHide: () => setState(() => _keypad = null)),
-                ],
-              ),
-            ),
-          ],
+          ),
         ),
-      ),
-    );
-  }
-}
-
-
-// La playlist que va a sonar durante el entreno, arriba del todo si hay cuenta de música conectada
-class _PlaylistCard extends StatelessWidget {
-  final MusicPlaylist playlist;
-
-  const _PlaylistCard({required this.playlist});
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-
-    return ChromeCard(
-      margin: EdgeInsets.zero,
-      child: ListTile(
-        leading: Icon(Icons.music_note, color: scheme.primary),
-        title: Text(playlist.name),
-        subtitle: const Text('Playlist del entreno'),
       ),
     );
   }

@@ -1,48 +1,38 @@
+// ignore_for_file: deprecated_member_use
+
 import 'package:app_spotter/models/progress.dart';
 import 'package:app_spotter/models/training.dart';
 import 'package:app_spotter/models/workout.dart';
-import 'package:app_spotter/widgets/set_table.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'set_helpers.dart';
 
-// La tabla de series: Serie, Anterior, Kg, Reps y el tick
+// Las series del entreno: la lista (lo de hoy, lo de la última vez y el círculo) y el panel de la que toca
 void main() {
-  var done = 0;
-  var changed = 0;
-
-  setUp(() {
-    done = 0;
-    changed = 0;
-  });
+  useAvailableRestAlert();
 
   ActiveExercise squat({int? sets = 3, int? reps = 10}) =>
       ActiveExercise(exercise: Exercise(id: 'e1', name: 'Sentadilla'), plannedSets: sets, plannedReps: reps);
 
-  Future<void> open(WidgetTester tester, ActiveExercise exercise, {List<SessionSet>? last, double width = 360}) async {
-    tester.view.physicalSize = Size(width, 900);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
+  Future<void> open(WidgetTester tester, ActiveExercise exercise, {List<SessionSet>? last, double width = 360}) =>
+      openSession(tester, [exercise], last: last, size: Size(width, 900));
 
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(
-        body: ListView(
-          padding: const EdgeInsets.all(28),
-          children: [SetTable(exercise: exercise, lastSets: last, onSetDone: () => done++, onChanged: () => changed++)],
-        ),
-      ),
-    ));
+  // Escribe el peso de una serie desde su hoja (o en el panel, si es la que toca)
+  Future<void> typeWeight(WidgetTester tester, int row, String weight) async {
+    await openSetSheet(tester, row);
+    await tapShown(tester, find.bySemanticsLabel(RegExp('Escribir kilos')));
+    await tester.enterText(find.byKey(const ValueKey('kg')), weight);
+    await tester.pump();
   }
 
-  testWidgets('salen las columnas y una fila por cada serie prevista, sin desbordar en un móvil estrecho', (tester) async {
-    await open(tester, squat(sets: 4), last: [SessionSet(reps: 12, weight: 12.5)], width: 360);
+  testWidgets('sale una fila por cada serie prevista con lo de la última vez, sin desbordar en un móvil estrecho', (tester) async {
+    await open(tester, squat(sets: 4), last: [SessionSet(reps: 12, weight: 12.5)], width: 320);
 
-    for (final column in ['SERIE', 'ANTERIOR', 'KG', 'REPS']) {
-      expect(find.text(column), findsOneWidget);
-    }
+    expect(find.text('Hoy'), findsOneWidget);
+    expect(find.text('La última vez'), findsOneWidget);
     expect(find.byTooltip('Serie hecha'), findsNWidgets(4));
-    expect(find.text('12.5kg x 12'), findsOneWidget);
+    expect(find.text('12,5 × 12'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -50,8 +40,11 @@ void main() {
     final exercise = squat();
     await open(tester, exercise);
 
-    await tester.enterText(find.byKey(const ValueKey('kg')).at(0), '45');
-    await tester.enterText(find.byKey(const ValueKey('kg')).at(1), '50');
+    await typeWeight(tester, 1, '50');
+    await tester.enterText(find.byKey(const ValueKey('kg')), '50');
+    await tester.pump();
+    await tapShown(tester, find.byIcon(Icons.keyboard_arrow_down).last);
+    await tester.enterText(find.byKey(const ValueKey('kg')), '45');
     await tester.pump();
     expect(exercise.sets, isEmpty);
 
@@ -59,7 +52,7 @@ void main() {
 
     expect(exercise.sets.single.weight, 45);
     expect(exercise.sets.single.reps, 10);
-    expect(done, 1);
+    expect(find.text('Saltar'), findsOneWidget);
   });
 
   testWidgets('con las casillas vacías el tick apunta lo de la última vez', (tester) async {
@@ -90,7 +83,7 @@ void main() {
     await tickSet(tester);
 
     expect(exercise.sets, isEmpty);
-    expect(done, 0);
+    expect(find.text('Saltar'), findsNothing);
     expect(find.textContaining('Escribe las repeticiones'), findsOneWidget);
   });
 
@@ -98,13 +91,12 @@ void main() {
     final exercise = squat();
     await open(tester, exercise);
     await tickSet(tester, weight: '60');
+    await tapShown(tester, find.text('Saltar'));
 
-    await tester.enterText(find.byKey(const ValueKey('kg')).first, '62,5');
-    await tester.pump();
+    await typeWeight(tester, 0, '62,5');
 
     expect(exercise.sets.single.weight, 62.5);
-    expect(done, 1);
-    expect(changed, 1);
+    expect(find.text('Saltar'), findsNothing);
   });
 
   testWidgets('desmarcar quita la serie y deja lo escrito', (tester) async {
@@ -112,26 +104,74 @@ void main() {
     await open(tester, exercise);
     await tickSet(tester, weight: '60');
 
-    await tester.tap(find.byTooltip('Desmarcar serie'));
-    await tester.pump();
+    await tapShown(tester, find.byTooltip('Desmarcar serie'));
 
     expect(exercise.sets, isEmpty);
     expect(tableRows(tester).first, '60x10');
   });
 
-  testWidgets('Agregar serie pone otra fila y desde el número se puede quitar', (tester) async {
+  testWidgets('«Añadir serie» pone otra fila y desde su hoja se puede borrar', (tester) async {
     final exercise = squat(sets: 1);
     await open(tester, exercise);
     await tickSet(tester, weight: '60');
 
-    await tester.tap(find.text('Agregar serie'));
-    await tester.pump();
+    await tapShown(tester, find.text('Añadir serie'));
     expect(find.byTooltip('Opciones de la serie'), findsNWidgets(2));
 
-    await chooseInSetMenu(tester, 0, 'Quitar serie');
+    await chooseInSetMenu(tester, 0, 'Borrar esta serie');
 
     expect(find.byTooltip('Opciones de la serie'), findsOneWidget);
     expect(exercise.sets, isEmpty);
+  });
+
+  testWidgets('«Deshacer» devuelve la serie borrada como estaba y en su sitio', (tester) async {
+    final exercise = squat();
+    await open(tester, exercise);
+    await tickSet(tester, weight: '60');
+    await tickSet(tester, weight: '70');
+    await chooseInSetMenu(tester, 0, 'Borrar esta serie');
+    expect(exercise.sets.map((s) => s.weight), [70]);
+
+    await tapShown(tester, find.text('Deshacer'));
+
+    expect(exercise.sets.map((s) => s.weight), [60, 70]);
+    expect(find.byTooltip('Opciones de la serie'), findsNWidgets(3));
+  });
+
+  testWidgets('«Deshacer» conserva tipo y esfuerzo y vuelve a su ejercicio aunque se esté viendo otro', (tester) async {
+    final exercise = squat();
+    final other = ActiveExercise(exercise: Exercise(id: 'e2', name: 'Prensa'), plannedSets: 2, plannedReps: 10);
+    await openSession(tester, [exercise, other], size: const Size(360, 900));
+    await tickSet(tester, weight: '60');
+    await tickSet(tester, weight: '70');
+    await openSetSheet(tester, 0);
+    await tapShown(tester, inSheet('Calentamiento'));
+    await tapShown(tester, inSheet('7'));
+    await tapShown(tester, inSheet('Listo'));
+    await chooseInSetMenu(tester, 0, 'Borrar esta serie');
+    await showExercise(tester, 'Prensa');
+
+    await tapShown(tester, find.text('Deshacer'));
+
+    expect(
+      [for (final set in exercise.sets) (set.weight, set.reps, set.type, set.rpe)],
+      [(60, 10, 'WARMUP', 7), (70, 10, 'NORMAL', null)],
+    );
+    expect(exercise.plannedSets, 3);
+    expect(other.sets, isEmpty);
+    expect(other.plannedSets, 2);
+    expect(viewedExercise(tester), 'PRENSA');
+  });
+
+  testWidgets('deslizando una serie a la izquierda se borra', (tester) async {
+    final exercise = squat();
+    await open(tester, exercise);
+
+    await tester.drag(find.byTooltip('Opciones de la serie').at(1), const Offset(-320, 0));
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Opciones de la serie'), findsNWidgets(2));
+    expect(find.text('Serie 2 borrada'), findsOneWidget);
   });
 
   testWidgets('el calentamiento sale con una C y no gasta número', (tester) async {
@@ -152,16 +192,15 @@ void main() {
     expect(find.byTooltip('Serie hecha'), findsOneWidget);
   });
 
-  // Abre el menú de la serie y pulsa un RPE (o lo quita si ya estaba elegido)
+  // Abre la hoja de la serie y pulsa un esfuerzo (o lo quita si ya estaba elegido)
   Future<void> chooseRpe(WidgetTester tester, int row, int rpe) async {
-    await tester.tap(find.byTooltip('Opciones de la serie').at(row));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(ValueKey('rpe-$rpe')));
-    await tester.pumpAndSettle();
+    await openSetSheet(tester, row);
+    await tapShown(tester, find.byKey(ValueKey('rpe-$rpe')));
+    await tapShown(tester, inSheet('Listo'));
   }
 
   group('RPE', () {
-    testWidgets('con RPE 8 la serie se guarda con RPE 8 y se ve debajo del número', (tester) async {
+    testWidgets('con RPE 8 la serie se guarda con RPE 8 y se ve en su fila', (tester) async {
       final exercise = squat();
       await open(tester, exercise);
 
@@ -169,7 +208,7 @@ void main() {
       await tickSet(tester, weight: '60');
 
       expect(exercise.sets.single.rpe, 8);
-      expect(find.text('RPE 8'), findsOneWidget);
+      expect(find.text('Esfuerzo 8'), findsOneWidget);
     });
 
     testWidgets('sin elegir RPE la serie se guarda sin RPE', (tester) async {
@@ -179,7 +218,7 @@ void main() {
       await tickSet(tester, weight: '60');
 
       expect(exercise.sets.single.rpe, isNull);
-      expect(find.textContaining('RPE '), findsNothing);
+      expect(find.textContaining('Esfuerzo '), findsNothing);
     });
 
     testWidgets('en una serie ya hecha se puede cambiar el RPE y quitarlo', (tester) async {
@@ -195,8 +234,7 @@ void main() {
       // Pulsar el que ya está elegido lo quita
       await chooseRpe(tester, 0, 9);
       expect(exercise.sets.single.rpe, isNull);
-      expect(find.textContaining('RPE '), findsNothing);
-      expect(changed, 3);
+      expect(find.textContaining('Esfuerzo '), findsNothing);
     });
 
     testWidgets('cambiar el tipo de la serie no pierde el RPE', (tester) async {
@@ -218,11 +256,11 @@ void main() {
       await tickSet(tester, weight: '60');
       await tickSet(tester, weight: '60');
 
-      // Se quita la tabla (minimizar) y se vuelve a abrir con el mismo ejercicio
+      // Se quita la pantalla (minimizar) y se vuelve a abrir con el mismo ejercicio
       await tester.pumpWidget(const SizedBox());
       await open(tester, exercise);
 
-      expect(find.text('RPE 8'), findsOneWidget);
+      expect(find.text('Esfuerzo 8'), findsOneWidget);
       expect(exercise.sets.map((s) => s.rpe), [8, null]);
     });
   });

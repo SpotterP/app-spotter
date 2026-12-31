@@ -320,6 +320,7 @@ void main() {
         ..playlist = {'id': 'p1', 'name': 'Pierna del lunes'};
       await openTraining(tester, api);
 
+      await tapShown(tester, find.byTooltip('Música'));
       expect(find.text('Playlist del entreno'), findsOneWidget);
       expect(find.text('Pierna del lunes'), findsOneWidget);
     });
@@ -328,14 +329,14 @@ void main() {
       final api = FakeMusicApi()..connected = true;
       await openTraining(tester, api);
 
-      expect(find.text('Playlist del entreno'), findsNothing);
+      expect(find.byTooltip('Música'), findsNothing);
       expect(find.text('Pierna del lunes'), findsNothing);
     });
 
     testWidgets('sin cuenta de música conectada no se enseña nada', (tester) async {
       await openTraining(tester, FakeMusicApi());
 
-      expect(find.text('Playlist del entreno'), findsNothing);
+      expect(find.byTooltip('Música'), findsNothing);
     });
   });
 
@@ -412,8 +413,7 @@ void main() {
       await tester.pumpAndSettle();
 
       await tickSet(tester, weight: '60');
-      await tester.tap(find.text('Finalizar'));
-      await tester.pumpAndSettle();
+      await finishSession(tester);
       await tester.tap(find.text('Guardar entreno'));
       await tester.pumpAndSettle();
 

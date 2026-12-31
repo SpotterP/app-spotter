@@ -9,6 +9,7 @@ import 'package:app_spotter/screens/home_screen.dart';
 import 'package:app_spotter/screens/training_screen.dart';
 import 'package:app_spotter/services/training_draft_store.dart';
 import 'package:app_spotter/widgets/elapsed_time.dart';
+import 'package:app_spotter/widgets/session/session_header.dart';
 import 'package:app_spotter/theme/app_theme.dart';
 import 'package:app_spotter/widgets/training_bar.dart';
 import 'package:flutter/material.dart';
@@ -162,33 +163,38 @@ void main() {
 
     await expand(tester);
 
-    expect(find.descendant(of: find.byType(AppBar), matching: find.textContaining('5min')), findsOneWidget);
+    expect(find.descendant(of: find.byType(SessionHeader), matching: find.textContaining('5min')), findsOneWidget);
   });
 
   testWidgets('con la cruz se minimiza y al volver está igual, también lo escrito sin tick', (tester) async {
     await open(tester, saved: draft());
     await expand(tester);
-    await tester.enterText(find.byKey(const ValueKey('kg')).at(2), '70');
+    // Las casillas del panel son las de la serie que toca: la tercera
+    await tester.enterText(find.byKey(const ValueKey('kg')), '70');
     await tester.pump();
 
     await minimize(tester);
     expect(find.text('Empezar entrenamiento vacío'), findsOneWidget);
     await expand(tester);
 
-    expect(tableRows(tester).take(3), ['60x10', '60x10', '70x']);
+    expect(tableRows(tester).take(3), ['60x10', '60x10', '70x10']);
+    // Lo escrito sigue escrito y las repeticiones siguen en gris, sin escribir
+    expect(fieldText(tester, 'kg'), '70');
+    expect(fieldText(tester, 'reps'), '');
+    expect(find.byTooltip('Serie hecha'), findsNWidgets(2));
   });
 
   testWidgets('el descanso sigue en marcha después de minimizar', (tester) async {
     await open(tester, saved: draft());
     await expand(tester);
     await tickSet(tester);
-    expect(find.text('Descansando'), findsOneWidget);
+    expect(find.text('DESCANSA'), findsOneWidget);
 
     await minimize(tester);
     await expand(tester);
 
-    expect(find.text('Descansando'), findsOneWidget);
-    await tester.tap(find.text('Cancelar'));
+    expect(find.text('DESCANSA'), findsOneWidget);
+    await tester.tap(find.text('Saltar'));
     await tester.pump();
   });
 

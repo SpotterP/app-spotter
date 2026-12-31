@@ -47,7 +47,7 @@ void main() {
     expect(find.textContaining('60.0', findRichText: true), findsNothing);
   });
 
-  testWidgets('al apuntar una serie en el entrenamiento el peso se ve igual que en el detalle', (tester) async {
+  testWidgets('al apuntar una serie en el entrenamiento el peso se ve sin ".0" y con coma', (tester) async {
     final workout = Workout(
       id: 'w1',
       name: 'Pierna',
@@ -68,12 +68,12 @@ void main() {
       ),
     );
 
-    // Los mismos tres pesos que en el detalle: "60.0", "12,5" (con coma) y "0"
+    // Los mismos tres pesos que en el detalle: "60.0", "12,5" y "0"
     for (final weight in ['60.0', '12,5', '0']) {
       await tickSet(tester, weight: weight);
     }
 
     // Se prevén 4 series y solo se marcan 3: el ejercicio sigue abierto y su tabla a la vista
-    expect(tableRows(tester).take(3), ['60x10', '12.5x10', '0x10']);
+    expect(tableRows(tester).take(3), ['60x10', '12,5x10', '0x10']);
   });
 }

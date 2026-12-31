@@ -152,7 +152,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byTooltip('Minimizar'), findsOneWidget);
-    expect(find.text('Ejercicio 1 Pierna'), findsWidgets);
+    expect(find.text('EJERCICIO 1 PIERNA'), findsOneWidget);
   });
 
   testWidgets('sin rutina hoy la tarjeta lo dice y ofrece el entrenamiento vacío', (tester) async {
@@ -255,7 +255,7 @@ void main() {
     await tester.tap(find.widgetWithText(ListTile, 'Pecho'));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Minimizar'), findsOneWidget);
-    expect(find.text('Ejercicio 1 Pecho'), findsWidgets);
+    expect(find.text('EJERCICIO 1 PECHO'), findsOneWidget);
   });
 
   testWidgets('los accesos rápidos miden 48 o más; Mis rutinas lleva a Plan y Ver plantillas las abre', (tester) async {
