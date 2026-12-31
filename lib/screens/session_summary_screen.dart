@@ -12,15 +12,25 @@ import '../widgets/chrome_scaffold.dart';
 import '../widgets/odometer_text.dart';
 import '../widgets/session_detail_stats.dart';
 
-// Lo que el usuario apunta al terminar: una nota, de 1 a 5 estrellas y las molestias por grupo. Todo es opcional
+// Lo que el usuario apunta al terminar: una nota, de 1 a 5 estrellas, dónde entrenó y las molestias por grupo. Todo es opcional
 class SessionSummary {
   final String? note;
   final int? rating;
+  final String? location;
   // Solo los grupos que duelen (nivel mayor que 0)
   final List<Soreness> soreness;
 
-  SessionSummary({this.note, this.rating, this.soreness = const []});
+  SessionSummary({this.note, this.rating, this.location, this.soreness = const []});
 }
+
+// Sugerencias rápidas de lugar al terminar un entreno, sin limitarse a gimnasios
+const sessionLocationSuggestions = [
+  'Gimnasio',
+  'Parque de calistenia',
+  'Calle / aire libre',
+  'Ruta de running',
+  'Casa',
+];
 
 // Pantalla de resumen al pulsar Finalizar. Devuelve lo apuntado, o null si el usuario vuelve atrás.
 Future<SessionSummary?> showSessionSummary(
@@ -64,6 +74,7 @@ class SessionSummaryScreen extends StatefulWidget {
 
 class _SessionSummaryScreenState extends State<SessionSummaryScreen> {
   final _noteController = TextEditingController();
+  final _locationController = TextEditingController();
   int? _rating;
   // El nivel de molestia de cada grupo. Lo que no se toca es 0 (ninguna)
   final _soreness = <String, int>{};
@@ -77,6 +88,7 @@ class _SessionSummaryScreenState extends State<SessionSummaryScreen> {
   @override
   void dispose() {
     _noteController.dispose();
+    _locationController.dispose();
     super.dispose();
   }
 
@@ -111,11 +123,17 @@ class _SessionSummaryScreenState extends State<SessionSummaryScreen> {
 
   void _save() {
     final note = _noteController.text.trim();
+    final location = _locationController.text.trim();
     final soreness = [
       for (final (category, _) in sorenessGroups)
         if ((_soreness[category] ?? 0) > 0) Soreness(category: category, level: _soreness[category]!),
     ];
-    Navigator.of(context).pop(SessionSummary(note: note.isEmpty ? null : note, rating: _rating, soreness: soreness));
+    Navigator.of(context).pop(SessionSummary(
+      note: note.isEmpty ? null : note,
+      rating: _rating,
+      location: location.isEmpty ? null : location,
+      soreness: soreness,
+    ));
   }
 
   @override
@@ -185,6 +203,38 @@ class _SessionSummaryScreenState extends State<SessionSummaryScreen> {
             decoration: const InputDecoration(
               labelText: 'Nota',
               hintText: 'Por ejemplo: me dolió el hombro',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 14),
+          const Text('¿Dónde has entrenado?', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              for (final preset in sessionLocationSuggestions)
+                ChoiceChip(
+                  label: Text(preset),
+                  selected: _locationController.text.trim().toLowerCase() == preset.toLowerCase(),
+                  onSelected: (selected) {
+                    setState(() {
+                      _locationController.text = selected ? preset : '';
+                    });
+                  },
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            key: const ValueKey('session-location-input'),
+            controller: _locationController,
+            maxLength: 120,
+            onChanged: (_) => setState(() {}),
+            decoration: const InputDecoration(
+              labelText: 'Lugar del entrenamiento',
+              hintText: 'Ej. Parque de calistenia, ruta del río, gimnasio...',
+              prefixIcon: Icon(Icons.place_outlined),
               border: OutlineInputBorder(),
             ),
           ),

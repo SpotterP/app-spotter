@@ -54,7 +54,13 @@ class _SessionTileState extends State<SessionTile> {
       visualDensity: widget.compact ? VisualDensity.compact : null,
       contentPadding: widget.compact ? const EdgeInsets.symmetric(horizontal: 14, vertical: 0) : null,
       title: Text(_routineName, maxLines: 1, overflow: TextOverflow.ellipsis),
-      subtitle: Text(formatDate(widget.session.startedAt)),
+      subtitle: Text(
+        widget.session.location == null
+            ? formatDate(widget.session.startedAt)
+            : '${formatDate(widget.session.startedAt)} · ${widget.session.location}',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
       trailing: Icon(Icons.chevron_right, size: widget.compact ? 18 : 24),
       onTap: () => Navigator.of(context).push(MaterialPageRoute(
         builder: (_) => SessionDetailScreen(

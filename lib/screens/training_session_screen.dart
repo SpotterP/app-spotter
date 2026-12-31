@@ -375,6 +375,7 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
         exercises: _exercises,
         note: summary.note,
         rating: summary.rating,
+        location: summary.location,
         soreness: summary.soreness,
       );
     } on ApiException catch (e) {
@@ -392,6 +393,7 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
           exercises: _exercises,
           note: summary.note,
           rating: summary.rating,
+          location: summary.location,
           soreness: summary.soreness,
         ));
         // Cuenta como terminado ahora: cuando se suba no se vuelve a apuntar
