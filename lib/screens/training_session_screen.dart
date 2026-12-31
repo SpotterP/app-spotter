@@ -13,12 +13,14 @@ import '../models/training_draft.dart';
 import '../models/workout.dart';
 import '../providers/auth_provider.dart';
 import '../services/health_sync_service.dart';
+import '../services/home_widget_service.dart';
 import '../services/music_service.dart';
 import '../services/http_client.dart';
 import '../services/pending_session_store.dart';
 import '../services/rest_timer.dart';
 import '../services/training_draft_store.dart';
 import '../services/usage_tracker.dart';
+import '../services/workout_lock_screen.dart';
 import '../services/workout_service.dart';
 import '../theme/app_colors.dart';
 import '../widgets/elapsed_time.dart';
@@ -78,6 +80,10 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
   late final RestTimer _restTimer;
   // true al salir con el entreno a medias: el temporizador no se para
   bool _minimized = false;
+  // Lo último que se publicó en la pantalla de bloqueo, para no repetirlo con cada tick del descanso
+  WorkoutLockState? _lockState;
+  // true al guardar o descartar: ya no se publica nada más en la pantalla de bloqueo
+  bool _lockCleared = false;
   // Casilla activa del teclado numérico propio (null cuando está oculto)
   NumericKeypadTarget? _keypad;
 
@@ -104,6 +110,7 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
       _planVersion++;
     });
     _saveDraft();
+    _publishLock();
   }
 
   // El aviso de récord que se ha cerrado (su texto): no vuelve a salir hasta que cambie el récord
@@ -123,6 +130,56 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
         : (widget.workout?.exercises ?? []).map((e) => ActiveExercise(exercise: e.exercise, plannedSets: e.sets, plannedReps: e.reps, supersetGroup: e.supersetGroup)).toList();
     _loadLastTime();
     _loadMusic();
+    // El descanso avisa cada 250 ms: solo se publica en la pantalla de bloqueo si cambia de verdad algo
+    _restTimer.addListener(_onRestTimerChanged);
+    _publishLock();
+  }
+
+  // Cambia el descanso: se vuelve a calcular lo que se enseña en la pantalla de bloqueo
+  void _onRestTimerChanged() => _publishLock();
+
+  // Publica el ejercicio, la serie y el descanso en la pantalla de bloqueo (o lo quita si no hay ejercicios)
+  void _publishLock() {
+    if (_lockCleared) return;
+
+    final state = buildWorkoutLockState(
+      exercises: _exercises,
+      routineName: _workoutName,
+      restState: _restTimer.state,
+      restEndsAt: _restTimer.endsAt,
+      restTotal: _restTimer.duration,
+      restRemaining: _restTimer.remaining,
+    );
+
+    if (state == null) {
+      if (_lockState == null) return;
+      _lockState = null;
+      unawaited(WorkoutLockScreen.clear());
+      unawaited(HomeWidgetService.clear());
+      return;
+    }
+    if (state == _lockState) return;
+    _lockState = state;
+    unawaited(WorkoutLockScreen.show(state));
+    // El widget de la pantalla de inicio enseña el mismo entreno en curso
+    unawaited(HomeWidgetService.publishWorkout(state));
+  }
+
+  // Al guardar o descartar el entreno se quita de la pantalla de bloqueo y el widget de inicio
+  // vuelve a la rutina de hoy (la del entreno si venía de una rutina; al volver a Entrenar se refresca)
+  void _clearLock() {
+    _lockState = null;
+    _lockCleared = true;
+    unawaited(WorkoutLockScreen.clear());
+    unawaited(_publishHomePlanned());
+  }
+
+  // El widget de inicio vuelve a planned: con la rutina del entreno (si venía de una), o con su nombre
+  // si se continúa un borrador; sin ninguno, planned sin rutina
+  Future<void> _publishHomePlanned() async {
+    final workout = widget.workout;
+    if (workout != null) return HomeWidgetService.publishPlanned(workout);
+    await HomeWidgetService.publish(HomeWidgetState.planned(routineName: _workoutName));
   }
 
   // Pide si hay cuenta de música conectada y su playlist del entreno (GET /users/me/music).
@@ -180,6 +237,7 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
 
   @override
   void dispose() {
+    _restTimer.removeListener(_onRestTimerChanged);
     if (_minimized) {
       TrainingDraftStore.keepRestTimer(_restTimer);
     } else {
@@ -196,12 +254,14 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
     _saveDraft();
     // En una superserie no se descansa hasta cerrar la vuelta
     if (_restTimer.autoStart && TrainingProgress(_exercises).restsAfter(exercise)) _restTimer.start(_restTimer.timeFor(exercise.exercise.id));
+    _publishLock();
   }
 
   // Al desmarcar, corregir o quitar una serie solo se repinta (el temporizador no arranca)
   void _onSetRemoved() {
     setState(() {});
     _saveDraft();
+    _publishLock();
   }
 
   // Guarda en el móvil lo que lleva el entrenamiento, para no perderlo. Sin sesión no hay a nombre de quién guardarlo
@@ -229,6 +289,7 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
     if (chosen != null) {
       setState(() => _exercises.add(ActiveExercise(exercise: chosen)));
       _saveDraft();
+      _publishLock();
     }
   }
 
@@ -240,6 +301,7 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
       _keypad = null;
     });
     _saveDraft();
+    _publishLock();
   }
 
   // Pide confirmación y, si el usuario acepta, descarta el entrenamiento y vuelve atrás
@@ -262,6 +324,7 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
     if (confirmed == true) {
       UsageTracker.instance.workoutDiscarded();
       await TrainingDraftStore.clear();
+      _clearLock();
       if (mounted) Navigator.of(context).pop();
     }
   }
@@ -334,6 +397,7 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
         // Cuenta como terminado ahora: cuando se suba no se vuelve a apuntar
         UsageTracker.instance.workoutFinished();
         await TrainingDraftStore.clear();
+        _clearLock();
         messenger.showSnackBar(const SnackBar(content: Text('Sin conexión: el entrenamiento queda guardado y se subirá cuando vuelva la red')));
         if (mounted) Navigator.of(context).pop();
         return;
@@ -345,8 +409,9 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
     }
 
     UsageTracker.instance.workoutFinished();
-    // Ya está en el servidor: el borrador sobra
+    // Ya está en el servidor: el borrador sobra y la pantalla de bloqueo también
     await TrainingDraftStore.clear();
+    _clearLock();
     // Se envía a la app de salud sin esperar: si falla allí, el entreno ya está guardado en Spotter
     unawaited(_sendToHealth(finishedAt));
     // Con música conectada se piden las canciones del entreno en segundo plano (si falla, no pasa nada)

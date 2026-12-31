@@ -57,6 +57,8 @@
 	<string>Spotter lee cuánto has dormido y tu HRV de anoche para valorar si llegas con energía para entrenar.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Spotter envía tus entrenamientos de fuerza a Apple Salud cuando los guardas.</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>

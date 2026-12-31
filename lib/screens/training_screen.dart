@@ -10,6 +10,7 @@ import '../models/progress.dart';
 import '../models/recovery.dart';
 import '../models/workout.dart';
 import '../providers/auth_provider.dart';
+import '../services/home_widget_service.dart';
 import '../services/http_client.dart';
 import '../services/meal_service.dart';
 import '../services/pending_session_store.dart';
@@ -91,7 +92,10 @@ class _TrainingScreenState extends State<TrainingScreen> with WidgetsBindingObse
 
     try {
       final workouts = await WorkoutService.myWorkouts(auth);
-      if (mounted) setState(() => _workouts = workouts);
+      if (mounted) {
+        setState(() => _workouts = workouts);
+        _publishHomePlanned(workouts);
+      }
     } on ApiException catch (e) {
       // Si ya había rutinas de antes se dejan; si no, sale el error con Reintentar
       if (mounted && _workouts == null) setState(() => _error = e.message);
@@ -110,6 +114,16 @@ class _TrainingScreenState extends State<TrainingScreen> with WidgetsBindingObse
     }
 
     _loadExtras();
+  }
+
+  // Publica en el widget de inicio la rutina que toca hoy (o ninguna). Si hay un entreno a medias,
+  // el widget sigue enseñando el entreno en curso y no se pisa
+  void _publishHomePlanned(List<Workout> workouts) {
+    if (TrainingDraftStore.current.value != null) return;
+
+    final todayKey = weekDays[_today.weekday - 1].$1;
+    final todays = workouts.where((w) => w.days.contains(todayKey));
+    unawaited(HomeWidgetService.publishPlanned(todays.isEmpty ? null : todays.first));
   }
 
   // La racha y la mascota, lo comido hoy y la recuperación, para las tarjetitas de debajo del objetivo semanal
