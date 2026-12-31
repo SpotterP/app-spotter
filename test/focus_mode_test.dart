@@ -7,7 +7,6 @@ import 'package:app_spotter/models/workout.dart';
 import 'package:app_spotter/providers/auth_provider.dart';
 import 'package:app_spotter/screens/training_session_screen.dart';
 import 'package:app_spotter/widgets/body_figure.dart';
-import 'package:app_spotter/widgets/focus_body.dart';
 import 'package:app_spotter/widgets/rest_timer_panel.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,8 +15,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'set_helpers.dart';
 
-// El modo enfoque del entrenamiento: solo lo que toca ahora, los puntos de sus series, el descanso y
-// el siguiente ejercicio; la rutina completa sigue a un toque y sin perder lo apuntado (issue #190)
+// El entreno se ve siempre enfocado: solo el ejercicio que toca, sus series, el descanso y lo que viene;
+// la rutina completa está a un toque y sin perder lo apuntado (issue #190)
 void main() {
   // En los tests no hay plugin de avisos: se simula uno disponible
   useAvailableRestAlert();
@@ -36,7 +35,7 @@ void main() {
 
   Future<void> open(WidgetTester tester, [Workout? workout]) async {
     SharedPreferences.setMockInitialValues({});
-    tester.view.physicalSize = const Size(800, 2000);
+    tester.view.physicalSize = const Size(412, 892);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
@@ -52,66 +51,51 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> enterFocus(WidgetTester tester) async {
-    await tester.tap(find.byTooltip('Modo enfoque'));
-    await tester.pumpAndSettle();
-  }
-
-  // La tarjeta del ejercicio que toca en el modo enfoque
-  Finder currentCard() => find.ancestor(of: find.text('Toca ahora'), matching: find.byType(Card)).first;
-
-  Finder rich(String text) => find.byWidgetPredicate((w) => w is RichText && w.text.toPlainText() == text);
-
-  // Los puntos de las series: cuántos están hechos de los totales
+  // Cuántas series del ejercicio que se ve están hechas, de cuántas
   (int done, int total) dots(WidgetTester tester) {
-    final all = tester.widgetList<SetDot>(find.byType(SetDot)).toList();
-    return (all.where((dot) => dot.done).length, all.length);
+    final done = find.byTooltip('Desmarcar serie').evaluate().length;
+    return (done, done + find.byTooltip('Serie hecha').evaluate().length);
   }
 
-  testWidgets('en enfoque solo se ve lo que toca, sus puntos de series y el siguiente ejercicio', (tester) async {
+  // Termina el descanso para que no quede el reloj en marcha
+  Future<void> skip(WidgetTester tester) => tapShown(tester, find.text('Saltar'));
+
+  testWidgets('solo se ve el ejercicio que toca, con sus series pendientes', (tester) async {
     await open(tester);
-    await enterFocus(tester);
 
-    expect(find.byType(FocusBody), findsOneWidget);
-    expect(find.text('Toca ahora'), findsOneWidget);
-    expect(find.text('Sentadilla'), findsOneWidget);
-    expect(find.text('Siguiente: Peso muerto'), findsOneWidget);
-    // La lista completa no sale: los otros ejercicios no están en pantalla
+    expect(viewedExercise(tester), 'SENTADILLA');
+    // Los otros ejercicios no están en pantalla
+    expect(find.text('Peso muerto'), findsNothing);
     expect(find.text('Zancadas'), findsNothing);
-
-    // Cuatro puntos, uno por serie prevista, todos pendientes
     expect(dots(tester), (0, 4));
   });
 
-  testWidgets('al marcar una serie se llena su punto y el descanso sigue a la vista', (tester) async {
+  testWidgets('al marcar una serie se cuenta y el descanso queda a la vista con lo que viene', (tester) async {
     await open(tester);
-    await enterFocus(tester);
 
-    await tickSet(tester, weight: '60', within: currentCard());
-    await tester.pump();
+    await tickSet(tester, weight: '60');
 
     expect(dots(tester), (1, 4));
-    // La cuenta atrás del descanso no se pierde al entrenar en enfoque
     expect(find.byType(RestTimerPanel), findsOneWidget);
-    // Y sigue tocando la sentadilla: falta la serie siguiente
-    expect(find.text('Toca ahora'), findsOneWidget);
+    expect(find.text('Después, serie 2'), findsOneWidget);
+    expect(viewedExercise(tester), 'SENTADILLA');
+    await skip(tester);
   });
 
   testWidgets('al acabar las series de un ejercicio avanza al siguiente', (tester) async {
     await open(tester);
-    await enterFocus(tester);
 
     for (var i = 0; i < 4; i++) {
-      await tickSet(tester, weight: '60', within: currentCard());
+      await tickSet(tester, weight: '60');
     }
-    await tester.pumpAndSettle();
+    expect(find.text('Después, peso muerto'), findsOneWidget);
+    await skip(tester);
 
-    expect(find.text('Peso muerto'), findsOneWidget);
-    expect(find.text('Siguiente: Zancadas'), findsOneWidget);
+    expect(viewedExercise(tester), 'PESO MUERTO');
     expect(dots(tester), (0, 3));
   });
 
-  testWidgets('en una superserie el siguiente es el otro ejercicio del grupo, no el que ya toca', (tester) async {
+  testWidgets('en una superserie se alterna con el otro ejercicio del grupo', (tester) async {
     // Sentadilla y peso muerto unidos: se van alternando serie a serie
     final superserie = Workout(
       id: 'w2',
@@ -124,75 +108,52 @@ void main() {
     );
 
     await open(tester, superserie);
-    await enterFocus(tester);
 
-    expect(find.descendant(of: currentCard(), matching: find.text('Sentadilla')), findsOneWidget);
-    expect(find.text('Siguiente: Peso muerto'), findsOneWidget);
+    expect(viewedExercise(tester), 'SENTADILLA');
+    expect(find.text('Seguido de Peso muerto, sin descansar'), findsOneWidget);
 
-    await tickSet(tester, weight: '60', within: currentCard());
-    await tester.pumpAndSettle();
+    await tickSet(tester, weight: '60');
+    expect(viewedExercise(tester), 'PESO MUERTO');
+    expect(find.text('Seguido de Sentadilla, sin descansar'), findsOneWidget);
 
-    // Toca el peso muerto y detrás vuelve la sentadilla: el que ya toca no se repite
-    expect(find.descendant(of: currentCard(), matching: find.text('Peso muerto')), findsOneWidget);
-    expect(find.text('Siguiente: Peso muerto'), findsNothing);
-    expect(find.text('Siguiente: Sentadilla'), findsOneWidget);
-
-    await tickSet(tester, weight: '60', within: currentCard());
-    await tester.pumpAndSettle();
-
-    expect(find.descendant(of: currentCard(), matching: find.text('Sentadilla')), findsOneWidget);
-    expect(find.text('Siguiente: Peso muerto'), findsOneWidget);
+    await tickSet(tester, weight: '60');
+    // Cerrada la vuelta se descansa y después vuelve la sentadilla
+    await skip(tester);
+    expect(viewedExercise(tester), 'SENTADILLA');
+    expect(dots(tester), (1, 3));
   });
 
-  testWidgets('volver a la rutina completa no pierde lo apuntado', (tester) async {
+  testWidgets('ver la rutina completa no pierde lo apuntado', (tester) async {
     await open(tester);
-    await enterFocus(tester);
 
     for (var i = 0; i < 2; i++) {
-      await tickSet(tester, weight: '60', within: currentCard());
+      await tickSet(tester, weight: '60');
     }
+    await tapShown(tester, find.byTooltip('Todos los ejercicios'));
+
+    expect(inSheet('2 de 4 series'), findsOneWidget);
+    expect(inSheet('Zancadas'), findsOneWidget);
+
+    await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
-
-    await tester.tap(find.text('Ver rutina completa'));
-    await tester.pumpAndSettle();
-
-    // Vuelve la lista con los tres ejercicios y las series apuntadas siguen ahí
-    expect(find.byType(FocusBody), findsNothing);
-    expect(rich('2 de 10 series'), findsOneWidget);
-    expect(find.text('Zancadas'), findsOneWidget);
-
-    // Y se puede volver al enfoque con lo mismo apuntado
-    await enterFocus(tester);
     expect(dots(tester), (2, 4));
+    await skip(tester);
   });
 
-  testWidgets('con todo hecho no quedan series pendientes y se puede finalizar', (tester) async {
+  testWidgets('con todo hecho no queda descanso ni series y se puede acabar', (tester) async {
     await open(tester);
-    await enterFocus(tester);
 
-    for (var i = 0; i < 4; i++) {
-      expect(find.text('Toca ahora'), findsOneWidget, reason: 'sentadilla, serie $i');
-      await tickSet(tester, weight: '60', within: currentCard());
-      await tester.pumpAndSettle();
-    }
-    expect(find.text('Peso muerto'), findsOneWidget, reason: 'tras la sentadilla toca el peso muerto');
-
-    for (var i = 0; i < 3; i++) {
-      expect(find.text('Toca ahora'), findsOneWidget, reason: 'peso muerto, serie $i');
-      await tickSet(tester, weight: '60', within: currentCard());
-      await tester.pumpAndSettle();
-    }
-    expect(find.text('Zancadas'), findsOneWidget, reason: 'tras el peso muerto tocan las zancadas');
-
-    for (var i = 0; i < 3; i++) {
-      expect(find.text('Toca ahora'), findsOneWidget, reason: 'zancadas, serie $i');
-      await tickSet(tester, weight: '60', within: currentCard());
-      await tester.pumpAndSettle();
+    for (final (name, sets) in [('SENTADILLA', 4), ('PESO MUERTO', 3), ('ZANCADAS', 3)]) {
+      expect(viewedExercise(tester), name);
+      for (var i = 0; i < sets; i++) {
+        await tickSet(tester, weight: '60');
+      }
+      if (find.text('Saltar').evaluate().isNotEmpty) await skip(tester);
     }
 
-    expect(find.text('No quedan series pendientes'), findsOneWidget);
-    expect(find.text('Toca ahora'), findsNothing);
-    // El botón de finalizar está a mano en la propia pantalla enfocada
-    expect(find.widgetWithText(FilledButton, 'Finalizar'), findsWidgets);
+    expect(find.text('RUTINA COMPLETA'), findsOneWidget);
+    expect(find.text('Has hecho todas las series. Acaba y mira cuánto has movido.'), findsOneWidget);
+    expect(find.text('Saltar'), findsNothing);
+    expect(find.text('Acabar entreno'), findsOneWidget);
   });
 }

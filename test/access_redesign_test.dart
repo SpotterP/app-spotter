@@ -7,6 +7,7 @@ import 'package:app_spotter/screens/login_screen.dart';
 import 'package:app_spotter/screens/register_screen.dart';
 import 'package:app_spotter/screens/reset_password_screen.dart';
 import 'package:app_spotter/widgets/access_field.dart';
+import 'package:app_spotter/widgets/kit/kit.dart';
 import 'package:app_spotter/widgets/spotter_logo.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -50,7 +51,7 @@ void main() {
     expect(tester.widget<TextField>(find.descendant(of: field('Email'), matching: find.byType(TextField))).decoration?.labelText, isNull);
     expect(find.text('Email'), findsOneWidget);
     expect(find.text('He olvidado mi contraseña'), findsOneWidget);
-    expect(find.widgetWithText(FilledButton, 'Entrar'), findsOneWidget);
+    expect(find.widgetWithText(MetalButton, 'Entrar'), findsOneWidget);
     expect(find.text('Entrar con Keycloak'), findsOneWidget);
     expect(find.text('¿No tienes cuenta?'), findsOneWidget);
     expect(find.widgetWithText(TextButton, 'Crear cuenta'), findsOneWidget);
@@ -66,7 +67,7 @@ void main() {
     await open(tester, const LoginScreen());
 
     expect(find.text('Entrar con Keycloak'), findsNothing);
-    expect(find.widgetWithText(FilledButton, 'Entrar'), findsOneWidget);
+    expect(find.widgetWithText(MetalButton, 'Entrar'), findsOneWidget);
   });
 
   testWidgets('"He olvidado mi contraseña" abre la recuperación', (tester) async {
@@ -84,7 +85,7 @@ void main() {
     expect(find.byType(SpotterLogo), findsOneWidget);
     expect(find.text('CREA TU CUENTA'), findsOneWidget);
     expect(field('Nombre'), findsOneWidget);
-    expect(find.widgetWithText(FilledButton, 'Crear cuenta'), findsOneWidget);
+    expect(find.widgetWithText(MetalButton, 'Crear cuenta'), findsOneWidget);
     expect(find.text('¿Ya tienes cuenta?'), findsOneWidget);
     expect(find.widgetWithText(TextButton, 'Entrar'), findsOneWidget);
   });
@@ -92,11 +93,11 @@ void main() {
   testWidgets('recuperar contraseña y contraseña nueva llevan el logo', (tester) async {
     await open(tester, const ForgotPasswordScreen());
     expect(find.byType(SpotterLogo), findsOneWidget);
-    expect(find.text('Recuperar contraseña'), findsOneWidget);
-    expect(find.widgetWithText(FilledButton, 'Enviar correo'), findsOneWidget);
+    expect(find.text('RECUPERAR CONTRASEÑA'), findsOneWidget);
+    expect(find.widgetWithText(MetalButton, 'Enviar correo'), findsOneWidget);
 
     await open(tester, const ResetPasswordScreen());
     expect(find.byType(SpotterLogo), findsOneWidget);
-    expect(find.widgetWithText(FilledButton, 'Cambiar contraseña'), findsOneWidget);
+    expect(find.widgetWithText(MetalButton, 'Cambiar contraseña'), findsOneWidget);
   });
 }

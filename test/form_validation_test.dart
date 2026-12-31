@@ -81,8 +81,8 @@ void main() {
 
   // Pulsa el botón con ese texto (el título de la pantalla puede llamarse igual) y espera a que se repinte
   Future<void> tap(WidgetTester tester, String label) async {
-    final filled = find.widgetWithText(FilledButton, label);
-    final button = filled.evaluate().isNotEmpty ? filled : find.widgetWithText(MetalButton, label);
+    final metal = find.widgetWithText(MetalButton, label);
+    final button = metal.evaluate().isNotEmpty ? metal : find.widgetWithText(FilledButton, label);
     await tester.ensureVisible(button);
     await tester.tap(button);
     await tester.pumpAndSettle();

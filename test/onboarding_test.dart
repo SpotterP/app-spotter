@@ -94,8 +94,13 @@ void main() {
     expect(find.text('Bienvenido a Spotter'), findsNothing);
 
     // Elige una mascota (Dragón) dentro del tutorial
-    await tester.ensureVisible(find.byKey(const ValueKey('onboarding-pet-dragon')));
-    await tester.tap(find.byKey(const ValueKey('onboarding-pet-dragon')));
+    final family = find.byKey(ValueKey('family-${petFamily(PetSpecies.dragon).name}'));
+    await tester.ensureVisible(family);
+    await tester.tap(family);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('pet-dragon')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('pet-dragon')));
     await tester.pumpAndSettle();
     expect(await loadPetSpecies('u-new'), PetSpecies.dragon);
 
@@ -106,12 +111,15 @@ void main() {
     expect(find.text('Crea tu primera rutina'), findsOneWidget);
 
     await tester.enterText(find.byKey(const ValueKey('onboarding-routine-name')), 'Empuje');
+    await tester.ensureVisible(find.byKey(const ValueKey('onboarding-create-routine')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('onboarding-create-routine')));
     await tester.pumpAndSettle();
     expect(created, ['Empuje']);
     expect(find.text('Empuje'), findsOneWidget);
 
     // También puede añadir desde una plantilla
+    await tester.scrollUntilVisible(find.text('Añadir'), 200, scrollable: find.byType(Scrollable).first);
     await tester.tap(find.text('Añadir'));
     await tester.pumpAndSettle();
     expect(copied, ['tpl-1']);
@@ -161,7 +169,7 @@ void main() {
     expect(await OnboardingStore.isDone('u-new'), isTrue);
   });
 
-  testWidgets('en móvil estrecho con letra a 1,25x no se desborda ningún paso', (tester) async {
+  testWidgets('en móvil estrecho con letra a 1,3x no se desborda ningún paso', (tester) async {
     final auth = makeAuth(workouts: const []);
     tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1;
@@ -172,7 +180,7 @@ void main() {
         value: auth,
         child: MaterialApp(
           builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.25)),
+            data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.3)),
             child: child!,
           ),
           home: const OnboardingGate(child: Scaffold(body: Center(child: Text('APP_HOME')))),
@@ -180,6 +188,12 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('onboarding-next')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('onboarding-back')));
+    await tester.pumpAndSettle();
+    expect(find.text('Bienvenido a Spotter'), findsOneWidget);
 
     for (var i = 0; i < 4; i++) {
       await tester.tap(find.byKey(const ValueKey('onboarding-next')));

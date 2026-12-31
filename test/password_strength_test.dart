@@ -6,6 +6,7 @@ import 'package:app_spotter/providers/auth_provider.dart';
 import 'package:app_spotter/screens/register_screen.dart';
 import 'package:app_spotter/services/http_client.dart';
 import 'package:app_spotter/widgets/access_field.dart';
+import 'package:app_spotter/widgets/kit/kit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -84,7 +85,7 @@ void main() {
   }
 
   Future<void> submit(WidgetTester tester) async {
-    final button = find.widgetWithText(FilledButton, 'Crear cuenta');
+    final button = find.widgetWithText(MetalButton, 'Crear cuenta');
     await tester.ensureVisible(button);
     await tester.tap(button);
     await tester.pumpAndSettle();

@@ -3,6 +3,7 @@ import 'package:app_spotter/providers/auth_provider.dart';
 import 'package:app_spotter/screens/meals_screen.dart';
 import 'package:app_spotter/screens/profile_edit_screen.dart';
 import 'package:app_spotter/utils/calorie_goal.dart';
+import 'package:app_spotter/widgets/access_field.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -94,7 +95,7 @@ void main() {
       final auth = session();
       await open(tester, auth);
 
-      await tester.enterText(find.widgetWithText(TextFormField, 'Objetivo de calorías al día'), '2500');
+      await tester.enterText(find.descendant(of: find.widgetWithText(AccessField, 'Objetivo de calorías al día'), matching: find.byType(TextFormField)), '2500');
       await tester.ensureVisible(find.text('Guardar'));
       await tester.tap(find.text('Guardar'));
       await tester.pumpAndSettle();
@@ -106,7 +107,7 @@ void main() {
     testWidgets('un objetivo de 100 enseña un mensaje y no se guarda', (tester) async {
       await open(tester, session());
 
-      await tester.enterText(find.widgetWithText(TextFormField, 'Objetivo de calorías al día'), '100');
+      await tester.enterText(find.descendant(of: find.widgetWithText(AccessField, 'Objetivo de calorías al día'), matching: find.byType(TextFormField)), '100');
       await tester.ensureVisible(find.text('Guardar'));
       await tester.tap(find.text('Guardar'));
       await tester.pumpAndSettle();

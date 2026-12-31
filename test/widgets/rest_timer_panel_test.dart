@@ -1,6 +1,6 @@
 import 'package:app_spotter/services/rest_timer.dart';
-import 'package:app_spotter/theme/app_colors.dart';
 import 'package:app_spotter/theme/app_theme.dart';
+import 'package:app_spotter/widgets/kit/kit.dart';
 import 'package:app_spotter/widgets/rest_timer_panel.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -32,10 +32,13 @@ void main() {
     await tester.pumpWidget(wrap(RestTimerPanel(timer: timer)));
 
     expect(find.byKey(const ValueKey('rest_timer_tick_bar')), findsNothing);
-    expect(find.text('Descansando'), findsNothing);
+    expect(find.text('DESCANSA'), findsNothing);
   });
 
-  testWidgets('muestra barra de ticks graduada, cuenta atras tabular y botones circulares', (tester) async {
+  // El botón redondo que lleva ese texto
+  Finder round(String label) => find.ancestor(of: find.text(label), matching: find.byType(MetalSurface)).first;
+
+  testWidgets('muestra la barra de lo que queda, la cuenta atras tabular y los botones redondos', (tester) async {
     timer.start(const Duration(seconds: 90));
     await tester.pumpWidget(wrap(RestTimerPanel(timer: timer)));
 
@@ -48,51 +51,42 @@ void main() {
     expect(countdown.style?.fontFeatures, contains(const FontFeature.tabularFigures()));
     expect(countdown.style?.fontSize, greaterThanOrEqualTo(40));
 
-    final minusButton = find.widgetWithText(OutlinedButton, '-15 s');
-    final plusButton = find.widgetWithText(OutlinedButton, '+15 s');
-    expect(minusButton, findsOneWidget);
-    expect(plusButton, findsOneWidget);
-    expect(tester.widget<OutlinedButton>(minusButton).style?.shape?.resolve({}), isA<CircleBorder>());
-    expect(tester.widget<OutlinedButton>(plusButton).style?.shape?.resolve({}), isA<CircleBorder>());
-
-    expect(find.text('Descansando'), findsOneWidget);
-    expect(find.text('Pausa'), findsOneWidget);
-    expect(find.text('Reiniciar'), findsOneWidget);
-    expect(find.text('Cancelar'), findsOneWidget);
+    for (final label in ['−15', '+15']) {
+      final size = tester.getSize(round(label));
+      expect(size.width, size.height);
+    }
+    expect(find.text('DESCANSA'), findsOneWidget);
+    expect(find.text('Saltar'), findsOneWidget);
     timer.cancel();
   });
 
-  testWidgets('los botones ajustan, pausan, reanudan, reinician y cancelan', (tester) async {
+  testWidgets('los botones ajustan, pausan, reanudan y saltan', (tester) async {
     timer.start(const Duration(seconds: 90));
     await tester.pumpWidget(wrap(RestTimerPanel(timer: timer)));
 
-    await tester.tap(find.text('-15 s'));
+    await tester.tap(find.text('−15'));
     await tester.pump();
     expect(find.text('1:15'), findsOneWidget);
 
-    await tester.tap(find.text('+15 s'));
+    await tester.tap(find.text('+15'));
     await tester.pump();
     expect(find.text('1:30'), findsOneWidget);
 
-    await tester.tap(find.text('Pausa'));
+    // Tocando el reloj se pausa y se sigue
+    await tester.tap(find.byTooltip('Pausar el descanso'));
     await tester.pump();
-    expect(find.text('En pausa'), findsOneWidget);
-    expect(find.text('Seguir'), findsOneWidget);
+    expect(find.text('EN PAUSA'), findsOneWidget);
 
-    await tester.tap(find.text('Seguir'));
+    await tester.tap(find.byTooltip('Seguir el descanso'));
     await tester.pump();
-    expect(find.text('Descansando'), findsOneWidget);
+    expect(find.text('DESCANSA'), findsOneWidget);
 
     now = now.add(const Duration(seconds: 30));
     timer.tick();
     await tester.pump();
     expect(find.text('1:00'), findsOneWidget);
 
-    await tester.tap(find.text('Reiniciar'));
-    await tester.pump();
-    expect(find.text('1:30'), findsOneWidget);
-
-    await tester.tap(find.text('Cancelar'));
+    await tester.tap(find.text('Saltar'));
     await tester.pump();
     expect(find.byKey(const ValueKey('rest_timer_tick_bar')), findsNothing);
   });
@@ -112,22 +106,19 @@ void main() {
 
     await tester.tap(find.text('Otra vez 1:00'));
     await tester.pump();
-    expect(find.text('Descansando'), findsOneWidget);
+    expect(find.text('DESCANSA'), findsOneWidget);
 
-    await tester.tap(find.text('Cancelar'));
+    await tester.tap(find.text('Saltar'));
     await tester.pump();
-    expect(find.text('Descansando'), findsNothing);
+    expect(find.text('DESCANSA'), findsNothing);
   });
 
-  testWidgets('usa el color de marca Spotter y funciona en tema claro y con disableAnimations', (tester) async {
+  testWidgets('funciona en tema claro y con disableAnimations', (tester) async {
     timer.start(const Duration(seconds: 120));
     await tester.pumpWidget(wrap(RestTimerPanel(timer: timer), dark: false, disableAnimations: true));
 
-    final tickBar = find.byKey(const ValueKey('rest_timer_tick_bar'));
-    expect(tickBar, findsOneWidget);
+    expect(find.byKey(const ValueKey('rest_timer_tick_bar')), findsOneWidget);
     expect(find.text('2:00'), findsOneWidget);
-    expect(find.byIcon(Icons.circle).first, findsOneWidget);
-    expect(AppColors.spot, const Color(0xFFFFD012));
     expect(tester.takeException(), isNull);
     timer.cancel();
   });
@@ -137,12 +128,12 @@ void main() {
     timer.start(const Duration(seconds: 90));
     await tester.pumpWidget(wrap(RestTimerPanel(timer: timer)));
 
-    expect(find.bySemanticsLabel('Descansando'), findsOneWidget);
-    expect(find.bySemanticsLabel('1:30'), findsOneWidget);
-    expect(find.bySemanticsLabel('-15 s'), findsOneWidget);
-    expect(find.bySemanticsLabel('+15 s'), findsOneWidget);
-    expect(tester.getSize(find.widgetWithText(OutlinedButton, '-15 s')).height, greaterThanOrEqualTo(48));
-    expect(tester.getSize(find.widgetWithText(OutlinedButton, '+15 s')).height, greaterThanOrEqualTo(48));
+    expect(find.bySemanticsLabel('Descansa'), findsOneWidget);
+    expect(find.bySemanticsLabel('Pausar el descanso, quedan 1:30'), findsOneWidget);
+    expect(find.bySemanticsLabel('15 segundos menos'), findsOneWidget);
+    expect(find.bySemanticsLabel('15 segundos más'), findsOneWidget);
+    expect(tester.getSize(round('−15')).height, greaterThanOrEqualTo(48));
+    expect(tester.getSize(round('+15')).height, greaterThanOrEqualTo(48));
     timer.cancel();
     handle.dispose();
   });

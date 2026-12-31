@@ -1,21 +1,23 @@
 import 'package:app_spotter/models/progress.dart';
 import 'package:app_spotter/models/training.dart';
 import 'package:app_spotter/models/workout.dart';
-import 'package:app_spotter/services/rest_timer.dart';
 import 'package:app_spotter/theme/app_colors.dart';
+import 'package:app_spotter/theme/app_palette.dart';
 import 'package:app_spotter/theme/app_theme.dart';
 import 'package:app_spotter/widgets/current_exercise_card.dart';
+import 'package:app_spotter/widgets/kit/kit.dart';
 import 'package:app_spotter/widgets/numeric_keypad.dart';
-import 'package:app_spotter/widgets/odometer_text.dart';
 import 'package:app_spotter/widgets/record_banner.dart';
+import 'package:app_spotter/widgets/session/mini_figure.dart';
+import 'package:app_spotter/widgets/session/set_rows.dart';
 import 'package:app_spotter/widgets/session_progress_header.dart';
 import 'package:app_spotter/widgets/set_table.dart';
 import 'package:app_spotter/widgets/tactile_press.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-// El movimiento de recent.design en el entrenamiento en curso: cabecera, tabla de
-// series, aviso de récord, ejercicio plegable y teclado numérico. Todo se asienta
+// El movimiento de recent.design en el entrenamiento en curso: tramos de arriba, tabla de
+// series, aviso de récord, ejercicio actual y teclado numérico. Todo se asienta
 // solo (nada queda en bucle) y respeta "menos movimiento".
 Widget _host(
   Widget child, {
@@ -39,182 +41,177 @@ Widget _host(
 ActiveExercise _squat({int? sets = 3, int? reps = 10}) =>
     ActiveExercise(exercise: Exercise(id: 'e1', name: 'Sentadilla'), plannedSets: sets, plannedReps: reps);
 
-// Un entrenamiento con "done" series apuntadas de "planned" previstas
-TrainingProgress _progress({required int done, required int planned}) {
-  final exercise = ActiveExercise(exercise: Exercise(id: 'e1', name: 'Sentadilla'), plannedSets: planned, plannedReps: 10);
-  for (var i = 0; i < done; i++) {
-    exercise.sets.add(ActiveSet(reps: 10, weight: 60));
-  }
-  return TrainingProgress([exercise]);
+// Las series de una sentadilla con lo de la última vez
+SetRows _rows({int sets = 3}) {
+  final rows = SetRows(_squat(sets: sets), lastSets: [SessionSet(reps: 8, weight: 40)]);
+  addTearDown(rows.dispose);
+  return rows;
 }
 
-ExerciseTableData _tableData({List<SessionSet>? last, VoidCallback? onSetDone}) {
-  final timer = RestTimer();
-  addTearDown(timer.dispose);
-  return ExerciseTableData(
-    lastSets: last,
-    onSetDone: onSetDone ?? () {},
-    onChanged: () {},
-    restTimer: timer,
-  );
-}
+// Los tramos de arriba para las series de "rows", con la primera sin hacer como la que toca
+Widget _header(SetRows? rows) => SessionProgressHeader(
+      exercises: [if (rows != null) rows],
+      current: rows,
+      target: rows == null || rows.firstPending < 0 ? null : (rows, rows.firstPending),
+      onSelect: (_) {},
+    );
+
+// La tabla de series con su marcado de verdad, como en el entreno
+Widget _table(SetRows rows) => StatefulBuilder(
+      builder: (context, setState) => SetTable(
+        rows: rows,
+        current: rows.firstPending,
+        onOpen: (_) {},
+        onToggle: (i) => setState(() => rows.rows[i].done ? rows.unmark(i) : rows.mark(i)),
+        onDelete: (_) {},
+        onAdd: () {},
+      ),
+    );
 
 // Ancho de lo que se pinta de un widget (con su escala aplicada)
 double _paintedWidth(WidgetTester tester, Finder finder) => tester.getRect(finder).width;
 
 void main() {
   group('SessionProgressHeader', () {
-    // Monta la cabecera una sola vez y deja cambiar el progreso sin rehacer la app
-    Future<ValueNotifier<TrainingProgress>> open(
-      WidgetTester tester, {
-      required TrainingProgress initial,
-      ThemeData? theme,
-      bool disableAnimations = false,
-    }) async {
-      final progress = ValueNotifier<TrainingProgress>(initial);
-      addTearDown(progress.dispose);
+    Finder segments() => find.descendant(of: find.byType(SessionProgressHeader), matching: find.byType(AnimatedContainer));
+
+    List<Color?> colors(WidgetTester tester) =>
+        [for (final s in tester.widgetList<AnimatedContainer>(segments())) (s.decoration! as BoxDecoration).color];
+
+    AppPalette palette(WidgetTester tester) => tester.element(find.byType(SessionProgressHeader)).palette;
+
+    // Monta los tramos una sola vez y deja marcar series sin rehacer la app
+    Future<ValueNotifier<int>> open(WidgetTester tester, SetRows rows, {bool disableAnimations = false}) async {
+      final done = ValueNotifier<int>(0);
+      addTearDown(done.dispose);
       await tester.pumpWidget(_host(
-        ValueListenableBuilder<TrainingProgress>(
-          valueListenable: progress,
-          builder: (context, value, _) => SessionProgressHeader(progress: value),
-        ),
-        theme: theme,
+        ValueListenableBuilder<int>(valueListenable: done, builder: (context, value, child) => _header(rows)),
         disableAnimations: disableAnimations,
       ));
       await tester.pumpAndSettle();
-      return progress;
+      return done;
     }
 
-    testWidgets('el porcentaje va con OdometerText y la barra texturada marca la fracción exacta', (tester) async {
-      await open(tester, initial: _progress(done: 2, planned: 10));
+    testWidgets('un tramo por serie: las hechas en tinta, la que toca en el acento y el resto apagadas', (tester) async {
+      final rows = _rows(sets: 5)
+        ..mark(0)
+        ..mark(1);
+      await open(tester, rows);
 
-      // La copia de siempre sigue en su RichText
-      expect(find.byWidgetPredicate((w) => w is RichText && w.text.toPlainText() == '2 de 10 series'), findsOneWidget);
-
-      // El porcentaje se cuenta con el contador de rodillo
-      final odometer = tester.widget<OdometerText>(find.byType(OdometerText));
-      expect(odometer.value, '20');
-      expect(find.text('%'), findsOneWidget);
-
-      // La barra texturada está puesta y mantiene el indicador de siempre con su valor
-      expect(find.byKey(const ValueKey('session_progress_bar')), findsOneWidget);
-      final indicator = tester.widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator));
-      expect(indicator.value, closeTo(0.2, 0.001));
-      expect(indicator.color, AppColors.spot);
+      final p = palette(tester);
+      expect(colors(tester), [p.ink, p.ink, p.accent, p.border, p.border]);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('al avanzar una serie la barra crece animada y luego se queda quieta', (tester) async {
-      final progress = await open(tester, initial: _progress(done: 1, planned: 10));
+    testWidgets('al hacer una serie su tramo cambia animado y luego se queda quieto', (tester) async {
+      final rows = _rows();
+      final done = await open(tester, rows);
 
-      progress.value = _progress(done: 6, planned: 10);
+      rows.mark(0);
+      done.value++;
       await tester.pump();
-      expect(tester.hasRunningAnimations, isTrue, reason: 'la barra y el contador se mueven');
+      expect(tester.hasRunningAnimations, isTrue, reason: 'el tramo cambia de color');
+      expect(tester.widget<AnimatedContainer>(segments().first).duration, const Duration(milliseconds: 300));
 
       await tester.pumpAndSettle();
       expect(tester.hasRunningAnimations, isFalse);
-      expect(tester.widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator)).value, closeTo(0.6, 0.001));
-      expect(tester.widget<OdometerText>(find.byType(OdometerText)).value, '60');
+      expect(colors(tester).first, palette(tester).ink);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('sin animaciones el relleno y el porcentaje saltan al valor final sin animar', (tester) async {
-      final progress = await open(
-        tester,
-        initial: _progress(done: 1, planned: 10),
-        disableAnimations: true,
-      );
+    testWidgets('sin animaciones el tramo cambia de golpe', (tester) async {
+      final rows = _rows();
+      final done = await open(tester, rows, disableAnimations: true);
 
-      progress.value = _progress(done: 6, planned: 10);
+      rows.mark(0);
+      done.value++;
       await tester.pump();
       await tester.pump();
 
       expect(tester.hasRunningAnimations, isFalse);
-      expect(tester.widget<OdometerText>(find.byType(OdometerText)).value, '60');
-      expect(tester.widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator)).value, closeTo(0.6, 0.001));
+      expect(tester.widget<AnimatedContainer>(segments().first).duration, Duration.zero);
+      expect(colors(tester).first, palette(tester).ink);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('la cabecera aguanta el 0 %, el 100 % y un entreno sin series en los dos temas', (tester) async {
+    testWidgets('aguanta nada hecho, todo hecho y un entreno sin ejercicios en los dos temas', (tester) async {
       for (final theme in [AppTheme.light(), AppTheme.dark()]) {
-        await tester.pumpWidget(_host(SessionProgressHeader(progress: _progress(done: 0, planned: 4)), theme: theme));
+        final rows = _rows();
+        await tester.pumpWidget(_host(_header(rows), theme: theme));
         await tester.pumpAndSettle();
-        expect(tester.widget<OdometerText>(find.byType(OdometerText)).value, '0', reason: theme.brightness.name);
+        expect(colors(tester), hasLength(3), reason: theme.brightness.name);
         expect(tester.takeException(), isNull);
 
-        await tester.pumpWidget(_host(SessionProgressHeader(progress: _progress(done: 4, planned: 4)), theme: theme));
+        rows
+          ..mark(0)
+          ..mark(1)
+          ..mark(2);
+        await tester.pumpWidget(_host(_header(rows), theme: theme));
         await tester.pumpAndSettle();
-        expect(tester.widget<OdometerText>(find.byType(OdometerText)).value, '100', reason: theme.brightness.name);
+        expect(colors(tester).toSet(), {palette(tester).ink}, reason: theme.brightness.name);
         expect(tester.takeException(), isNull);
 
-        await tester.pumpWidget(_host(SessionProgressHeader(progress: TrainingProgress(const [])), theme: theme));
+        await tester.pumpWidget(_host(_header(null), theme: theme));
         await tester.pumpAndSettle();
+        expect(segments(), findsNothing);
         expect(tester.takeException(), isNull);
       }
     });
   });
 
   group('SetTable', () {
-    testWidgets('la serie hecha se tiñe con AnimatedContainer de 220 ms y el tick da un salto elástico', (tester) async {
-      final exercise = _squat();
-      await tester.pumpWidget(_host(SetTable(
-        exercise: exercise,
-        lastSets: [SessionSet(reps: 8, weight: 40)],
-        onSetDone: () {},
-        onChanged: () {},
-      )));
+    // La pastilla de una fila y el círculo para marcarla
+    Finder row(int i) => find.ancestor(of: find.byKey(const ValueKey('set-row')).at(i), matching: find.byType(AnimatedContainer)).first;
+    Finder tick(String tooltip) => find.descendant(of: find.byTooltip(tooltip), matching: find.byType(AnimatedContainer)).first;
+
+    Decoration? decorationOf(WidgetTester tester, Finder finder) => tester.widget<AnimatedContainer>(finder).decoration;
+    Decoration metal(WidgetTester tester, Metal metal) =>
+        metalDecoration(tester.element(find.byType(SetTable)), metal, radius: 99);
+
+    testWidgets('la que toca pasa a acero en 220 ms, la hecha queda en cromo y su círculo da un salto', (tester) async {
+      final rows = _rows();
+      await tester.pumpWidget(_host(_table(rows)));
       await tester.pumpAndSettle();
+      expect(decorationOf(tester, row(0)), metal(tester, Metal.steel));
 
       await tester.tap(find.byTooltip('Serie hecha').first);
       await tester.pump();
 
-      // El tick sigue siendo el mismo botón, ahora lleno
+      // El círculo sigue siendo el mismo botón, ahora de cromo
       expect(find.byTooltip('Desmarcar serie'), findsOneWidget);
+      expect(decorationOf(tester, tick('Desmarcar serie')), metal(tester, Metal.chrome));
+      expect(tester.widget<AnimatedContainer>(row(0)).duration, const Duration(milliseconds: 220));
+      expect(decorationOf(tester, row(0)), isNot(metal(tester, Metal.steel)));
+      expect(decorationOf(tester, row(1)), metal(tester, Metal.steel));
 
-      // La fila hecha se tiñe del color de "conseguido" con un AnimatedContainer de 220 ms
-      final row = find.ancestor(of: find.byTooltip('Desmarcar serie'), matching: find.byType(AnimatedContainer));
-      expect(row, findsOneWidget);
-      final container = tester.widget<AnimatedContainer>(row);
-      expect(container.duration, const Duration(milliseconds: 220));
-      final decoration = container.decoration! as BoxDecoration;
-      expect(decoration.color, AppColors.darkSuccess.withValues(alpha: 0.18));
-
-      // El tick se hincha al marcar y vuelve a su tamaño: 1.0 -> 1.18 -> 1.0
+      // El círculo se hincha al marcar y vuelve a su tamaño: 1.0 -> 1.18 -> 1.0
       await tester.pump(const Duration(milliseconds: 60));
-      final growing = _paintedWidth(tester, find.byTooltip('Desmarcar serie'));
+      final growing = _paintedWidth(tester, tick('Desmarcar serie'));
       await tester.pumpAndSettle();
-      final settled = _paintedWidth(tester, find.byTooltip('Desmarcar serie'));
+      final settled = _paintedWidth(tester, tick('Desmarcar serie'));
       expect(growing, greaterThan(settled));
       expect(tester.hasRunningAnimations, isFalse);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('sin animaciones la fila y el tick cambian de golpe, sin hincharse', (tester) async {
-      final exercise = _squat();
-      await tester.pumpWidget(_host(
-        SetTable(exercise: exercise, lastSets: [SessionSet(reps: 8, weight: 40)], onSetDone: () {}, onChanged: () {}),
-        disableAnimations: true,
-      ));
+    testWidgets('sin animaciones la fila y el círculo cambian de golpe, sin hincharse', (tester) async {
+      await tester.pumpWidget(_host(_table(_rows()), disableAnimations: true));
       await tester.pumpAndSettle();
 
       await tester.tap(find.byTooltip('Serie hecha').first);
       await tester.pump();
       await tester.pump();
-      final first = _paintedWidth(tester, find.byTooltip('Desmarcar serie'));
+      expect(tester.widget<AnimatedContainer>(row(0)).duration, Duration.zero);
+      final first = _paintedWidth(tester, tick('Desmarcar serie'));
       await tester.pumpAndSettle();
-      final later = _paintedWidth(tester, find.byTooltip('Desmarcar serie'));
+      final later = _paintedWidth(tester, tick('Desmarcar serie'));
       expect(first, later);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('al desmarcar la serie se destiñe la fila y se recupera el tick vacío', (tester) async {
-      final exercise = _squat();
-      await tester.pumpWidget(_host(SetTable(
-        exercise: exercise,
-        lastSets: [SessionSet(reps: 8, weight: 40)],
-        onSetDone: () {},
-        onChanged: () {},
-      )));
+    testWidgets('al desmarcar la serie vuelve a ser la que toca y se recupera el círculo vacío', (tester) async {
+      final rows = _rows();
+      await tester.pumpWidget(_host(_table(rows)));
       await tester.pumpAndSettle();
 
       await tester.tap(find.byTooltip('Serie hecha').first);
@@ -222,28 +219,21 @@ void main() {
       await tester.tap(find.byTooltip('Desmarcar serie').first);
       await tester.pumpAndSettle();
 
-      expect(exercise.sets, isEmpty);
-      final row = find.byType(AnimatedContainer).first;
-      final decoration = tester.widget<AnimatedContainer>(row).decoration! as BoxDecoration;
-      expect(decoration.color!.a, 0);
+      expect(rows.exercise.sets, isEmpty);
+      expect(decorationOf(tester, row(0)), metal(tester, Metal.steel));
       expect(find.byTooltip('Serie hecha'), findsNWidgets(3));
       expect(tester.takeException(), isNull);
     });
 
     testWidgets('la tabla de series funciona igual en tema claro', (tester) async {
-      final exercise = _squat();
-      await tester.pumpWidget(_host(
-        SetTable(exercise: exercise, lastSets: [SessionSet(reps: 8, weight: 40)], onSetDone: () {}, onChanged: () {}),
-        theme: AppTheme.light(),
-      ));
+      await tester.pumpWidget(_host(_table(_rows()), theme: AppTheme.light()));
       await tester.pumpAndSettle();
 
       await tester.tap(find.byTooltip('Serie hecha').first);
       await tester.pumpAndSettle();
 
-      final row = find.ancestor(of: find.byTooltip('Desmarcar serie'), matching: find.byType(AnimatedContainer));
-      final decoration = tester.widget<AnimatedContainer>(row).decoration! as BoxDecoration;
-      expect(decoration.color, AppColors.lightSuccess.withValues(alpha: 0.18));
+      expect(decorationOf(tester, tick('Desmarcar serie')), metal(tester, Metal.chrome));
+      expect(decorationOf(tester, row(1)), metal(tester, Metal.steel));
       expect(tester.takeException(), isNull);
     });
   });
@@ -254,7 +244,7 @@ void main() {
     testWidgets('entra deslizando desde arriba con rebote y un barrido de brillo de una sola pasada', (tester) async {
       await tester.pumpWidget(_host(RecordBanner(record: record, onClose: () {})));
 
-      const copy = 'Nuevo récord · Sentadilla 80 kg × 8';
+      const copy = 'Nuevo récord: Sentadilla, 80 kg × 8';
       expect(find.text(copy), findsOneWidget);
       // El brillo metálico se pinta por encima del aviso
       expect(
@@ -282,7 +272,7 @@ void main() {
       await tester.pump();
       await tester.pump();
 
-      expect(find.text('Nuevo récord · Sentadilla 80 kg × 8'), findsOneWidget);
+      expect(find.text('Nuevo récord: Sentadilla, 80 kg × 8'), findsOneWidget);
       expect(tester.hasRunningAnimations, isFalse);
       expect(tester.takeException(), isNull);
     });
@@ -293,8 +283,8 @@ void main() {
         await tester.pumpWidget(_host(RecordBanner(record: record, onClose: () => closed++), theme: theme));
         await tester.pumpAndSettle();
 
-        expect(find.text('Nuevo récord · Sentadilla 80 kg × 8'), findsOneWidget, reason: theme.brightness.name);
-        expect(RecordBanner.textFor(record), 'Nuevo récord · Sentadilla 80 kg × 8');
+        expect(find.text('Nuevo récord: Sentadilla, 80 kg × 8'), findsOneWidget, reason: theme.brightness.name);
+        expect(RecordBanner.textFor(record), 'Nuevo récord: Sentadilla, 80 kg × 8');
 
         await tester.tap(find.byTooltip('Cerrar aviso'));
         await tester.pumpAndSettle();
@@ -305,109 +295,34 @@ void main() {
   });
 
   group('CurrentExerciseCard', () {
-    testWidgets('el borde de la tarjeta activa sube al aparecer y se queda quieto', (tester) async {
-      await tester.pumpWidget(_host(CurrentExerciseCard(exercise: _squat(), data: _tableData())));
-
-      BorderSide side() {
-        final card = tester.widget<Card>(find.byType(Card));
-        return (card.shape! as RoundedRectangleBorder).side;
-      }
-
-      final start = side().width;
-      await tester.pumpAndSettle();
-      final settled = side().width;
-
-      expect(start, lessThan(settled));
-      expect(settled, greaterThan(1.0));
-      expect(tester.hasRunningAnimations, isFalse);
-      expect(find.text('Toca ahora'), findsOneWidget);
-      expect(find.text('SERIE'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('sin animaciones el borde ya está arriba en el primer fotograma', (tester) async {
-      await tester.pumpWidget(_host(CurrentExerciseCard(exercise: _squat(), data: _tableData()), disableAnimations: true));
-      await tester.pump();
-
-      final card = tester.widget<Card>(find.byType(Card));
-      expect((card.shape! as RoundedRectangleBorder).side.width, greaterThan(1.0));
-      expect(tester.hasRunningAnimations, isFalse);
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('la tarjeta activa se ve en tema claro y oscuro', (tester) async {
+    testWidgets('sale quieto en tema claro y oscuro, con la figura y las opciones como botones', (tester) async {
+      var media = 0;
+      var options = 0;
       for (final theme in [AppTheme.light(), AppTheme.dark()]) {
-        await tester.pumpWidget(_host(CurrentExerciseCard(exercise: _squat(), data: _tableData()), theme: theme));
+        // Desde cero: el cambio de tema de la app sí se anima
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpWidget(_host(
+          CurrentExerciseCard(exercise: _squat(), partners: const [], onMedia: () => media++, onOptions: () => options++),
+          theme: theme,
+        ));
+        await tester.pump();
+        expect(tester.hasRunningAnimations, isFalse, reason: theme.brightness.name);
+        expect(find.text('SENTADILLA'), findsOneWidget);
+
+        await tester.tap(find.byType(MiniFigure));
+        await tester.tap(find.byTooltip('Opciones del ejercicio'));
         await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull, reason: theme.brightness.name);
-        expect(find.text('Sentadilla'), findsOneWidget);
+        expect(tester.takeException(), isNull);
       }
-    });
-  });
-
-  group('ExerciseRow', () {
-    testWidgets('al tocar el ejercicio se despliega con AnimatedSize y el chevron gira', (tester) async {
-      await tester.pumpWidget(_host(ExerciseRow(exercise: _squat(sets: 2, reps: 8), data: _tableData())));
-      await tester.pumpAndSettle();
-
-      // Plegado: sin tabla y con el chevron hacia abajo
-      expect(find.text('SERIE'), findsNothing);
-      final rotation = find.byType(AnimatedRotation);
-      expect(rotation, findsOneWidget);
-      expect(tester.widget<AnimatedRotation>(rotation).turns, 0);
-
-      await tester.tap(find.text('Sentadilla'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 60));
-
-      expect(tester.widget<AnimatedRotation>(find.byType(AnimatedRotation)).turns, 0.5);
-      expect(tester.hasRunningAnimations, isTrue);
-
-      await tester.pumpAndSettle();
-      expect(find.text('SERIE'), findsOneWidget);
-      expect(find.byType(AnimatedSize), findsOneWidget);
-      expect(find.byType(AnimatedSwitcher), findsOneWidget);
-      expect(tester.hasRunningAnimations, isFalse);
-      expect(tester.takeException(), isNull);
-
-      // Y se vuelve a plegar
-      await tester.tap(find.text('Sentadilla'));
-      await tester.pumpAndSettle();
-      expect(find.text('SERIE'), findsNothing);
-      expect(tester.widget<AnimatedRotation>(find.byType(AnimatedRotation)).turns, 0);
-      expect(tester.takeException(), isNull);
+      expect((media, options), (2, 2));
     });
 
-    testWidgets('sin animaciones se pliega y despliega de golpe', (tester) async {
-      await tester.pumpWidget(_host(ExerciseRow(exercise: _squat(sets: 2, reps: 8), data: _tableData()), disableAnimations: true));
-      await tester.pumpAndSettle();
-
-      // Sin envoltorios animados: el cuerpo se pliega y se despliega de una vez
-      expect(find.byType(AnimatedSize), findsNothing);
-      expect(find.byType(AnimatedRotation), findsNothing);
-
-      await tester.tap(find.text('Sentadilla'));
-      await tester.pump();
-      await tester.pump();
-
-      expect(find.text('SERIE'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-
-      await tester.tap(find.text('Sentadilla'));
-      await tester.pump();
-      await tester.pump();
-      expect(find.text('SERIE'), findsNothing);
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('el ejercicio plegado se ve en tema claro', (tester) async {
-      await tester.pumpWidget(_host(ExerciseRow(exercise: _squat(sets: 2, reps: 8), data: _tableData()), theme: AppTheme.light()));
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.text('Sentadilla'));
-      await tester.pumpAndSettle();
-      expect(find.text('SERIE'), findsOneWidget);
-      expect(tester.takeException(), isNull);
+    testWidgets('en una superserie dice con quién va seguido', (tester) async {
+      final press = ActiveExercise(exercise: Exercise(id: 'e2', name: 'Prensa'));
+      await tester.pumpWidget(_host(
+        CurrentExerciseCard(exercise: _squat(), partners: [press], onMedia: () {}, onOptions: () {}),
+      ));
+      expect(find.text('Seguido de Prensa, sin descansar'), findsOneWidget);
     });
   });
 

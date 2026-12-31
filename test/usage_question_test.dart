@@ -69,9 +69,9 @@ void main() {
   testWidgets('la primera vez pregunta, con dos botones igual de visibles', (tester) async {
     final usage = await openApp(tester);
 
-    expect(find.text(title), findsOneWidget);
-    final yes = find.widgetWithText(OutlinedButton, 'Sí, compartir');
-    final no = find.widgetWithText(OutlinedButton, 'No, gracias');
+    expect(find.text(title.toUpperCase()), findsOneWidget);
+    final yes = find.widgetWithText(MetalButton, 'Sí, compartir');
+    final no = find.widgetWithText(MetalButton, 'No, gracias');
     expect(tester.getSize(yes), tester.getSize(no));
     expect(usage.canShare, isFalse);
   });
@@ -82,14 +82,14 @@ void main() {
     await tester.tap(find.text('No, gracias'));
     await tester.pumpAndSettle();
 
-    expect(find.text(title), findsNothing);
+    expect(find.text(title.toUpperCase()), findsNothing);
     expect(find.text('Entrenar'), findsOneWidget);
     expect(usage.canShare, isFalse);
     expect(await saved(), isFalse);
 
     // Al abrir la app otra vez
     await openApp(tester);
-    expect(find.text(title), findsNothing);
+    expect(find.text(title.toUpperCase()), findsNothing);
   });
 
   testWidgets('si digo que sí, se recuerda al volver a abrir la app', (tester) async {
@@ -99,7 +99,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final reopened = await openApp(tester);
-    expect(find.text(title), findsNothing);
+    expect(find.text(title.toUpperCase()), findsNothing);
     expect(reopened.canShare, isTrue);
   });
 
@@ -109,19 +109,19 @@ void main() {
     await tester.tapAt(const Offset(5, 5));
     await tester.pumpAndSettle();
 
-    expect(find.text(title), findsNothing);
+    expect(find.text(title.toUpperCase()), findsNothing);
     expect(usage.canShare, isFalse);
     expect(await saved(), isNull);
 
     await openApp(tester);
-    expect(find.text(title), findsOneWidget);
+    expect(find.text(title.toUpperCase()), findsOneWidget);
   });
 
   testWidgets('sin sesión no se pregunta', (tester) async {
     await tester.pumpWidget(const MyApp());
     await tester.pumpAndSettle();
 
-    expect(find.text(title), findsNothing);
+    expect(find.text(title.toUpperCase()), findsNothing);
   });
 
   testWidgets('en Perfil sale desactivado si todavía no he contestado', (tester) async {

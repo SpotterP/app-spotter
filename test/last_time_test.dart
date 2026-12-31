@@ -67,7 +67,7 @@ void _screenTests() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('si Marta ya hizo la rutina, ve la última vez en la columna Anterior', (tester) async {
+  testWidgets('si Marta ya hizo la rutina, ve la última vez en la columna de la última vez', (tester) async {
     await openTraining(tester, [
       {
         '_id': 's2',
@@ -94,15 +94,16 @@ void _screenTests() {
     ]);
 
     // Sale la más nueva, no la antigua
-    expect(find.text('60kg x 10'), findsNWidgets(3));
-    expect(find.textContaining('50kg'), findsNothing);
+    expect(find.text('La última vez'), findsOneWidget);
+    expect(find.text('60 × 10'), findsNWidgets(3));
+    expect(find.textContaining('50 ×'), findsNothing);
   });
 
-  testWidgets('si nunca la ha hecho, la columna Anterior sale vacía', (tester) async {
+  testWidgets('si nunca la ha hecho, no sale la columna de la última vez', (tester) async {
     await openTraining(tester, []);
 
-    expect(find.text('Sentadilla'), findsOneWidget);
-    expect(find.textContaining('kg x'), findsNothing);
-    expect(find.text('-'), findsWidgets);
+    expect(find.byKey(const ValueKey('exercise-title')), findsOneWidget);
+    expect(find.text('La última vez'), findsNothing);
+    expect(find.textContaining(' × '), findsNWidgets(3));
   });
 }

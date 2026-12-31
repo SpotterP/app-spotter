@@ -6,9 +6,11 @@ import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
 import '../services/supplement_reminder_notifier.dart';
 import '../services/supplement_service.dart';
-import '../widgets/chrome_card.dart';
+import '../theme/app_palette.dart';
 import '../widgets/chrome_scaffold.dart';
+import '../widgets/kit/kit.dart';
 import '../widgets/state_view.dart';
+import '../widgets/supplements/supplement_sheet.dart';
 
 // Pantalla de suplementos del usuario: lista alfabética, alta, edición, borrado y recordatorios diarios locales.
 class SupplementsScreen extends StatefulWidget {
@@ -33,12 +35,14 @@ class _SupplementsScreenState extends State<SupplementsScreen> {
     _load();
   }
 
+  static void _sort(List<Supplement> list) => list.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+
   Future<void> _load() async {
     final auth = context.read<AuthProvider>();
     try {
       final list = await SupplementService.list(auth);
       if (!mounted) return;
-      list.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+      _sort(list);
       setState(() {
         _supplements = list;
         _error = null;
@@ -49,14 +53,21 @@ class _SupplementsScreenState extends State<SupplementsScreen> {
     }
   }
 
-  void _say(String text) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  void _say(String text, {IconData icon = Icons.check_rounded}) => showNotice(context, text, icon: icon);
+
+  void _fail(String text) => _say(text, icon: Icons.error_outline_rounded);
 
   Future<void> _openForm({Supplement? existing}) async {
-    final form = await showDialog<_SupplementFormResult>(
-      context: context,
-      builder: (_) => _SupplementDialog(existing: existing),
+    final form = await showKitSheet<SupplementResult>(
+      context,
+      title: existing == null ? 'Añadir suplemento' : 'Editar suplemento',
+      builder: (_) => SupplementSheet(existing: existing),
     );
     if (form == null || !mounted) return;
+    if (form.delete) {
+      await _delete(existing!);
+      return;
+    }
 
     final auth = context.read<AuthProvider>();
     setState(() => _busy = true);
@@ -86,50 +97,72 @@ class _SupplementsScreenState extends State<SupplementsScreen> {
         final idx = next.indexWhere((s) => s.id == existing.id);
         if (idx >= 0) next[idx] = saved;
       }
-      next.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+      _sort(next);
       setState(() => _supplements = next);
 
       final ok = await _reminders.sync(next);
       if (!mounted) return;
       if (form.reminderTime != null && !ok) {
-        _say('Suplemento guardado, pero el móvil no permite programar el aviso');
+        _fail('Suplemento guardado, pero el móvil no permite programar el aviso');
       } else {
         _say(existing == null ? 'Suplemento añadido' : 'Suplemento actualizado');
       }
     } on ApiException catch (e) {
-      if (mounted) _say(e.message);
+      if (mounted) _fail(e.message);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
+  // Se borra al momento, sin preguntar: el aviso deja deshacerlo
   Future<void> _delete(Supplement item) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Borrar suplemento'),
-        content: Text('¿Seguro que quieres quitar «${item.name}» de tu lista?'),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: const Text('Cancelar')),
-          TextButton(onPressed: () => Navigator.of(dialogContext).pop(true), child: const Text('Borrar')),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-
     final auth = context.read<AuthProvider>();
-    setState(() => _busy = true);
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _supplements = [for (final s in _supplements!) if (s.id != item.id) s]);
+    final deleted = SupplementService.delete(auth, item.id);
+    showNotice(context, 'Suplemento borrado', onUndo: () => _restore(auth, messenger, item, deleted));
+
     try {
-      await SupplementService.delete(auth, item.id);
-      if (!mounted) return;
-      final next = [for (final s in (_supplements ?? const <Supplement>[])) if (s.id != item.id) s];
-      setState(() => _supplements = next);
-      await _reminders.sync(next);
-      if (mounted) _say('Suplemento borrado');
+      await deleted;
+      await _reminders.sync(_supplements!);
     } on ApiException catch (e) {
-      if (mounted) _say(e.message);
-    } finally {
-      if (mounted) setState(() => _busy = false);
+      if (!mounted) return;
+      final next = [..._supplements!, item];
+      _sort(next);
+      setState(() => _supplements = next);
+      _fail(e.message);
+    }
+  }
+
+  // "Deshacer" lo vuelve a crear con los mismos datos. Puede pulsarse cuando ya se ha salido de la pantalla
+  Future<void> _restore(AuthProvider auth, ScaffoldMessengerState messenger, Supplement item, Future<void> deleted) async {
+    try {
+      await deleted;
+    } on ApiException {
+      return; // No se llegó a borrar: ya ha vuelto a la lista
+    }
+
+    try {
+      final saved = await SupplementService.create(
+        auth,
+        name: item.name,
+        dose: item.dose,
+        reminderTime: item.reminderTime,
+        notes: item.notes,
+      );
+      final next = mounted ? [..._supplements!, saved] : await SupplementService.list(auth);
+      _sort(next);
+      if (mounted) setState(() => _supplements = next);
+      final ok = await _reminders.sync(next);
+      if (mounted && item.reminderTime != null && !ok) {
+        _fail('Suplemento recuperado, pero el móvil no permite programar el aviso');
+      }
+    } on ApiException catch (e) {
+      if (mounted) {
+        _fail(e.message);
+      } else {
+        messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      }
     }
   }
 
@@ -138,29 +171,14 @@ class _SupplementsScreenState extends State<SupplementsScreen> {
     final supplements = _supplements;
 
     return ChromeScaffold(
-      appBar: AppBar(
-        title: const Text('Suplementos'),
-        actions: [
-          IconButton(
-            key: const ValueKey('add-supplement-action'),
-            tooltip: 'Añadir suplemento',
-            icon: const Icon(Icons.add),
-            onPressed: _busy ? null : () => _openForm(),
-          ),
-        ],
-      ),
+      appBar: AppBar(title: Text('SUPLEMENTOS', semanticsLabel: 'Suplementos', style: displayStyle(context, size: 24))),
       body: _error != null
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: StateView.error(message: _error, onRetry: _load),
-              ),
-            )
+          ? Center(child: SingleChildScrollView(child: StateView.error(message: _error, onRetry: _load)))
           : supplements == null
-              ? const Center(child: CircularProgressIndicator())
+              ? const Center(child: StateView.loading())
               : supplements.isEmpty
                   ? Center(
-                      child: Padding(
+                      child: SingleChildScrollView(
                         padding: const EdgeInsets.all(16),
                         child: StateView.empty(
                           icon: Icons.medication_outlined,
@@ -173,257 +191,51 @@ class _SupplementsScreenState extends State<SupplementsScreen> {
                     )
                   : RefreshIndicator(
                       onRefresh: _load,
-                      child: ListView.separated(
-                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-                        itemCount: supplements.length,
-                        separatorBuilder: (_, __) => const SizedBox(height: 10),
-                        itemBuilder: (context, index) => _SupplementCard(
-                          supplement: supplements[index],
-                          disabled: _busy,
-                          onEdit: () => _openForm(existing: supplements[index]),
-                          onDelete: () => _delete(supplements[index]),
-                        ),
+                      child: ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: EdgeInsets.fromLTRB(16, 8, 16, 24 + MediaQuery.paddingOf(context).bottom),
+                        children: [
+                          for (var i = 0; i < supplements.length; i++) _row(supplements[i], i),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(4, 12, 4, 16),
+                            child: Text(
+                              'Toca uno para cambiarlo o deslízalo a la izquierda para borrarlo.',
+                              style: TextStyle(fontSize: 13, color: context.palette.inkMuted),
+                            ),
+                          ),
+                          MetalButton(
+                            key: const ValueKey('add-supplement-action'),
+                            label: 'Añadir suplemento',
+                            icon: Icons.add,
+                            onPressed: _busy ? null : () => _openForm(),
+                          ),
+                        ],
                       ),
                     ),
     );
   }
-}
 
-class _SupplementCard extends StatelessWidget {
-  final Supplement supplement;
-  final bool disabled;
-  final VoidCallback onEdit;
-  final VoidCallback onDelete;
+  Widget _row(Supplement item, int index) {
+    // "09:00" se lee como "a las 9:00" y "01:30" como "a la 1:30"
+    final time = item.reminderTime?.replaceFirst(RegExp('^0'), '');
+    var first = [item.dose, if (time != null) '${time.startsWith('1:') ? 'a la' : 'a las'} $time'].nonNulls.join(', ');
+    if (first.isNotEmpty) first = '${first[0].toUpperCase()}${first.substring(1)}';
+    final subtitle = [if (first.isNotEmpty) first, item.notes].nonNulls.join('\n');
 
-  const _SupplementCard({
-    required this.supplement,
-    required this.disabled,
-    required this.onEdit,
-    required this.onDelete,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-
-    return ChromeCard(
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(supplement.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                  if (supplement.dose != null || supplement.reminderTime != null) ...[
-                    const SizedBox(height: 6),
-                    Wrap(
-                      spacing: 12,
-                      runSpacing: 4,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        if (supplement.dose != null)
-                          Text(supplement.dose!, style: TextStyle(color: scheme.onSurfaceVariant)),
-                        if (supplement.reminderTime != null)
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.notifications_active_outlined, size: 15, color: scheme.primary),
-                              const SizedBox(width: 4),
-                              Text(
-                                supplement.reminderTime!,
-                                style: TextStyle(fontWeight: FontWeight.w600, color: scheme.primary),
-                              ),
-                            ],
-                          ),
-                      ],
-                    ),
-                  ],
-                  if (supplement.notes != null) ...[
-                    const SizedBox(height: 6),
-                    Text(supplement.notes!, style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant)),
-                  ],
-                ],
-              ),
-            ),
-            IconButton(
-              key: ValueKey('edit-supplement-${supplement.id}'),
-              tooltip: 'Editar',
-              icon: const Icon(Icons.edit_outlined, size: 20),
-              onPressed: disabled ? null : onEdit,
-            ),
-            IconButton(
-              key: ValueKey('delete-supplement-${supplement.id}'),
-              tooltip: 'Borrar',
-              icon: Icon(Icons.delete_outline, size: 20, color: scheme.error),
-              onPressed: disabled ? null : onDelete,
-            ),
-          ],
-        ),
+    return SwipeToDelete(
+      key: ValueKey('delete-supplement-${item.id}'),
+      enabled: !_busy,
+      peek: index == 0,
+      radius: 18,
+      onDelete: () => _delete(item),
+      child: KitRow(
+        key: ValueKey('edit-supplement-${item.id}'),
+        title: item.name,
+        subtitle: subtitle.isEmpty ? null : subtitle,
+        trailing: const Icon(Icons.chevron_right),
+        last: index == _supplements!.length - 1,
+        onTap: _busy ? null : () => _openForm(existing: item),
       ),
-    );
-  }
-}
-
-class _SupplementFormResult {
-  final String name;
-  final String? dose;
-  final String? reminderTime;
-  final String? notes;
-
-  const _SupplementFormResult({required this.name, this.dose, this.reminderTime, this.notes});
-}
-
-class _SupplementDialog extends StatefulWidget {
-  final Supplement? existing;
-
-  const _SupplementDialog({this.existing});
-
-  @override
-  State<_SupplementDialog> createState() => _SupplementDialogState();
-}
-
-class _SupplementDialogState extends State<_SupplementDialog> {
-  late final TextEditingController _nameController = TextEditingController(text: widget.existing?.name ?? '');
-  late final TextEditingController _doseController = TextEditingController(text: widget.existing?.dose ?? '');
-  late final TextEditingController _timeController = TextEditingController(text: widget.existing?.reminderTime ?? '');
-  late final TextEditingController _notesController = TextEditingController(text: widget.existing?.notes ?? '');
-
-  String? _nameError;
-  String? _timeError;
-
-  @override
-  void dispose() {
-    _nameController.dispose();
-    _doseController.dispose();
-    _timeController.dispose();
-    _notesController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _pickTime() async {
-    final parsed = parseReminderTime(_timeController.text);
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: parsed != null ? TimeOfDay(hour: parsed.hour, minute: parsed.minute) : const TimeOfDay(hour: 9, minute: 0),
-    );
-    if (picked == null || !mounted) return;
-    setState(() {
-      _timeController.text = formatReminderTime(picked.hour, picked.minute);
-      _timeError = null;
-    });
-  }
-
-  void _submit() {
-    final name = _nameController.text.trim();
-    final timeText = _timeController.text.trim();
-
-    String? nameError;
-    String? timeError;
-    if (name.isEmpty) {
-      nameError = 'Escribe el nombre del suplemento';
-    }
-    if (timeText.isNotEmpty && parseReminderTime(timeText) == null) {
-      timeError = 'Usa formato HH:MM (ej. 08:30)';
-    }
-
-    if (nameError != null || timeError != null) {
-      setState(() {
-        _nameError = nameError;
-        _timeError = timeError;
-      });
-      return;
-    }
-
-    final dose = _doseController.text.trim();
-    final notes = _notesController.text.trim();
-    Navigator.of(context).pop(_SupplementFormResult(
-      name: name,
-      dose: dose.isEmpty ? null : dose,
-      reminderTime: timeText.isEmpty ? null : timeText,
-      notes: notes.isEmpty ? null : notes,
-    ));
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final editing = widget.existing != null;
-    return AlertDialog(
-      title: Text(editing ? 'Editar suplemento' : 'Añadir suplemento'),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              key: const ValueKey('supplement-name-input'),
-              controller: _nameController,
-              maxLength: 80,
-              decoration: InputDecoration(
-                labelText: 'Nombre',
-                hintText: 'Ej. Creatina, Magnesio...',
-                errorText: _nameError,
-                border: const OutlineInputBorder(),
-              ),
-              onChanged: (_) {
-                if (_nameError != null) setState(() => _nameError = null);
-              },
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              key: const ValueKey('supplement-dose-input'),
-              controller: _doseController,
-              maxLength: 80,
-              decoration: const InputDecoration(
-                labelText: 'Dosis (opcional)',
-                hintText: 'Ej. 5 g, 1 cápsula',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              key: const ValueKey('supplement-time-input'),
-              controller: _timeController,
-              decoration: InputDecoration(
-                labelText: 'Hora de recordatorio (opcional)',
-                hintText: 'HH:MM (ej. 08:30)',
-                errorText: _timeError,
-                border: const OutlineInputBorder(),
-                suffixIcon: IconButton(
-                  tooltip: 'Elegir hora',
-                  icon: const Icon(Icons.access_time),
-                  onPressed: _pickTime,
-                ),
-              ),
-              onChanged: (_) {
-                if (_timeError != null) setState(() => _timeError = null);
-              },
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              key: const ValueKey('supplement-notes-input'),
-              controller: _notesController,
-              maxLength: 300,
-              maxLines: 2,
-              decoration: const InputDecoration(
-                labelText: 'Nota (opcional)',
-                hintText: 'Ej. En ayunas, con la cena',
-                border: OutlineInputBorder(),
-              ),
-            ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancelar')),
-        FilledButton(
-          key: const ValueKey('supplement-save-button'),
-          onPressed: _submit,
-          child: const Text('Guardar'),
-        ),
-      ],
     );
   }
 }

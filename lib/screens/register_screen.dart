@@ -6,6 +6,7 @@ import 'package:regex_ui/regex_ui.dart';
 
 import '../providers/auth_provider.dart';
 import '../widgets/access_field.dart';
+import '../widgets/kit/kit.dart';
 import '../widgets/spotter_logo.dart';
 import '../widgets/chrome_scaffold.dart';
 
@@ -64,10 +65,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
             child: Form(
               key: _formKey,
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const SpotterLogo(height: 44),
+                  const Center(child: SpotterLogo(height: 44)),
                   const SizedBox(height: 24),
-                  Text('Crea tu cuenta'.toUpperCase(), style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
+                  Text('CREA TU CUENTA', semanticsLabel: 'Crea tu cuenta', textAlign: TextAlign.center, style: displayStyle(context, size: 28, height: 1.1)),
                   const SizedBox(height: 24),
                   AccessField(
                     label: 'Nombre',
@@ -118,21 +120,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     // Solo se comprueba aquí: a la API le llega una sola contraseña
                     validator: RegexModel.validator([RegexModel.sameAs(_passwordController, title: 'Las contraseñas no coinciden')]),
                   ),
-                  if (auth.error != null) ...[
-                    const SizedBox(height: 16),
-                    Text(auth.error!, style: TextStyle(color: Theme.of(context).colorScheme.error), textAlign: TextAlign.center),
-                  ],
+                  if (auth.error != null) ...[const SizedBox(height: 16), FormMessage(auth.error!)],
                   const SizedBox(height: 24),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 48,
-                    child: FilledButton(
-                      onPressed: auth.loading ? null : _submit,
-                      child: auth.loading
-                          ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                          : const Text('Crear cuenta'),
-                    ),
-                  ),
+                  MetalButton(label: 'Crear cuenta', kind: MetalButtonKind.gold, busy: auth.loading, onPressed: _submit),
                   const SizedBox(height: 8),
                   Wrap(
                     alignment: WrapAlignment.center,

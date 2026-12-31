@@ -103,8 +103,6 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Finder card(String name) => find.ancestor(of: find.text(name), matching: find.byType(Card)).first;
-
   testWidgets('al empezar se publica el ejercicio que toca y la primera serie', (tester) async {
     await open(tester, pierna());
 
@@ -120,7 +118,7 @@ void main() {
   testWidgets('S1: al apuntar la primera serie se publica la segunda de Sentadilla', (tester) async {
     await open(tester, pierna());
 
-    await tickSet(tester, weight: '60', within: card('Sentadilla'));
+    await tickSet(tester, weight: '60');
     await tester.pump();
 
     final state = published.last!;
@@ -131,14 +129,14 @@ void main() {
     expect(WorkoutLockScreen.bodyFor(state), contains('Serie 2 de 4'));
 
     // Para no dejar el descanso corriendo
-    await tester.tap(find.text('Cancelar'));
+    await tester.tap(find.text('Saltar'));
     await tester.pump();
   });
 
   testWidgets('S2: al apuntar una serie arranca el descanso y se publica con su hora de fin y cronómetro', (tester) async {
     await open(tester, pierna());
 
-    await tickSet(tester, weight: '60', within: card('Sentadilla'));
+    await tickSet(tester, weight: '60');
     await tester.pump();
 
     final state = published.last!;
@@ -152,13 +150,13 @@ void main() {
     expect(details.when, state.restEndsAt!.millisecondsSinceEpoch);
     expect(WorkoutLockScreen.bodyFor(state), 'Serie 2 de 4 · Descanso 3:00');
 
-    await tester.tap(find.text('Cancelar'));
+    await tester.tap(find.text('Saltar'));
     await tester.pump();
   });
 
   testWidgets('el tick de cada cuarto de segundo del descanso no vuelve a publicar lo mismo', (tester) async {
     await open(tester, pierna());
-    await tickSet(tester, weight: '60', within: card('Sentadilla'));
+    await tickSet(tester, weight: '60');
     await tester.pump();
 
     final count = published.length;
@@ -166,18 +164,18 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(published.length, count);
 
-    await tester.tap(find.text('Cancelar'));
+    await tester.tap(find.text('Saltar'));
     await tester.pump();
   });
 
   testWidgets('al pausar, seguir, ajustar y cancelar el descanso se vuelve a publicar cada cambio', (tester) async {
     await open(tester, pierna());
-    await tickSet(tester, weight: '60', within: card('Sentadilla'));
+    await tickSet(tester, weight: '60');
     await tester.pump();
     final running = published.last!;
 
     // Pausa: queda lo que faltaba y no hay cronómetro
-    await tester.tap(find.text('Pausa'));
+    await tester.tap(find.byTooltip('Pausar el descanso'));
     await tester.pump();
     final paused = published.last!;
     expect(paused.restState, RestLockState.paused);
@@ -187,14 +185,14 @@ void main() {
     expect(WorkoutLockScreen.androidDetailsFor(paused).usesChronometer, isFalse);
 
     // Seguir: vuelve a correr con una hora de fin nueva
-    await tester.tap(find.text('Seguir'));
+    await tester.tap(find.byTooltip('Seguir el descanso'));
     await tester.pump();
     final resumed = published.last!;
     expect(resumed.restState, RestLockState.running);
     expect(resumed.restEndsAt, isNotNull);
 
     // +15 s: la hora de fin se alarga quince segundos
-    await tester.tap(find.text('+15 s'));
+    await tester.tap(find.text('+15'));
     await tester.pump();
     final adjusted = published.last!;
     expect(adjusted.restState, RestLockState.running);
@@ -202,7 +200,7 @@ void main() {
     expect(adjusted.restTotalSeconds, running.restTotalSeconds);
 
     // Cancelar: se queda sin descanso en la pantalla de bloqueo
-    await tester.tap(find.text('Cancelar'));
+    await tester.tap(find.text('Saltar'));
     await tester.pump();
     final cancelled = published.last!;
     expect(cancelled.restState, RestLockState.none);
@@ -212,12 +210,12 @@ void main() {
   testWidgets('al acabar el descanso se publica el estado sin descanso', (tester) async {
     // Descanso de 15 s: al acortarlo con -15 s se acaba al momento
     await open(tester, pierna(), prefs: {'rest_seconds': 15});
-    await tickSet(tester, weight: '60', within: card('Sentadilla'));
+    await tickSet(tester, weight: '60');
     await tester.pump();
     expect(published.last!.restState, RestLockState.running);
     expect(published.last!.restTotalSeconds, 15);
 
-    await tester.tap(find.text('-15 s'));
+    await tester.tap(find.text('−15'));
     await tester.pump();
 
     final state = published.last!;
@@ -241,7 +239,7 @@ void main() {
     );
     await open(tester, workout);
 
-    await tickSet(tester, weight: '60', within: card('Press de banca'));
+    await tickSet(tester, weight: '60');
     await tester.pump();
 
     final state = published.last!;
@@ -249,15 +247,14 @@ void main() {
     expect(state.setNumber, 1);
     expect(WorkoutLockScreen.titleFor(state), 'Dominadas');
 
-    await tester.tap(find.text('Cancelar'));
+    await tester.tap(find.text('Saltar'));
     await tester.pump();
   });
 
   testWidgets('al quitar el ejercicio en curso se publica el siguiente', (tester) async {
     await open(tester, pierna());
 
-    await tester.tap(find.descendant(of: card('Sentadilla'), matching: find.byTooltip('Quitar ejercicio')));
-    await tester.pumpAndSettle();
+    await removeExercise(tester, 'Sentadilla');
 
     expect(published.last!.exercise, 'Peso muerto');
   });
@@ -273,8 +270,7 @@ void main() {
       ),
     );
 
-    await tester.tap(find.byTooltip('Quitar ejercicio'));
-    await tester.pumpAndSettle();
+    await removeExercise(tester, 'Sentadilla');
 
     expect(published.last, isNull);
   });
@@ -296,12 +292,9 @@ void main() {
 
   testWidgets('al guardar el entreno se limpia la pantalla de bloqueo', (tester) async {
     await open(tester, pierna());
-    await tickSet(tester, weight: '60', within: card('Sentadilla'));
+    await tickSet(tester, weight: '60');
 
-    await tester.tap(find.text('Finalizar'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Ver el resumen'));
-    await tester.pumpAndSettle();
+    await finishSession(tester);
     await tester.tap(find.text('Guardar entreno'));
     await tester.pumpAndSettle();
 
@@ -311,17 +304,14 @@ void main() {
   testWidgets('al descartar el entreno se limpia la pantalla de bloqueo', (tester) async {
     await open(tester, pierna());
 
-    await tester.tap(find.text('Descartar entrenamiento'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Descartar'));
-    await tester.pumpAndSettle();
+    await discardSession(tester);
 
     expect(published.last, isNull);
   });
 
   testWidgets('minimizar no limpia la pantalla de bloqueo', (tester) async {
     await openFromHome(tester, pierna());
-    await tickSet(tester, weight: '60', within: card('Sentadilla'));
+    await tickSet(tester, weight: '60');
     await tester.pump();
     final count = published.length;
 
@@ -350,7 +340,7 @@ void main() {
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
 
     await open(tester, pierna());
-    await tickSet(tester, weight: '60', within: card('Sentadilla'));
+    await tickSet(tester, weight: '60');
     await tester.pump();
 
     expect(calls.first.method, 'update');
@@ -360,10 +350,7 @@ void main() {
     expect((calls.last.arguments as Map)['restState'], 'running');
     expect((calls.last.arguments as Map)['restEndsAtMs'], isA<int>());
 
-    await tester.tap(find.text('Descartar entrenamiento'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Descartar'));
-    await tester.pumpAndSettle();
+    await discardSession(tester);
 
     expect(calls.last.method, 'clear');
   });

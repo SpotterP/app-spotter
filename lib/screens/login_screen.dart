@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
 import '../widgets/access_field.dart';
+import '../widgets/kit/kit.dart';
 import '../widgets/keycloak_sign_in_section.dart';
 import '../widgets/spotter_logo.dart';
 import 'forgot_password_screen.dart';
@@ -130,10 +131,10 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
                   // El logo de Spotter, el mismo que en la web; entra primero
                   _staggered(index: 0, child: const SpotterLogo(height: 44)),
                   const SizedBox(height: 24),
-                  // En mayúsculas y con la letra de títulos del tema, como en el mockup
+                  // En mayúsculas y con la letra de títulos, como en el mockup
                   _staggered(
                     index: 1,
-                    child: Text('Entra a entrenar'.toUpperCase(), style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
+                    child: Text('ENTRA A ENTRENAR', semanticsLabel: 'Entra a entrenar', textAlign: TextAlign.center, style: displayStyle(context, size: 28, height: 1.1)),
                   ),
                   const SizedBox(height: 24),
                   _staggered(
@@ -176,7 +177,7 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
                         // Aviso que no es un error (por ejemplo, "Contraseña cambiada")
                         if (auth.notice != null) ...[
                           const SizedBox(height: 16),
-                          Text(auth.notice!, style: TextStyle(color: Theme.of(context).colorScheme.primary), textAlign: TextAlign.center),
+                          FormMessage(auth.notice!, isError: false),
                         ],
                         // Error de la API (por ejemplo "Email o contraseña incorrectos")
                         if (auth.error != null) ...[
@@ -187,7 +188,7 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
                             duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 200),
                             curve: Curves.easeOutCubic,
                             builder: (context, t, child) => Opacity(opacity: t, child: child),
-                            child: Text(auth.error!, style: TextStyle(color: Theme.of(context).colorScheme.error), textAlign: TextAlign.center),
+                            child: FormMessage(auth.error!),
                           ),
                         ],
                       ],
@@ -205,20 +206,16 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
                     ),
                   ),
                   const SizedBox(height: 8),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 48,
-                    child: FilledButton(
-                      // Con loading a true el botón se desactiva
-                      onPressed: auth.loading ? null : _submit,
-                      // La etiqueta y la rueda conmutan con un desvanecido corto (180ms)
-                      // en vez de cambiarse de golpe
-                      child: AnimatedSwitcher(
-                        duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 180),
-                        child: auth.loading
-                            ? const SizedBox(key: ValueKey<bool>(true), height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                            : const Text(key: ValueKey<bool>(false), 'Entrar'),
-                      ),
+                  // El botón normal y el de "Entrando" conmutan con un desvanecido corto (180ms)
+                  AnimatedSwitcher(
+                    duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 180),
+                    child: MetalButton(
+                      key: ValueKey<bool>(auth.loading),
+                      label: auth.loading ? 'Entrando' : 'Entrar',
+                      kind: MetalButtonKind.gold,
+                      // Con busy a true el botón no responde y enseña la rueda
+                      busy: auth.loading,
+                      onPressed: _submit,
                     ),
                   ),
                   // «Entrar con Keycloak», bajo el formulario (solo si hay KEYCLOAK_URL)
