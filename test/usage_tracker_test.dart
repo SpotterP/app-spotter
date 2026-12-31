@@ -138,7 +138,7 @@ void main() {
   });
 
   // Abre la app de Marta en la pantalla principal, con lo que eligió la última vez
-  Future<void> openHome(WidgetTester tester, {bool? choice}) async {
+  Future<void> openHome(WidgetTester tester, {bool? choice, List<Map<String, dynamic>> friends = const []}) async {
     if (choice != null) SharedPreferences.setMockInitialValues({'shareUsage': choice});
     tester.view.physicalSize = const Size(800, 3000);
     tester.view.devicePixelRatio = 1;
@@ -156,7 +156,7 @@ void main() {
         '/users/me/progress/muscles' => {'muscles': <String, dynamic>{}},
         '/users/me/meals' => {'meals': <dynamic>[]},
         '/users/me/sessions' => {'sessions': <dynamic>[], 'pagination': <String, dynamic>{}},
-        '/users/me/friends' => {'friends': <dynamic>[], 'requests': <dynamic>[]},
+        '/users/me/friends' => {'friends': friends, 'requests': <dynamic>[]},
         _ => <String, dynamic>{},
       },
     );
@@ -197,9 +197,12 @@ void main() {
   });
 
   testWidgets('Amigos abierto desde Perfil se manda, sin ningún dato de Marta', (tester) async {
-    await openHome(tester, choice: true);
+    // Con más de tres amigos, el Perfil enseña los primeros y «Ver todos» abre la pantalla entera
+    await openHome(tester, choice: true, friends: [
+      for (final name in ['Dora', 'Leo', 'Nora', 'Pau']) {'_id': name, 'name': name},
+    ]);
     await openTab(tester, 'Perfil');
-    await tester.tap(find.text('Amigos').first);
+    await tester.tap(find.text('Ver todos'));
     await tester.pumpAndSettle();
     await send(tester);
 
