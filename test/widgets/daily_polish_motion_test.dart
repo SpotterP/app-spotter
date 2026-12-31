@@ -350,8 +350,6 @@ void main() {
       await tester.pumpWidget(host(FriendTile(
         friend: friend('d1'),
         onOpen: () {},
-        onCompare: () {},
-        onRemove: () {},
       )));
       await tester.pumpAndSettle();
 
@@ -366,8 +364,6 @@ void main() {
       await tester.pumpWidget(host(FriendTile(
         friend: friend(''),
         onOpen: () {},
-        onCompare: () {},
-        onRemove: () {},
       )));
       await tester.pumpAndSettle();
       expect(find.byType(Hero), findsNothing);
@@ -380,8 +376,6 @@ void main() {
       await tester.pumpWidget(host(FriendTile(
         friend: friend('d1'),
         onOpen: () => opened++,
-        onCompare: () {},
-        onRemove: () {},
       )));
       await tester.pumpAndSettle();
 
@@ -398,6 +392,7 @@ void main() {
     testWidgets('el perfil de la amiga lleva el mismo Hero que su ficha en la lista', (tester) async {
       final auth = AuthProvider(
         httpRequest: (path, {method = 'GET', body, token}) async {
+          if (path.contains('/workouts')) return {'workouts': <dynamic>[]};
           return {'sessions': <dynamic>[], 'pagination': {'page': 1, 'hasNextPage': false}};
         },
       );
