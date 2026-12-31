@@ -115,7 +115,7 @@ void main() {
       // La cuarta estrella: el RatingBar reparte las 5 estrellas a lo ancho
       final bar = tester.getRect(find.byType(RatingBar));
       await tester.tapAt(Offset(bar.left + bar.width * 0.7, bar.center.dy));
-      await tester.enterText(find.byType(TextField).last, '  Me dolió el hombro  ');
+      await tester.enterText(find.widgetWithText(TextField, 'Nota'), '  Me dolió el hombro  ');
       await tester.tap(find.text('Guardar entreno'));
       await tester.pumpAndSettle();
 

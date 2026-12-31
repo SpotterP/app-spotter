@@ -196,6 +196,17 @@ class _SessionSummaryScreenState extends State<SessionSummaryScreen> {
             ),
           ),
           const SizedBox(height: 18),
+          TextField(
+            controller: _noteController,
+            maxLength: 500,
+            maxLines: 3,
+            decoration: const InputDecoration(
+              labelText: 'Nota',
+              hintText: 'Por ejemplo: me dolió el hombro',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 14),
           const Text('¿Dónde has entrenado?', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
           Wrap(
@@ -224,17 +235,6 @@ class _SessionSummaryScreenState extends State<SessionSummaryScreen> {
               labelText: 'Lugar del entrenamiento',
               hintText: 'Ej. Parque de calistenia, ruta del río, gimnasio...',
               prefixIcon: Icon(Icons.place_outlined),
-              border: OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 14),
-          TextField(
-            controller: _noteController,
-            maxLength: 500,
-            maxLines: 3,
-            decoration: const InputDecoration(
-              labelText: 'Nota',
-              hintText: 'Por ejemplo: me dolió el hombro',
               border: OutlineInputBorder(),
             ),
           ),

@@ -53,16 +53,25 @@ void main() {
     await tester.tap(find.text('Abrir'));
     await tester.pumpAndSettle();
 
-    // Se muestran opciones que no se limitan a gimnasios
+    // Desplaza hasta la sección del lugar (debajo de Nota) y comprueba opciones que no se limitan a gimnasios
+    await tester.scrollUntilVisible(
+      find.text('Parque de calistenia'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Parque de calistenia'), findsOneWidget);
     expect(find.text('Calle / aire libre'), findsOneWidget);
     expect(find.text('Ruta de running'), findsOneWidget);
 
-    await tester.ensureVisible(find.text('Parque de calistenia'));
     await tester.tap(find.text('Parque de calistenia'));
     await tester.pump();
 
     // También puede concretar el lugar libremente en el campo de texto
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('session-location-input')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.enterText(find.byKey(const ValueKey('session-location-input')), 'Parque de calistenia del Retiro');
     await tester.pump();
 
