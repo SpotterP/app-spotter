@@ -171,29 +171,29 @@ void main() {
           ),
         );
 
-    testWidgets('las 3 cifras entran escalonadas y el KPI roda en odómetro', (tester) async {
+    Future<void> openSummary(WidgetTester tester) async {
+      await tester.tap(find.text('Ver el resumen'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('la mancuerna se carga con movimiento y acaba con las cifras del entreno', (tester) async {
       await tester.pumpWidget(screen());
       await tester.pump(const Duration(milliseconds: 150));
-      // Las entradas escalonadas siguen en marcha
       expect(tester.hasRunningAnimations, isTrue);
 
       await tester.pumpAndSettle();
       expect(tester.hasRunningAnimations, isFalse);
-      expect(odometerValues(tester), containsAll(['2', '2.000 kg']));
-      expect(find.text('TIEMPO'), findsOneWidget);
-      expect(find.text('SERIES'), findsOneWidget);
-      expect(find.text('VOLUMEN'), findsOneWidget);
+      expect(find.textContaining('2.000', findRichText: true), findsOneWidget);
+      expect(find.text('45 min, 2 series'), findsOneWidget);
     });
 
-    testWidgets('las tarjetas de récord y logro entran con resorte y su brillo se asienta', (tester) async {
+    testWidgets('en el resumen salen el récord y el logro, sin nada en marcha', (tester) async {
       await tester.pumpWidget(screen());
-      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pumpAndSettle();
+      await openSummary(tester);
+
       expect(find.text('Nuevo récord'), findsOneWidget);
       expect(find.text('Nuevo logro'), findsOneWidget);
-      // Resorte + shimmer en marcha
-      expect(tester.hasRunningAnimations, isTrue);
-
-      await tester.pumpAndSettle();
       expect(tester.hasRunningAnimations, isFalse);
       expect(tester.takeException(), isNull);
     });
@@ -201,10 +201,10 @@ void main() {
     testWidgets('con movimiento reducido todo aparece quieto', (tester) async {
       await tester.pumpWidget(screen(disableAnimations: true));
       await tester.pump(const Duration(milliseconds: 120));
-      await tester.pumpAndSettle();
 
       expect(tester.hasRunningAnimations, isFalse);
-      expect(odometerValues(tester), containsAll(['2', '2.000 kg']));
+      expect(find.textContaining('2.000', findRichText: true), findsOneWidget);
+      await openSummary(tester);
       expect(find.text('Nuevo récord'), findsOneWidget);
     });
 
