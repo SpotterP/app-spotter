@@ -9,7 +9,6 @@ import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
 import '../services/meal_service.dart';
 import '../services/usage_tracker.dart';
-import '../theme/app_theme.dart';
 import '../utils/meal_math.dart';
 import '../widgets/chrome_card.dart';
 import '../widgets/chrome_scaffold.dart';

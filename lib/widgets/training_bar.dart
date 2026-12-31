@@ -9,7 +9,6 @@ import '../providers/auth_provider.dart';
 import '../screens/training_session_screen.dart';
 import '../services/training_draft_store.dart';
 import '../theme/app_colors.dart';
-import 'chrome_card.dart';
 import 'elapsed_time.dart';
 
 // La barra del entrenamiento minimizado (o que quedó a medias): cuánto lleva y el ejercicio que toca.
