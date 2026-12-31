@@ -63,21 +63,25 @@ class ChromeScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: appBar,
-      drawer: drawer,
-      resizeToAvoidBottomInset: resizeToAvoidBottomInset,
-      floatingActionButton: floatingActionButton,
-      bottomNavigationBar: bottomNavigationBar,
-      extendBody: extendBody,
-      // El resplandor va detrás del contenido y no se come los toques
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          const IgnorePointer(child: ChromeGlow()),
-          body,
-        ],
-      ),
+    // El resplandor va detrás del Scaffold entero (barra de arriba incluida) y no se come los toques.
+    // Por eso el Scaffold va sin fondo y la barra de arriba es transparente: así el degradado es uno
+    // solo, sin el corte que se veía entre la barra y el contenido
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        ColoredBox(color: Theme.of(context).scaffoldBackgroundColor),
+        const IgnorePointer(child: ChromeGlow()),
+        Scaffold(
+          backgroundColor: Colors.transparent,
+          appBar: appBar,
+          drawer: drawer,
+          resizeToAvoidBottomInset: resizeToAvoidBottomInset,
+          floatingActionButton: floatingActionButton,
+          bottomNavigationBar: bottomNavigationBar,
+          extendBody: extendBody,
+          body: body,
+        ),
+      ],
     );
   }
 }

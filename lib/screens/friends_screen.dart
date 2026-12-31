@@ -201,12 +201,11 @@ class _FriendsScreenState extends State<FriendsScreen> {
   // Las solicitudes y las amigas. Sin nada de eso, un mensaje en vez de las listas vacías
   List<Widget> _lists(FriendsData data) {
     if (data.isEmpty) {
-      return [
-        const Center(
-          child: StateView.empty(
-            title: 'Todavía no tienes amigos',
-            message: 'Añade a alguien con su nombre de usuario',
-          ),
+      // Sin el Center, la tarjeta ocupa el ancho de la pantalla como las demás
+      return const [
+        StateView.empty(
+          title: 'Todavía no tienes amigos',
+          message: 'Añade a alguien con su nombre de usuario',
         ),
       ];
     }

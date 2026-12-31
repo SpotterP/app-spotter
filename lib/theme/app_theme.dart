@@ -154,9 +154,10 @@ class AppTheme {
         labelMedium: t.labelMedium?.merge(text),
         labelSmall: t.labelSmall?.merge(text),
       ),
-      // La barra de arriba, del color del fondo y con el título en Spotter Display
+      // La barra de arriba, sin fondo propio (el fondo lo pone ChromeScaffold con su resplandor, y
+      // así no se ve el corte entre la barra y el contenido) y con el título en Spotter Display
       appBarTheme: AppBarTheme(
-        backgroundColor: scheme.surface,
+        backgroundColor: Colors.transparent,
         foregroundColor: scheme.onSurface,
         surfaceTintColor: Colors.transparent,
         titleTextStyle: display.copyWith(fontSize: 20, color: scheme.onSurface),
@@ -204,6 +205,43 @@ class AppTheme {
             ),
             child: child,
           ),
+        ),
+      ),
+      // Los menús que salen de un botón (el de cada rutina) y los diálogos: la misma chapa, con el
+      // radio y el borde de las tarjetas, para que no desentonen
+      popupMenuTheme: PopupMenuThemeData(
+        color: scheme.surfaceContainerHigh,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: scheme.outlineVariant)),
+        textStyle: TextStyle(fontFamily: 'Hanken Grotesk', fontWeight: FontWeight.w600, color: scheme.onSurface),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: scheme.surfaceContainerHigh,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide(color: scheme.outlineVariant)),
+        titleTextStyle: display.copyWith(fontSize: 19, color: scheme.onSurface),
+      ),
+      // Las fichas (las secciones de Progreso, los filtros): la chapa del tema, y la elegida con la
+      // superficie más alta. El amarillo no se usa aquí
+      chipTheme: ChipThemeData(
+        backgroundColor: scheme.surfaceContainerLow,
+        selectedColor: scheme.surfaceContainerHighest,
+        secondarySelectedColor: scheme.surfaceContainerHighest,
+        disabledColor: scheme.surfaceContainerLow,
+        labelStyle: TextStyle(color: scheme.onSurface, fontWeight: FontWeight.w600, fontSize: 12),
+        secondaryLabelStyle: TextStyle(color: scheme.onSurface, fontWeight: FontWeight.w800, fontSize: 12),
+        side: BorderSide(color: scheme.outlineVariant),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+      // Los selectores de dos o tres opciones (Semana/Mes, las secciones de Progreso): el elegido se
+      // marca con la superficie más alta del tema, no con amarillo, que se guarda para la acción principal
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: SegmentedButton.styleFrom(
+          backgroundColor: scheme.surfaceContainerLow,
+          foregroundColor: scheme.onSurfaceVariant,
+          selectedBackgroundColor: scheme.surfaceContainerHighest,
+          selectedForegroundColor: scheme.onSurface,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
