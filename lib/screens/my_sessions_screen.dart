@@ -7,6 +7,7 @@ import '../services/progress_service.dart';
 import '../services/usage_tracker.dart';
 import '../widgets/session_tile.dart';
 import '../widgets/state_view.dart';
+import '../widgets/chrome_scaffold.dart';
 
 // Todos mis entrenamientos, el más reciente primero. Se piden de 20 en 20: al llegar al final salen más
 class MySessionsScreen extends StatefulWidget {
@@ -74,7 +75,7 @@ class _MySessionsScreenState extends State<MySessionsScreen> {
   Widget build(BuildContext context) {
     final sessions = _pager.sessions;
 
-    return Scaffold(
+    return ChromeScaffold(
       appBar: AppBar(title: const Text('Mis entrenos')),
       body: ListView(
         controller: _scroll,

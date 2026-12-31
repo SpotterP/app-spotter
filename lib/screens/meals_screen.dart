@@ -20,6 +20,8 @@ import '../utils/camera_permission.dart';
 import '../utils/meal_math.dart';
 import '../widgets/macros_card.dart';
 import '../widgets/meal_slot_card.dart';
+import '../widgets/chrome_card.dart';
+import '../widgets/chrome_scaffold.dart';
 import '../widgets/meals_ring.dart';
 import '../widgets/state_view.dart';
 import '../widgets/voice_dot_waveform.dart';
@@ -609,7 +611,7 @@ class _MealsScreenState extends State<MealsScreen> {
   Widget build(BuildContext context) {
     final isToday = _date == dayKey(DateTime.now());
 
-    return Scaffold(
+    return ChromeScaffold(
       appBar: AppBar(title: const Text('Comidas')),
       body: ListView(
         padding: const EdgeInsets.all(16),
@@ -661,7 +663,7 @@ class _MealsScreenState extends State<MealsScreen> {
       // La vista previa: se ve antes de subirla, para confirmar que es la comida buena
       if (_photo != null && _photoEstimate == null) ...[
         const SizedBox(height: 8),
-        Card(
+        ChromeCard(
           child: Padding(
             padding: const EdgeInsets.all(12),
             child: Column(
@@ -743,7 +745,7 @@ class _MealsScreenState extends State<MealsScreen> {
           ),
           if (_estimate != null) ...[
             const SizedBox(height: 8),
-            Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            ChromeCard(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text('Estimación basada en USDA FoodData Central', style: TextStyle(fontWeight: FontWeight.bold)),
               const SizedBox(height: 6),
               for (var index = 0; index < _estimate!.items.length; index++) ...[
@@ -766,7 +768,7 @@ class _MealsScreenState extends State<MealsScreen> {
           // La grabación por audio: estado, error y estimación
           if (_audioState == _AudioState.recording) ...[
             const SizedBox(height: 8),
-            Card(
+            ChromeCard(
               child: Padding(
                 padding: const EdgeInsets.all(12),
                 child: Row(
@@ -787,7 +789,7 @@ class _MealsScreenState extends State<MealsScreen> {
           ],
           if (_audioState == _AudioState.sending) ...[
             const SizedBox(height: 8),
-            const Card(
+            const ChromeCard(
               child: Padding(
                 padding: EdgeInsets.all(12),
                 child: Row(
@@ -817,7 +819,7 @@ class _MealsScreenState extends State<MealsScreen> {
           if (_searched && _results.isEmpty)
             const Padding(padding: EdgeInsets.only(top: 12), child: Text('No hay ningún alimento con ese nombre')),
           for (final food in _results)
-            Card(
+            ChromeCard(
               child: ListTile(
                 title: Text(food.name),
                 subtitle: Text('${food.caloriesPer100g} kcal por 100 g'),
@@ -854,7 +856,7 @@ class _MealsScreenState extends State<MealsScreen> {
       total += itemCalories(index);
     }
 
-    return Card(
+    return ChromeCard(
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(
@@ -955,7 +957,7 @@ class _MealsScreenState extends State<MealsScreen> {
     final grams = parseGrams(_gramsController.text);
     final valid = gramsError(_gramsController.text) == null;
 
-    return Card(
+    return ChromeCard(
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(
@@ -1046,7 +1048,7 @@ class _MealsScreenState extends State<MealsScreen> {
   Widget _summaryCard(DayMeals data, int? goal) {
     final theme = Theme.of(context);
 
-    return Card(
+    return ChromeCard(
       margin: EdgeInsets.zero,
       child: Padding(
         padding: const EdgeInsets.only(top: 16),

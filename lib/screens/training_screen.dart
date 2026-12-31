@@ -18,6 +18,9 @@ import '../services/progress_service.dart';
 import '../services/training_draft_store.dart';
 import '../services/workout_service.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
+import '../widgets/chrome_card.dart';
+import '../widgets/chrome_scaffold.dart';
 import '../widgets/plan_week_strip.dart';
 import '../widgets/readiness_card.dart';
 import '../widgets/routine_dialogs.dart';
@@ -263,10 +266,10 @@ class _TrainingScreenState extends State<TrainingScreen> with WidgetsBindingObse
   Widget _buildPending(PendingSession session) {
     final rejected = session.error != null;
 
-    return Card(
+    return ChromeCard(
       margin: const EdgeInsets.only(bottom: 16),
-      // Banda amarilla tenue
-      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.14),
+      // Banda amarilla tenue: la chapa del tema, teñida del amarillo del aviso
+      tint: Theme.of(context).colorScheme.primary.withValues(alpha: 0.14),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -368,7 +371,7 @@ class _TrainingScreenState extends State<TrainingScreen> with WidgetsBindingObse
     final upcoming = upcomingWorkouts(workouts, _today);
     final next = upcoming.isEmpty ? null : upcoming.first;
 
-    return Card(
+    return ChromeCard(
       margin: const EdgeInsets.only(top: 8),
       child: ListTile(
         leading: const Icon(Icons.event_outlined),
@@ -387,7 +390,7 @@ class _TrainingScreenState extends State<TrainingScreen> with WidgetsBindingObse
     final workouts = _workouts;
     final todays = (workouts ?? const <Workout>[]).where((w) => w.days.contains(todayKey));
 
-    return Scaffold(
+    return ChromeScaffold(
       // Sin SafeArea exterior: en los iPhone con notch (padding.top 59) cortaba las
       // tarjetas a la mitad al hacer scroll y sumaba una banda muerta arriba. El inset
       // superior va al padding de la lista, así el contenido puede deslizar bajo el
@@ -464,21 +467,22 @@ class CaloriesTodayCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
 
-    return Card(
-      margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: scheme.outlineVariant)),
+    return ChromeCard(
+      radius: 18,
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('CALORÍAS HOY', style: TextStyle(fontSize: 11, letterSpacing: 0.5, color: scheme.onSurfaceVariant)),
-            const SizedBox(height: 4),
+            // La etiqueta en MAYÚSCULAS con aire, y debajo la cifra grande en Spotter Display
+            Text('CALORÍAS HOY', style: AppTheme.label(context, size: 9.5)),
+            const SizedBox(height: 6),
             if (goal == null)
               Text('Pon tu objetivo de kcal en el perfil', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant))
             else ...[
-              Text('${eaten ?? 0} / $goal', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 6),
+              // La cifra de kcal, en Spotter Display y con el tracking apretado
+              Text('${eaten ?? 0} / $goal', style: AppTheme.figure(context, size: 22)),
+              const SizedBox(height: 8),
               ClipRRect(
                 borderRadius: BorderRadius.circular(4),
                 child: LinearProgressIndicator(
@@ -550,38 +554,40 @@ class RecoveryTodayCard extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final items = _highlights();
 
-    return Card(
-      margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: scheme.outlineVariant)),
+    return ChromeCard(
+      radius: 18,
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('RECUPERACIÓN', style: TextStyle(fontSize: 11, letterSpacing: 0.5, color: scheme.onSurfaceVariant)),
-            const SizedBox(height: 6),
+            Text('RECUPERACIÓN', style: AppTheme.label(context, size: 9.5)),
+            const SizedBox(height: 8),
             if (items.isEmpty)
               Text('Sin entrenos esta semana', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant))
             else
               for (var i = 0; i < items.length; i++) ...[
-                if (i > 0) const SizedBox(height: 4),
-                Row(
-                  children: [
-                    Container(
-                      width: 8,
-                      height: 8,
-                      decoration: BoxDecoration(color: _dotColor(items[i].state, Theme.of(context)), shape: BoxShape.circle),
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        _label(items[i]),
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                if (i > 0) const ChromeHairline(),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 5),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(color: _dotColor(items[i].state, Theme.of(context)), shape: BoxShape.circle),
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          _label(items[i]),
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
           ],

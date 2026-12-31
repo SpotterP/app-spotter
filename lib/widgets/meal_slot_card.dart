@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/meal.dart';
 import '../utils/meal_math.dart';
+import 'chrome_card.dart';
 import 'tactile_press.dart';
 
 // Las cuatro franjas que enseña Comidas, en el orden del día. La API guarda la merienda como snack
@@ -76,7 +77,7 @@ class MealSlotCard extends StatelessWidget {
     final motion = reduced ? Duration.zero : const Duration(milliseconds: 260);
     final subtotal = meals.isEmpty ? '—' : '$calories kcal';
 
-    return Card(
+    return ChromeCard(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 4, 8),
         child: Column(

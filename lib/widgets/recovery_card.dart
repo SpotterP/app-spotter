@@ -12,6 +12,8 @@ import 'body_figure.dart';
 import 'health_buffer_bar.dart';
 import 'odometer_text.dart';
 
+import 'chrome_card.dart';
+
 // Recuperación muscular: la figura del cuerpo (frente y espalda, una al lado de la otra) en rojo, naranja o verde
 // según el tiempo que ha pasado desde que se entrenó cada grupo, con la leyenda y la lista de grupos.
 // Pide los músculos de los últimos 7 días (GET /users/me/progress/muscles) y usa la última vez de cada grupo.
@@ -316,6 +318,6 @@ class _RecoveryCardState extends State<RecoveryCard> {
     );
 
     if (widget.embedded) return content;
-    return Card(child: Padding(padding: const EdgeInsets.all(16), child: content));
+    return ChromeCard(child: Padding(padding: const EdgeInsets.all(16), child: content));
   }
 }

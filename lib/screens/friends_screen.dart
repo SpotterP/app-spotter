@@ -11,6 +11,8 @@ import '../widgets/friend_tile.dart';
 import '../widgets/state_view.dart';
 import 'compare_screen.dart';
 import 'friend_profile_screen.dart';
+import '../widgets/chrome_card.dart';
+import '../widgets/chrome_scaffold.dart';
 
 // Amigos: el usuario añade a alguien por su nombre de usuario, acepta las solicitudes que le llegan
 // y ve a quién tiene de amigo. Se llega desde el Perfil.
@@ -159,7 +161,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
   Widget build(BuildContext context) {
     final data = _data;
 
-    return Scaffold(
+    return ChromeScaffold(
       appBar: AppBar(title: const Text('Amigos')),
       body: ListView(
         padding: const EdgeInsets.all(16),
@@ -199,12 +201,11 @@ class _FriendsScreenState extends State<FriendsScreen> {
   // Las solicitudes y las amigas. Sin nada de eso, un mensaje en vez de las listas vacías
   List<Widget> _lists(FriendsData data) {
     if (data.isEmpty) {
-      return [
-        const Center(
-          child: StateView.empty(
-            title: 'Todavía no tienes amigos',
-            message: 'Añade a alguien con su nombre de usuario',
-          ),
+      // Sin el Center, la tarjeta ocupa el ancho de la pantalla como las demás
+      return const [
+        StateView.empty(
+          title: 'Todavía no tienes amigos',
+          message: 'Añade a alguien con su nombre de usuario',
         ),
       ];
     }
@@ -252,7 +253,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
       if (data.friends.isNotEmpty) ...[
         Text('Tus amigos', style: theme.textTheme.titleLarge),
         const SizedBox(height: 8),
-        Card(
+        ChromeCard(
           margin: EdgeInsets.zero,
           clipBehavior: Clip.antiAlias,
           child: Column(
@@ -275,7 +276,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
       if (data.sent.isNotEmpty) ...[
         Text('Solicitudes enviadas', style: theme.textTheme.labelMedium?.copyWith(color: scheme.onSurfaceVariant)),
         const SizedBox(height: 8),
-        Card(
+        ChromeCard(
           margin: EdgeInsets.zero,
           child: Column(
             children: [

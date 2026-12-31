@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/training.dart';
 import '../theme/app_colors.dart';
 import 'current_exercise_card.dart';
+import 'chrome_card.dart';
 
 // Un punto de la fila de series: relleno si esa serie ya está hecha, hueco si está pendiente.
 class SetDot extends StatelessWidget {
@@ -45,7 +46,7 @@ class FocusBody extends StatelessWidget {
 
     // Sin series pendientes: no queda nada que apuntar y se puede cerrar el entrenamiento
     if (current == null) {
-      return Card(
+      return ChromeCard(
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(

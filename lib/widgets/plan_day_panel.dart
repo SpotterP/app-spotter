@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/body_muscles.dart';
 import '../models/workout.dart';
 import 'body_figure.dart';
+import 'chrome_card.dart';
 
 // El panel del día elegido en el Mes de Plan: "TOCA HOY" (o el estado del día) y la fecha, y debajo cada rutina de
 // ese día con su figura y los botones para empezarla, verla o quitarla. Siempre hay un botón para asignar otra.
@@ -42,7 +43,7 @@ class PlanDayPanel extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final reduce = MediaQuery.disableAnimationsOf(context);
 
-    return Card(
+    return ChromeCard(
       // El contenido del día se cruza suavemente cuando cambia la fecha elegida
       child: AnimatedSwitcher(
         duration: reduce ? Duration.zero : const Duration(milliseconds: 220),
@@ -58,7 +59,7 @@ class PlanDayPanel extends StatelessWidget {
         child: KeyedSubtree(
           key: ValueKey('${date.year}-${date.month}-${date.day}'),
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(18),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [

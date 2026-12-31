@@ -12,6 +12,8 @@ import '../services/progress_photo_service.dart';
 import '../services/usage_tracker.dart';
 import '../widgets/state_view.dart';
 import 'progress_photo_compare_screen.dart';
+import '../widgets/chrome_card.dart';
+import '../widgets/chrome_scaffold.dart';
 
 // "Fotos de progreso": mis fotos con su fecha (la más reciente primero), subir una de la galería y borrarla
 class ProgressPhotosScreen extends StatefulWidget {
@@ -146,14 +148,11 @@ class _ProgressPhotosScreenState extends State<ProgressPhotosScreen> {
 
     final selected = _selected.contains(photo.id);
 
-    return Card(
+    return ChromeCard(
+      radius: 14,
       clipBehavior: Clip.antiAlias,
-      shape: selected
-          ? RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-              side: BorderSide(color: Theme.of(context).colorScheme.primary, width: 3),
-            )
-          : null,
+      // La foto elegida para comparar se marca con el tinte amarillo de la chapa
+      tint: selected ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.35) : null,
       child: InkWell(
         onTap: _comparing ? () => _toggleSelected(photo) : null,
         child: Column(
@@ -225,7 +224,7 @@ class _ProgressPhotosScreenState extends State<ProgressPhotosScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return ChromeScaffold(
       appBar: AppBar(
         title: Text(_comparing ? 'Elige dos fotos' : 'Fotos de progreso'),
         leading: _comparing ? IconButton(icon: const Icon(Icons.close), tooltip: 'Cancelar', onPressed: _toggleComparing) : null,

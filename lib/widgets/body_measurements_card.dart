@@ -8,6 +8,7 @@ import '../services/body_measurement_service.dart';
 import '../services/http_client.dart';
 import '../utils/meal_math.dart';
 import '../utils/weight_input.dart';
+import 'chrome_card.dart';
 import 'line_chart.dart';
 
 // La tarjeta "Medidas" de Progreso, con el mismo estilo que la del peso: apuntar las medidas de hoy,
@@ -216,7 +217,7 @@ class _BodyMeasurementsCardState extends State<BodyMeasurementsCard> {
     final scheme = Theme.of(context).colorScheme;
     final measurements = _measurements;
 
-    return Card(
+    return ChromeCard(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(

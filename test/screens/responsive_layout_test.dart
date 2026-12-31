@@ -10,6 +10,7 @@ import 'package:app_spotter/screens/home_screen.dart';
 import 'package:app_spotter/screens/training_screen.dart';
 import 'package:app_spotter/services/training_draft_store.dart';
 import 'package:app_spotter/widgets/readiness_card.dart';
+import 'package:app_spotter/widgets/chrome_scaffold.dart';
 import 'package:app_spotter/widgets/training_header.dart';
 import 'package:app_spotter/theme/app_theme.dart';
 import 'package:app_spotter/widgets/training_bar.dart';
@@ -18,6 +19,8 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../nav_bar_helpers.dart';
 
 // app-spotter#264 / S4: la app se adapta a cada pantalla sin recortes ni desbordes.
 //
@@ -116,9 +119,9 @@ void main() {
       await tester.pumpAndSettle();
 
       // La barra de abajo existe: hay sesión y estamos dentro
-      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.byKey(navBarKey), findsOneWidget);
       // Un TextScaler.linear(1.6) entrante se recorta a lo sumo 1.25 en toda la app
-      expect(_effectiveScale(tester, find.byType(NavigationBar)), lessThanOrEqualTo(125));
+      expect(_effectiveScale(tester, find.byKey(navBarKey)), lessThanOrEqualTo(125));
     });
 
     testWidgets('SpotterResponsiveLayout recorta la escala por arriba y por abajo', (tester) async {
@@ -211,7 +214,7 @@ void main() {
             Icons.person_outline, // Perfil
             Icons.fitness_center_outlined, // Entrenar
           ]) {
-            await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.byIcon(icon)));
+            await tester.tap(find.byKey(navSlotKey(navTabIds[icon]!)));
             await tester.pumpAndSettle();
             expect(tester.takeException(), isNull, reason: 'desborde al cambiar de pestaña en $label');
           }
@@ -245,14 +248,14 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 
-      // La barra es compacta (62 pt de contenido) y su fondo llega hasta el borde
-      // inferior de la pantalla: el contenido (iconos y etiquetas) queda muy por
-      // encima del indicador de inicio y no hay banda vacía debajo
-      final navRect = tester.getRect(find.byType(NavigationBar));
-      expect(navRect.height, 62);
+      // La píldora es compacta (56 pt de chapa) y flota dejando el hueco del SafeArea
+      // inferior (34): los iconos quedan muy por encima del indicador de inicio y el
+      // fondo de la pantalla llega hasta el borde inferior, sin banda vacía debajo
+      final navRect = navPillRect(tester);
+      expect(navRect.height, 56);
       expect(844 - navRect.top, lessThanOrEqualTo(92));
-      final barRect = tester.getRect(find.ancestor(of: find.byType(NavigationBar), matching: find.byType(ColoredBox)).first);
-      expect(barRect.bottom, moreOrLessEquals(844));
+      expect(navRect.bottom, moreOrLessEquals(844 - 34));
+      expect(tester.getRect(find.byType(ChromeGlow).first).bottom, moreOrLessEquals(844));
     });
 
     testWidgets('el TrainingBar no se solapa con el indicador de inicio ni desborda en landscape', (tester) async {
@@ -286,11 +289,11 @@ void main() {
       // La barra del entreno está visible y justo encima de la barra de navegación
       expect(find.byType(TrainingBar), findsOneWidget);
       final barRect = tester.getRect(find.byType(TrainingBar));
-      final navRect = tester.getRect(find.byType(NavigationBar));
+      final navRect = tester.getRect(find.byKey(navBarKey));
       expect(barRect.bottom, lessThanOrEqualTo(navRect.top + 0.001));
-      // Y el fondo de la barra de navegación sigue llegando al borde inferior de la pantalla
-      final barBg = tester.getRect(find.ancestor(of: find.byType(NavigationBar), matching: find.byType(ColoredBox)).first);
-      expect(barBg.bottom, moreOrLessEquals(390));
+      // Y la píldora de abajo sigue flotando sobre el fondo, que llega al borde inferior
+      expect(navPillRect(tester).bottom, moreOrLessEquals(390 - 20));
+      expect(tester.getRect(find.byType(ChromeGlow).first).bottom, moreOrLessEquals(390));
     });
   });
 
@@ -328,20 +331,19 @@ void main() {
       await pumpIphoneHome(tester);
       expect(tester.takeException(), isNull);
 
-      final navRect = tester.getRect(find.byType(NavigationBar));
-      // Barra compacta de 62 pt: ni los 80 de Material ni los 80+34 con el SafeArea interior
-      expect(navRect.height, 62);
-      // Alto total medido desde el borde superior de la barra hasta el borde de la pantalla
+      final navRect = navPillRect(tester);
+      // Píldora compacta de 56 pt: ni los 80 de Material ni los 80+34 con el SafeArea interior
+      expect(navRect.height, 56);
+      // Alto total medido desde el borde superior de la píldora hasta el borde de la pantalla
       expect(852 - navRect.top, lessThanOrEqualTo(92));
-      expect(852 - navRect.top, moreOrLessEquals(62 + 22));
+      expect(852 - navRect.top, moreOrLessEquals(56 + 34));
 
       // El contenido de la barra se queda muy por encima del indicador de inicio
       expect(navRect.bottom, lessThanOrEqualTo(852 - 12));
 
-      // El fondo de la barra (el mismo color de la barra) llega hasta el borde inferior:
-      // no hay franja negra debajo
-      final barRect = tester.getRect(find.ancestor(of: find.byType(NavigationBar), matching: find.byType(ColoredBox)).first);
-      expect(barRect.bottom, moreOrLessEquals(852));
+      // La píldora flota y el fondo de la pantalla llega hasta el borde inferior: no hay
+      // franja negra debajo del hueco del indicador de inicio
+      expect(tester.getRect(find.byType(ChromeGlow).first).bottom, moreOrLessEquals(852));
     });
 
     testWidgets('Entrenar: la lista respeta el inset superior (59 pt) sin SafeArea que la recorte', (tester) async {
@@ -369,7 +371,7 @@ void main() {
 
     testWidgets('Plan: el encabezado respeta el inset superior sin SafeArea', (tester) async {
       await pumpIphoneHome(tester);
-      await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.byIcon(Icons.calendar_month_outlined)));
+      await tester.tap(find.byKey(navSlotKey('plan')));
       await tester.pumpAndSettle();
 
       expect(find.ancestor(of: find.text('PLAN'), matching: find.byType(SafeArea)), findsNothing);

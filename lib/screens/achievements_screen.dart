@@ -8,6 +8,8 @@ import '../services/http_client.dart';
 import '../services/progress_service.dart';
 import '../services/usage_tracker.dart';
 import '../theme/app_colors.dart';
+import '../widgets/chrome_card.dart';
+import '../widgets/chrome_scaffold.dart';
 import '../widgets/medal_badge.dart';
 
 // Pantalla "Logros": por cada ejercicio que ha hecho, las medallas de peso conseguidas con su fecha
@@ -51,7 +53,7 @@ class _AchievementsScreenState extends State<AchievementsScreen> {
     final achievements = _achievements;
     final scheme = Theme.of(context).colorScheme;
 
-    return Scaffold(
+    return ChromeScaffold(
       appBar: AppBar(title: const Text('Logros')),
       body: _error != null
           ? Center(
@@ -85,14 +87,11 @@ class _AchievementsScreenState extends State<AchievementsScreen> {
   Widget _buildExercise(ExerciseAchievements item, ColorScheme scheme) {
     final hasMedals = item.unlocked.isNotEmpty;
 
-    return Card(
+    // La medalla conseguida se marca con el borde amarillo de lo destacado; las demás, con el de la chapa
+    return ChromeCard(
+      radius: 12,
       margin: const EdgeInsets.only(bottom: 8),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(
-          color: hasMedals ? AppColors.spot.withValues(alpha: 0.45) : scheme.outlineVariant.withValues(alpha: 0.5),
-        ),
-      ),
+      borderColor: hasMedals ? AppColors.spot.withValues(alpha: 0.45) : null,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         child: Column(

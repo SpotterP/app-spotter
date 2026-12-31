@@ -9,6 +9,7 @@ import '../services/body_weight_service.dart';
 import '../services/http_client.dart';
 import '../utils/meal_math.dart';
 import '../utils/weight_input.dart';
+import 'chrome_card.dart';
 import 'line_chart.dart';
 
 // La tarjeta "Peso corporal" de Progreso: un campo para apuntar el peso de hoy, la gráfica de cómo cambia y los
@@ -114,7 +115,7 @@ class _BodyWeightCardState extends State<BodyWeightCard> {
     final scheme = Theme.of(context).colorScheme;
     final weights = _weights;
 
-    return Card(
+    return ChromeCard(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(

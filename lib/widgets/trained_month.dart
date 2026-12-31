@@ -3,6 +3,7 @@ import 'dart:ui' show PathMetric;
 import 'package:flutter/material.dart';
 
 import '../models/workout.dart';
+import 'chrome_card.dart';
 import 'plan_week_strip.dart';
 import '../theme/app_colors.dart';
 
@@ -98,7 +99,7 @@ class TrainedMonth extends StatelessWidget {
     };
     final done = trainedDays.where((d) => d.startsWith(monthKey(month))).length;
 
-    return Card(
+    return ChromeCard(
       child: Padding(
         padding: EdgeInsets.all(compact ? 12 : 16),
         child: Center(

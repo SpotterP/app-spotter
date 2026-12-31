@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
 import '../services/usage_tracker.dart';
+import '../widgets/chrome_scaffold.dart';
 
 // Pantalla para borrar la cuenta (DELETE /users/me). Pide la contraseña y luego una confirmación más,
 // para no borrarla sin querer. Si va bien, el servidor cierra todas las sesiones y la app vuelve al login con un aviso.
@@ -95,7 +96,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return ChromeScaffold(
       appBar: AppBar(title: const Text('Borrar mi cuenta')),
       body: SafeArea(
         child: SingleChildScrollView(

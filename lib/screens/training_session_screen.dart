@@ -23,6 +23,7 @@ import '../services/workout_service.dart';
 import '../theme/app_colors.dart';
 import '../widgets/elapsed_time.dart';
 import '../widgets/current_exercise_card.dart';
+import '../widgets/chrome_scaffold.dart';
 import '../widgets/focus_body.dart';
 import '../widgets/numeric_keypad.dart';
 import '../widgets/readiness_card.dart';
@@ -32,6 +33,7 @@ import '../widgets/session_muscles_card.dart';
 import '../widgets/session_progress_header.dart';
 import 'exercise_picker_screen.dart';
 import 'session_summary_screen.dart';
+import '../widgets/chrome_card.dart';
 
 // Entrenamiento en curso. Si recibe una rutina, enseña sus ejercicios en orden con las series y
 // repeticiones previstas. Si no (workout null), empieza vacío y se van añadiendo ejercicios.
@@ -467,7 +469,7 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _minimize();
       },
-      child: Scaffold(
+      child: ChromeScaffold(
         // Arriba: minimizar, el nombre con el tiempo que lleva y Finalizar
         appBar: AppBar(
           leading: IconButton(icon: const Icon(Icons.keyboard_arrow_down), tooltip: 'Minimizar', onPressed: _minimize),
@@ -571,7 +573,7 @@ class _PlaylistCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
 
-    return Card(
+    return ChromeCard(
       margin: EdgeInsets.zero,
       child: ListTile(
         leading: Icon(Icons.music_note, color: scheme.primary),

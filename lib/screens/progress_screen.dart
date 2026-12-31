@@ -9,6 +9,9 @@ import '../services/http_client.dart';
 import '../services/progress_service.dart';
 import '../services/socket_service.dart';
 import '../services/training_draft_store.dart';
+import '../theme/app_theme.dart';
+import '../widgets/chrome_card.dart';
+import '../widgets/chrome_scaffold.dart';
 import '../widgets/body_measurements_card.dart';
 import '../widgets/body_weight_card.dart';
 import '../widgets/bending_nav_indicator.dart';
@@ -270,7 +273,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
 
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
-    return Scaffold(
+    return ChromeScaffold(
       appBar: AppBar(
         title: const Text('Progreso'),
         actions: [IconButton(icon: const Icon(Icons.refresh), tooltip: 'Actualizar', onPressed: _load)],
@@ -346,25 +349,23 @@ class _ProgressScreenState extends State<ProgressScreen> {
   }
 
   Widget _headerStat(BuildContext context, String label, String value) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: scheme.outlineVariant),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10, color: scheme.onSurfaceVariant)),
-          const SizedBox(height: 2),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(value, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-          ),
-        ],
+    // Cada cifra en su chapa: la etiqueta en MAYÚSCULAS arriba y el número grande en Spotter Display
+    return ChromeCard(
+      radius: 16,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTheme.label(context, size: 9)),
+            const SizedBox(height: 4),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(value, style: AppTheme.figure(context, size: 19)),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -530,7 +531,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
   void _push(Widget screen) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
 
   Widget _shortcut({required IconData icon, required String title, required String subtitle, required VoidCallback onTap}) {
-    return Card(
+    return ChromeCard(
       child: ListTile(
         leading: Icon(icon),
         title: Text(title),
@@ -618,7 +619,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
       ),
       const SizedBox(height: 16),
       if (!loading) ...[
-        Card(
+        ChromeCard(
           clipBehavior: Clip.antiAlias,
           child: ExpansionTile(
             leading: const Icon(Icons.bar_chart),
@@ -688,7 +689,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
         )
       else
         for (var g = 0; g < groupEntries.length; g++)
-          Card(
+          ChromeCard(
             margin: const EdgeInsets.only(bottom: 8),
             clipBehavior: Clip.antiAlias,
             child: ExpansionTile(
@@ -757,14 +758,14 @@ class _ProgressScreenState extends State<ProgressScreen> {
   Widget _buildSummary(Progress progress, List<TrainingSession> sessions) {
     final trainedDays = localTrainedDays(sessions);
 
-    return Card(
+    return ChromeCard(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('${progress.totalSessions}', style: const TextStyle(fontSize: 36, fontWeight: FontWeight.bold)),
-            Text('entrenamientos', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+            Text('${progress.totalSessions}', style: AppTheme.figure(context, size: 38)),
+            Text('ENTRENAMIENTOS', style: AppTheme.label(context, size: 9.5)),
             const SizedBox(height: 16),
             const Text('Días que has entrenado', style: TextStyle(fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),

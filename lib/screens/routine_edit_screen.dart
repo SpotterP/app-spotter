@@ -10,6 +10,8 @@ import '../services/http_client.dart';
 import '../services/usage_tracker.dart';
 import '../services/workout_service.dart';
 import '../theme/app_colors.dart';
+import '../widgets/chrome_card.dart';
+import '../widgets/chrome_scaffold.dart';
 import '../utils/supersets.dart';
 import '../widgets/body_figure.dart';
 import '../widgets/plan_routine_card.dart';
@@ -153,7 +155,7 @@ class _RoutineEditScreenState extends State<RoutineEditScreen> {
     // Mientras carga se pintan los ejercicios de mentira, y Skeletonizer deja la pantalla como esqueleto
     final rows = _loading ? _fakeRows : _rows;
 
-    return Scaffold(
+    return ChromeScaffold(
       appBar: AppBar(title: const Text('Editar rutina')),
       body: Skeletonizer(
         enabled: _loading,
@@ -223,10 +225,9 @@ class _RoutineEditScreenState extends State<RoutineEditScreen> {
     final hasLitMuscles = levels.values.any((v) => v > 0);
     final muscles = routineMuscles(Workout(id: widget.workoutId, name: _nameController.text, days: const [], exercises: rows));
 
-    return Card(
-      margin: EdgeInsets.zero,
+    return ChromeCard(
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -258,13 +259,11 @@ class _RoutineEditScreenState extends State<RoutineEditScreen> {
     final links = supersetLinks([for (final r in _loading ? _fakeRows : _rows) r.supersetGroup]);
     final linked = links[index];
 
-    return Card(
+    return ChromeCard(
       key: ValueKey(row.exercise.id),
-      // Los ejercicios de una superserie llevan el borde amarillo
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: row.supersetGroup != null ? AppColors.spot : Theme.of(context).dividerColor),
-      ),
+      // Los ejercicios de una superserie van con el tinte amarillo de la chapa
+      tint: row.supersetGroup != null ? AppColors.spot.withValues(alpha: 0.06) : null,
+      borderColor: row.supersetGroup != null ? AppColors.spot.withValues(alpha: 0.45) : null,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
         child: Column(

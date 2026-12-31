@@ -4,6 +4,7 @@ import '../theme/app_colors.dart';
 import '../utils/meal_math.dart';
 import 'health_buffer_bar.dart';
 import 'odometer_text.dart';
+import 'chrome_card.dart';
 
 // Proteína, hidratos y grasas del día, junto al anillo de calorías de Comidas.
 // Cada macro enseña sus gramos y una barra con la parte que supone de los gramos del día:
@@ -27,7 +28,7 @@ class MacrosCard extends StatelessWidget {
       ('Grasas', macros.fat, colors[2]),
     ];
 
-    return Card(
+    return ChromeCard(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(

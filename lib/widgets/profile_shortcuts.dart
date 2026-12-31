@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'chrome_card.dart';
+
 // Las kcal con punto de millar, como se escriben en español: 1450 -> 1.450
 String formatKcal(int kcal) {
   final digits = kcal.toString();
@@ -56,7 +58,7 @@ class _Shortcut extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
 
-    return Card(
+    return ChromeCard(
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       child: InkWell(

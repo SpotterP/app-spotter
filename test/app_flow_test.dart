@@ -16,6 +16,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'nav_bar_helpers.dart';
 import 'set_helpers.dart';
 
 // El recorrido de Marta por la app entera, tocando las pantallas como ella: entra, empieza la rutina Pierna,
@@ -251,10 +252,9 @@ void main() {
     await tester.pump();
   }
 
-  // Toca una pestaña de la barra de abajo
+  // Toca una pestaña de la barra de abajo (cada destino se toca por la clave de su hueco)
   Future<void> goToTab(WidgetTester tester, String label) async {
-    await tester.tap(find.descendant(
-        of: find.byType(NavigationBar), matching: find.text(label)));
+    await tester.tap(find.byKey(navSlotKey(label.toLowerCase())));
     await tester.pump();
   }
 
@@ -324,13 +324,18 @@ void main() {
     await logIn(tester, 'seminari7');
     await waitFor(tester, find.text('Empezar entrenamiento vacío'));
 
-    final bar = find.byType(NavigationBar);
+    final bar = find.byKey(navBarKey);
     final labels = tester
-        .widgetList<NavigationDestination>(
-            find.descendant(of: bar, matching: find.byType(NavigationDestination)))
-        .map((d) => d.label)
+        .widgetList<Tooltip>(find.descendant(of: bar, matching: find.byType(Tooltip)))
+        .map((t) => t.message)
         .toList();
-    expect(labels, ['Entrenar', 'Plan', 'Progreso', 'Comidas', 'Perfil']);
+    expect(labels, [
+      'Entrenar: lo que toca hoy',
+      'Plan: rutinas y calendario',
+      'Progreso: tu evolución y logros',
+      'Comidas: calorías y macros del día',
+      'Perfil: tu cuenta y ajustes',
+    ]);
     expect(find.descendant(of: bar, matching: find.text('Calendario')),
         findsNothing);
 
@@ -338,7 +343,7 @@ void main() {
     await goToTab(tester, 'Comidas');
     await waitFor(tester, find.text('Todavía no has apuntado nada este día'));
     expect(find.byType(BackButton), findsNothing);
-    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byKey(navBarKey), findsOneWidget);
 
     // Y Perfil ya no tiene el botón Comidas
     await goToTab(tester, 'Perfil');

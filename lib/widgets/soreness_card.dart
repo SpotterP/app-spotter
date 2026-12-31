@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/progress.dart';
 import '../models/soreness.dart';
 import '../utils/soreness_summary.dart';
+import 'chrome_card.dart';
 
 // En Progreso: qué grupos han dolido en el último mes, cuántas veces y lo fuerte que fue.
 // Si un grupo ha dolido en los 3 últimos entrenamientos, avisa de que quizá toca descansarlo.
@@ -19,7 +20,7 @@ class SorenessCard extends StatelessWidget {
     final stats = sorenessLastDays(sessions, now ?? DateTime.now());
     final repeated = repeatedSoreness(sessions);
 
-    return Card(
+    return ChromeCard(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(

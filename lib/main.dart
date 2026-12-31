@@ -11,6 +11,7 @@ import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/register_screen.dart';
 import 'theme/app_theme.dart';
+import 'widgets/chrome_card.dart';
 import 'widgets/usage_question.dart';
 
 // Punto de entrada de la app. main() es lo primero que se ejecuta y runApp() pinta el widget raíz.
@@ -158,7 +159,7 @@ class StartingSkeleton extends StatelessWidget {
         const Text('Cargando', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
         const SizedBox(height: 16),
         for (var i = 0; i < 4; i++) ...[
-          const Card(
+          const ChromeCard(
             child: ListTile(
               title: Text('Entrenamiento'),
               subtitle: Text('Hace un rato'),

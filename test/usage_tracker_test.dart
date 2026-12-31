@@ -16,6 +16,8 @@ import 'package:matomo_tracker/matomo_tracker.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'nav_bar_helpers.dart';
+
 // Las pantallas que se mandan a Matomo, con el paquete de verdad y un servidor falso
 void main() {
   late MatomoTracker matomo;
@@ -167,8 +169,7 @@ void main() {
   }
 
   Future<void> openTab(WidgetTester tester, String label) async {
-    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text(label)));
-    await tester.pumpAndSettle();
+    await tapNavTab(tester, label.toLowerCase());
   }
 
   testWidgets('al pasar de Entrenar a Plan, Plan se manda una sola vez', (tester) async {

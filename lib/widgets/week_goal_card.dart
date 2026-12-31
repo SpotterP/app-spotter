@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
+import '../theme/app_theme.dart';
 import '../utils/streak_pet.dart';
+import 'chrome_card.dart';
 import 'mascot_art.dart';
 import 'tick_ring_gauge.dart';
 
@@ -59,11 +61,9 @@ class _WeekGoalCardState extends State<WeekGoalCard> {
     final stage = petStage(widget.weeklyStreak);
     final species = widget.species ?? _saved;
 
-    return Card(
-      margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide(color: scheme.outlineVariant)),
+    return ChromeCard(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -71,7 +71,8 @@ class _WeekGoalCardState extends State<WeekGoalCard> {
               children: [
                 MascotIllustration(species: species, stage: stage, size: 42, animate: false),
                 const SizedBox(width: 12),
-                Expanded(child: Text('Esta semana: ${widget.done} de ${widget.goal}', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold))),
+                // El titular de la tarjeta, como cifra: Spotter Display con el tracking apretado
+                Expanded(child: Text('Esta semana: ${widget.done} de ${widget.goal}', style: AppTheme.figure(context, size: 21))),
                 TextButton(
                   onPressed: widget.onChange,
                   style: TextButton.styleFrom(minimumSize: const Size(48, 48)),

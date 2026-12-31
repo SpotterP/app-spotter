@@ -5,6 +5,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/music.dart';
+import 'chrome_card.dart';
 
 // Las canciones que sonaron durante un entrenamiento, bajo "Canciones del entreno".
 // Solo se pinta si el entrenamiento tiene alguna
@@ -17,7 +18,7 @@ class SessionTracks extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
 
-    return Card(
+    return ChromeCard(
       margin: EdgeInsets.zero,
       child: Padding(
         padding: const EdgeInsets.all(16),

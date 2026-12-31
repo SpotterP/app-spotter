@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/workout.dart';
 import '../services/http_client.dart';
 import '../services/reminder_service.dart';
+import 'chrome_card.dart';
 
 // La tarjeta "Recordatorio de entreno" del perfil: un interruptor y la hora del aviso.
 // El aviso llega los días que Marta tiene alguna rutina en el Calendario
@@ -96,7 +97,7 @@ class _ReminderCardState extends State<ReminderCard> {
     final settings = _settings;
     if (settings == null) return const SizedBox.shrink();
 
-    return Card(
+    return ChromeCard(
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
         child: Column(

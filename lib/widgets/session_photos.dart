@@ -11,6 +11,7 @@ import '../services/session_photo_picker.dart';
 import '../services/session_photo_service.dart';
 import '../utils/camera_permission.dart';
 
+import 'chrome_card.dart';
 // Las fotos de un entrenamiento, dentro de su detalle: añadir, elegir quién las ve y borrar
 class SessionPhotos extends StatefulWidget {
   final String sessionId;
@@ -139,7 +140,7 @@ class _SessionPhotosState extends State<SessionPhotos> {
 
     return SizedBox(
       width: 160,
-      child: Card(
+      child: ChromeCard(
         clipBehavior: Clip.antiAlias,
         child: Column(
           children: [

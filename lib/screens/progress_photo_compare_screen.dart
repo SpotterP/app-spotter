@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../models/progress.dart';
 import '../models/progress_photo.dart';
+import '../widgets/chrome_scaffold.dart';
 
 // Dos fotos de progreso una al lado de la otra, la más antigua a la izquierda, cada una con su fecha.
 // Las imágenes ya vienen pedidas con la sesión por la pantalla de fotos
@@ -49,7 +50,7 @@ class ProgressPhotoCompareScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return ChromeScaffold(
       appBar: AppBar(title: const Text('Comparar fotos')),
       body: Padding(
         padding: const EdgeInsets.all(16),

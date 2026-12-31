@@ -6,6 +6,9 @@ import '../models/soreness.dart';
 import '../models/training.dart';
 import '../services/usage_tracker.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
+import '../widgets/chrome_card.dart';
+import '../widgets/chrome_scaffold.dart';
 import '../widgets/odometer_text.dart';
 import '../widgets/session_detail_stats.dart';
 
@@ -120,7 +123,7 @@ class _SessionSummaryScreenState extends State<SessionSummaryScreen> {
     final scheme = Theme.of(context).colorScheme;
     final muscles = _workedMuscles;
 
-    return Scaffold(
+    return ChromeScaffold(
       appBar: AppBar(title: const Text('Resumen')),
       body: ListView(
         padding: const EdgeInsets.all(16),
@@ -144,15 +147,15 @@ class _SessionSummaryScreenState extends State<SessionSummaryScreen> {
           ),
           if (muscles.isNotEmpty) ...[
             const SizedBox(height: 14),
-            Card(
+            ChromeCard(
               margin: EdgeInsets.zero,
               child: Padding(
-                padding: const EdgeInsets.all(14),
+                padding: const EdgeInsets.all(16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Has trabajado', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
-                    const SizedBox(height: 4),
+                    Text('Has trabajado', style: AppTheme.section(context, size: 11)),
+                    const SizedBox(height: 6),
                     Text(muscles.join(', '), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
                   ],
                 ),
@@ -232,9 +235,11 @@ class _SessionSummaryScreenState extends State<SessionSummaryScreen> {
     final scheme = Theme.of(context).colorScheme;
     final reduced = MediaQuery.disableAnimationsOf(context);
 
-    final card = Card(
-      margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: const BorderSide(color: AppColors.spot)),
+    // El récord va en la chapa Cromo, con un tinte suave y el borde amarillo: es lo destacado
+    final card = ChromeCard(
+      radius: 14,
+      tint: AppColors.spot.withValues(alpha: 0.06),
+      borderColor: AppColors.spot.withValues(alpha: 0.55),
       child: ListTile(
         leading: Icon(icon, color: AppColors.spot),
         title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
@@ -266,7 +271,6 @@ class _SessionSummaryScreenState extends State<SessionSummaryScreen> {
 
   // Cada caja de cifra entra con un pequeño retraso respecto a la anterior (escalonada)
   Widget _statBox(BuildContext context, String label, String value, int index) {
-    final scheme = Theme.of(context).colorScheme;
     final reduced = MediaQuery.disableAnimationsOf(context);
 
     return TweenAnimationBuilder<double>(
@@ -277,25 +281,24 @@ class _SessionSummaryScreenState extends State<SessionSummaryScreen> {
         opacity: t.clamp(0.0, 1.0),
         child: Transform.translate(offset: Offset(0, 10 * (1 - t)), child: child),
       ),
-      child: Container(
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: scheme.outlineVariant),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(label, style: TextStyle(fontSize: 10, color: scheme.onSurfaceVariant)),
-            const SizedBox(height: 2),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              // El KPI rueda dígito a dígito cuando cambian las cifras
-              child: OdometerText(value: value, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-            ),
-          ],
+      child: ChromeCard(
+        radius: 16,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // La etiqueta en MAYÚSCULAS con aire y la cifra en Spotter Display: la jerarquía del diseño
+              Text(label, style: AppTheme.label(context, size: 9)),
+              const SizedBox(height: 4),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                // El KPI rueda dígito a dígito cuando cambian las cifras
+                child: OdometerText(value: value, style: AppTheme.figure(context, size: 19)),
+              ),
+            ],
+          ),
         ),
       ),
     );

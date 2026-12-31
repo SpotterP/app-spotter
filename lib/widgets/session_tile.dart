@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/progress.dart';
 import '../screens/session_detail_screen.dart';
 import '../services/share_service.dart';
+import 'chrome_card.dart';
 
 // Un entrenamiento en una lista: su rutina y su fecha. Al tocarlo se abre el detalle
 class SessionTile extends StatefulWidget {
@@ -69,6 +70,7 @@ class _SessionTileState extends State<SessionTile> {
     );
 
     if (widget.compact) return tile;
-    return Card(child: tile);
+    // La tarjeta del historial es la chapa Cromo; en la lista compacta, no (ya va dentro de una fila)
+    return ChromeCard(child: tile);
   }
 }

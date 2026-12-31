@@ -30,6 +30,8 @@ import 'delete_account_screen.dart';
 import 'friends_screen.dart';
 import 'my_sessions_screen.dart';
 import 'profile_edit_screen.dart';
+import '../widgets/chrome_card.dart';
+import '../widgets/chrome_scaffold.dart';
 
 // Pantalla de perfil: enseña el nombre y el email del usuario, deja editarlos y cambiar la contraseña, y cerrar la sesión.
 // Al abrirla pide los datos a la API (GET /users/me).
@@ -258,7 +260,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final scheme = Theme.of(context).colorScheme;
     final muted = TextStyle(fontSize: 13, color: scheme.onSurfaceVariant);
 
-    return Scaffold(
+    return ChromeScaffold(
       appBar: AppBar(title: const Text('Perfil')),
       body: ListView(
         padding: const EdgeInsets.all(16),
@@ -323,7 +325,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           const SizedBox(height: 8),
           // Las gráficas y el resumen viven en Progreso; aquí solo queda el acceso a la lista
-          Card(
+          ChromeCard(
             margin: EdgeInsets.zero,
             child: ListTile(
               leading: const Icon(Icons.history),
@@ -335,7 +337,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           const SizedBox(height: 24),
           _sectionTitle('CUENTA'),
-          Card(
+          ChromeCard(
             child: Column(
               children: [
                 ListTile(
@@ -368,7 +370,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ReminderCard(service: _reminders, loadWorkouts: () => WorkoutService.myWorkouts(context.read<AuthProvider>())),
           const SizedBox(height: 8),
           // Elegir el tema de la app: claro, oscuro o el mismo que tenga el móvil
-          Card(
+          ChromeCard(
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(
@@ -386,7 +388,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           const SizedBox(height: 8),
           // Decidir si se comparten los datos de uso (lo mismo que se pregunta al entrar)
-          Card(
+          ChromeCard(
             child: SwitchListTile(
               title: const Text('Compartir datos de uso', style: TextStyle(fontWeight: FontWeight.bold)),
               subtitle: const Text('Nos ayuda a mejorar la app. No incluye tu nombre ni tus datos de salud'),
@@ -405,7 +407,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           MusicCard(browser: widget.musicBrowser),
           const SizedBox(height: 20),
           _sectionTitle('TUS DATOS'),
-          Card(
+          ChromeCard(
             child: Column(
               children: [
                 // Llevarse los datos: todo en JSON o los entrenamientos en CSV
@@ -431,9 +433,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
           const SizedBox(height: 32),
           _sectionTitle('ZONA PELIGROSA'),
           // Borrar la cuenta: pide la contraseña y una confirmación más
-          Card(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: scheme.error)),
-            clipBehavior: Clip.antiAlias,
+          // La zona peligrosa lleva el borde del color del error, no el de la chapa
+          ChromeCard(
+            radius: 14,
+            borderColor: scheme.error,
             child: ListTile(
               leading: Icon(Icons.delete_outline, color: scheme.error),
               title: Text('Borrar mi cuenta', style: TextStyle(color: scheme.error)),

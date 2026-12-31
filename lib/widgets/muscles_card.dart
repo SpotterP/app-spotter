@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/period_muscles.dart';
+import 'chrome_card.dart';
 import 'period_muscles_card.dart';
 import 'recovery_card.dart';
 
@@ -34,7 +35,7 @@ class _MusclesCardState extends State<MusclesCard> with AutomaticKeepAliveClient
   Widget build(BuildContext context) {
     super.build(context);
 
-    return Card(
+    return ChromeCard(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(

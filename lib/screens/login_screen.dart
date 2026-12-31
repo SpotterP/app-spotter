@@ -11,6 +11,7 @@ import '../widgets/access_field.dart';
 import '../widgets/keycloak_sign_in_section.dart';
 import '../widgets/spotter_logo.dart';
 import 'forgot_password_screen.dart';
+import '../widgets/chrome_scaffold.dart';
 
 // Pantalla para iniciar sesión. Si el login va bien, el AuthProvider cambia
 // y main.dart enseña la pantalla principal solo (no hace falta navegar a mano).
@@ -117,7 +118,7 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
     final auth = context.watch<AuthProvider>();
     _onErrorChanged(auth.error);
 
-    return Scaffold(
+    return ChromeScaffold(
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(

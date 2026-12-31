@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../services/rest_timer.dart';
 import '../theme/app_colors.dart';
+import 'chrome_card.dart';
 
 // Los ajustes del descanso, arriba del entrenamiento: si está activado y cuánto dura en general.
 class RestTimerSettings extends StatelessWidget {
@@ -23,10 +24,10 @@ class RestTimerSettings extends StatelessWidget {
       builder: (context, _) {
         final isCustom = !RestTimer.quickTimes.contains(timer.selected);
 
-        return Card(
+        return ChromeCard(
           margin: const EdgeInsets.only(bottom: 12),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -71,21 +72,12 @@ class RestTimerPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-
     return ListenableBuilder(
       listenable: timer,
       builder: (context, _) => timer.state == RestTimerState.idle
           ? const SizedBox.shrink()
-          : Card(
-              elevation: dark ? 0 : 2,
-              color: scheme.surfaceContainer,
+          : ChromeCard(
               margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20),
-                side: BorderSide(color: scheme.outlineVariant),
-              ),
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                 child: timer.state == RestTimerState.finished ? _finished(context) : _counting(context),

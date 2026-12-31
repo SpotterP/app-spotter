@@ -8,6 +8,7 @@ import '../services/http_client.dart';
 import '../screens/routine_edit_screen.dart';
 import '../screens/template_picker_screen.dart';
 import '../services/workout_service.dart';
+import 'chrome_card.dart';
 import 'routine_dialogs.dart';
 import 'tactile_press.dart';
 
@@ -124,9 +125,8 @@ class _RoutinesSectionState extends State<RoutinesSection> {
     final names = workout.exercises.map((e) => e.exercise.displayName()).join(', ');
 
     return TactilePress(
-      child: Card(
+      child: ChromeCard(
         margin: const EdgeInsets.only(bottom: 12),
-        clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () => _open(workout),
           child: Padding(

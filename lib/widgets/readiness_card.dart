@@ -10,6 +10,7 @@ import '../services/readiness_service.dart';
 import '../theme/app_colors.dart';
 import '../utils/meal_math.dart';
 import 'tick_ring_gauge.dart';
+import 'chrome_card.dart';
 
 // La tarjeta de "Readiness" al empezar a entrenar: una señal verde, amarilla o roja con una explicación
 // breve, los datos que la han provocado y una propuesta de intensidad que Marta acepta o no.
@@ -219,7 +220,7 @@ class _ReadinessCardState extends State<ReadinessCard> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
 
-    return Card(
+    return ChromeCard(
       margin: const EdgeInsets.only(bottom: 12),
       child: Padding(
         padding: const EdgeInsets.all(16),

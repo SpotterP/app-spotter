@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../services/usage_tracker.dart';
+import '../theme/app_colors.dart';
+import '../widgets/chrome_scaffold.dart';
 import '../widgets/training_bar.dart';
 import 'meals_screen.dart';
 import 'plan_screen.dart';
@@ -118,7 +120,10 @@ class _HomeScreenState extends State<HomeScreen> {
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
     final barDuration = disableAnimations ? Duration.zero : const Duration(milliseconds: 260);
 
-    return Scaffold(
+    // El fondo de Spotter lo pinta ChromeScaffold detrás de todo, y la barra de abajo va
+    // flotando encima, como una chapa de acero pulido (la variante Metal)
+
+    return ChromeScaffold(
       // IndexedStack mantiene las pestañas vivas y solo enseña la elegida; la transición
       // de abajo lo envuelve sin desmontarlo nunca.
       body: _tabTransition(context),
@@ -138,39 +143,213 @@ class _HomeScreenState extends State<HomeScreen> {
               child: const TrainingBar(key: ValueKey<bool>(true)),
             ),
           ),
-          // Barra de navegación compacta (62 pt de contenido): la barra Material por
-          // defecto mide 80 y además sumaba el SafeArea inferior (34 pt en los iPhone
-          // con indicador de inicio), dejando una banda gris vacía de más de 110 pt.
-          // El padding inferior de abajo deja solo 12 pt de holgura sobre el indicador
-          // de inicio (clamp 0..24), y el ColoredBox pinta el fondo de la barra hasta
-          // el borde inferior de la pantalla para que no quede ninguna franja negra.
-          // removeTop y removeBottom neutralizan el SafeArea interno de la
-          // NavigationBar, que sino también consume el inset superior (59 pt) y
-          // vuelve a hinchar la barra.
-          ColoredBox(
-            color: Theme.of(context).navigationBarTheme.backgroundColor ?? Theme.of(context).colorScheme.surfaceContainerLow,
-            child: Padding(
-              padding: EdgeInsets.only(bottom: (MediaQuery.paddingOf(context).bottom - 12).clamp(0.0, 24.0)),
-              child: MediaQuery.removePadding(
-                context: context,
-                removeTop: true,
-                removeBottom: true,
-                child: NavigationBar(
-                  height: 62,
-                  selectedIndex: _index,
-                  onDestinationSelected: _openTab,
-                  destinations: const [
-                    NavigationDestination(icon: Icon(Icons.fitness_center_outlined), selectedIcon: Icon(Icons.fitness_center), label: 'Entrenar', tooltip: 'Entrenar: lo que toca hoy'),
-                    NavigationDestination(icon: Icon(Icons.calendar_month_outlined), selectedIcon: Icon(Icons.calendar_month), label: 'Plan', tooltip: 'Plan: rutinas y calendario'),
-                    NavigationDestination(icon: Icon(Icons.bar_chart_outlined), selectedIcon: Icon(Icons.bar_chart), label: 'Progreso', tooltip: 'Progreso: tu evolución y logros'),
-                    NavigationDestination(icon: Icon(Icons.restaurant_outlined), selectedIcon: Icon(Icons.restaurant), label: 'Comidas', tooltip: 'Comidas: calorías y macros del día'),
-                    NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Perfil', tooltip: 'Perfil: tu cuenta y ajustes'),
+          // La barra de abajo: la píldora flotante de la variante Metal
+          _MetalNavBar(
+            key: const ValueKey<String>('nav-bar'),
+            index: _index,
+            onDestinationSelected: _openTab,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// Los cinco destinos de la barra de abajo, en orden: icono en reposo, icono relleno (el elegido) y
+// lo que se anuncia cada uno (el texto del tooltip y de accesibilidad; la barra no lleva etiquetas).
+// Cada destino lleva además un id con el que se le pone una clave pública (nav-<id> al hueco y
+// nav-bar / nav-bar-pill a la barra): el widget es privado, así que los tests tocan y miden los
+// destinos por esas claves y no por la estructura interna
+class _NavDestination {
+  final String id;
+  final IconData icon;
+  final IconData selectedIcon;
+  final String label;
+
+  const _NavDestination({
+    required this.id,
+    required this.icon,
+    required this.selectedIcon,
+    required this.label,
+  });
+}
+
+// La barra de abajo de la variante Metal (acero pulido): una píldora flotante, separada 12 pt de
+// los lados y del borde inferior, con un degradado vertical de gris acero (surfaceContainerHigh
+// arriba, surfaceContainerLow abajo), su borde fino y un filo claro de 1 px en el borde de arriba
+// que es lo que la hace parecer metal y no un relleno plano. La sombra suave la despega del fondo.
+//
+// La NavigationBar de Material no sirve aquí: su indicador es un estadio de color liso de ancho
+// fijo y no admite degradado, así que la pastilla del elegido se pinta a mano con un Row de huecos
+// iguales (Expanded) y un AnimatedContainer detrás del icono.
+class _MetalNavBar extends StatelessWidget {
+  const _MetalNavBar({super.key, required this.index, required this.onDestinationSelected});
+
+  final int index;
+  final ValueChanged<int> onDestinationSelected;
+
+  // Alto de la pastilla del elegido, dentro del margen 42-46 que pide el diseño
+  static const _pillHeight = 44.0;
+  // Lo que se le quita al ancho del hueco para la pastilla: 4 pt en total (2 por lado)
+  static const _pillInset = 2.0;
+
+  static const _destinations = [
+    _NavDestination(id: 'entrenar', icon: Icons.fitness_center_outlined, selectedIcon: Icons.fitness_center, label: 'Entrenar: lo que toca hoy'),
+    _NavDestination(id: 'plan', icon: Icons.calendar_month_outlined, selectedIcon: Icons.calendar_month, label: 'Plan: rutinas y calendario'),
+    _NavDestination(id: 'progreso', icon: Icons.bar_chart_outlined, selectedIcon: Icons.bar_chart, label: 'Progreso: tu evolución y logros'),
+    _NavDestination(id: 'comidas', icon: Icons.restaurant_outlined, selectedIcon: Icons.restaurant, label: 'Comidas: calorías y macros del día'),
+    _NavDestination(id: 'perfil', icon: Icons.person_outline, selectedIcon: Icons.person, label: 'Perfil: tu cuenta y ajustes'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    final duration = disableAnimations ? Duration.zero : const Duration(milliseconds: 220);
+
+    // SafeArea con 12 pt de mínimo: en los iPhone con indicador de inicio la píldora sube por encima
+    // de él (34 pt) en vez de quedarle encima, y en el resto se queda a los 12 pt del diseño
+    return SafeArea(
+      top: false,
+      left: false,
+      right: false,
+      minimum: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        child: Stack(
+          children: [
+            DecoratedBox(
+              key: const ValueKey<String>('nav-bar-pill'),
+              decoration: BoxDecoration(
+                // El acero: gris un paso más alto arriba y más bajo abajo, el degradado vertical que
+                // lee como metal pulido. Nada de amarillo en el fondo
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [scheme.surfaceContainerHigh, scheme.surfaceContainerLow],
+                ),
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: scheme.outlineVariant),
+                // La sombra suave de las chapas, para que la píldora flote sobre el contenido
+                boxShadow: [
+                  BoxShadow(
+                    color: dark ? AppColors.chromeShadow : AppColors.chromeLightShadow,
+                    blurRadius: dark ? 18 : 14,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(6),
+                child: Row(
+                  children: [
+                    for (var i = 0; i < _destinations.length; i++)
+                      Expanded(
+                        child: _NavSlot(
+                          destination: _destinations[i],
+                          selected: i == index,
+                          duration: duration,
+                          onTap: () => onDestinationSelected(i),
+                        ),
+                      ),
                   ],
                 ),
               ),
             ),
+            // El filo de luz del borde superior: 1 px claro al 16 %, el brillo que remata el metal.
+            // Va dentro del Stack (y no como lado del borde) porque un borde de colores distintos no
+            // admite esquinas redondeadas; los 18 pt de los extremos lo dejan dentro de la curva
+            Positioned(
+              top: 0,
+              left: 18,
+              right: 18,
+              child: IgnorePointer(
+                child: Container(
+                  height: 1,
+                  decoration: BoxDecoration(
+                    color: scheme.onSurface.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// Un hueco de la píldora: el icono del destino y, cuando es el elegido, la pastilla de metal más
+// claro detrás (brillo blanco arriba, casi transparente abajo) con el icono en blanco
+class _NavSlot extends StatelessWidget {
+  const _NavSlot({
+    required this.destination,
+    required this.selected,
+    required this.duration,
+    required this.onTap,
+  });
+
+  final _NavDestination destination;
+  final bool selected;
+  final Duration duration;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    // En oscuro la pastilla es metal CLARO (blanco al 22 % arriba y al 8 % abajo, como el mockup).
+    // En claro la chapa de la barra ya es casi blanca, así que el metal tiene que subir en oscuro:
+    // con blanco la pastilla no se vería y el icono blanco desaparecería. La misma fórmula, con la
+    // tinta del tema como base, deja el elegido tan claro de leer como en oscuro
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final pillMetal = dark ? Colors.white : scheme.onSurface;
+    final pillInk = dark ? Colors.white : scheme.onSurface;
+
+    return Semantics(
+      key: ValueKey<String>('nav-${destination.id}'),
+      button: true,
+      selected: selected,
+      label: destination.label,
+      excludeSemantics: true,
+      child: Tooltip(
+        message: destination.label,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: AnimatedContainer(
+              duration: duration,
+              curve: Curves.easeOutCubic,
+              height: _MetalNavBar._pillHeight,
+              margin: const EdgeInsets.symmetric(horizontal: _MetalNavBar._pillInset),
+              decoration: BoxDecoration(
+                // La pastilla del elegido: metal más claro que el fondo (blanco al 22 % arriba y al
+                // 8 % abajo) con un borde al 18 %. El resto de huecos, sin fondo
+                gradient: selected
+                    ? LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          pillMetal.withValues(alpha: 0.22),
+                          pillMetal.withValues(alpha: 0.08),
+                        ],
+                      )
+                    : null,
+                borderRadius: BorderRadius.circular(999),
+                border: selected ? Border.all(color: pillMetal.withValues(alpha: 0.18)) : null,
+              ),
+              child: Icon(
+                selected ? destination.selectedIcon : destination.icon,
+                // El elegido va en claro sobre la pastilla; los demás, en el gris del tema
+                color: selected ? pillInk : scheme.onSurfaceVariant,
+                size: 24,
+              ),
+            ),
           ),
-        ],
+        ),
       ),
     );
   }

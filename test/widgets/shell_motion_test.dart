@@ -25,6 +25,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../nav_bar_helpers.dart';
+
 // Movimiento del shell (T10 / S10): transición de pestañas del HomeScreen con
 // IndexedStack que conserva el estado, entrada del TrainingBar con AnimatedSize+Switcher,
 // entrada del StateView y, en el LoginScreen, entrada escalonada, conmutador del botón
@@ -244,7 +246,7 @@ void main() {
 
       // La pildora se apila sobre la barra de navegación en vez de ocupar su sitio
       final barTop = tester.getTopLeft(find.byType(TrainingBar)).dy;
-      final navTop = tester.getTopLeft(find.byType(NavigationBar)).dy;
+      final navTop = tester.getTopLeft(find.byKey(navBarKey)).dy;
       expect(barTop, lessThan(navTop));
 
       // Al descartar el entreno (barra nula) la pildora desaparece con la transición,

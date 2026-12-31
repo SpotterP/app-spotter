@@ -108,6 +108,7 @@ class AuthProvider extends ChangeNotifier {
       // La API ha contestado sin algún campo del usuario: se avisa con el campo por su nombre
       error = e.message.toString();
     } catch (_) {
+      // dev ya cubrió este caso con su propio mensaje: se queda el suyo
       error = 'No se ha podido iniciar sesión';
     }
 

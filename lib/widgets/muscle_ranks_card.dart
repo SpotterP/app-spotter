@@ -8,6 +8,8 @@ import '../services/http_client.dart';
 import '../services/progress_service.dart';
 import 'medal_badge.dart';
 
+import 'chrome_card.dart';
+
 // Los rangos de fuerza de cada grupo muscular, en Progreso (GET /users/me/progress/muscle-ranks).
 // Cada grupo enseña su rango con su color (y el nombre escrito) y cuánto le falta para el siguiente.
 // Sin rango sale "Sin rango" con el motivo. Si falla la carga, dice el error y deja reintentar.
@@ -133,7 +135,7 @@ class _MuscleRanksCardState extends State<MuscleRanksCard> {
       );
     }
 
-    return Card(
+    return ChromeCard(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: SizedBox(
