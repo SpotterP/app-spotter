@@ -6,6 +6,7 @@ import '../providers/auth_provider.dart';
 import '../screens/my_sessions_screen.dart';
 import '../services/http_client.dart';
 import '../services/progress_service.dart';
+import 'chrome_card.dart';
 import 'session_tile.dart';
 
 // "Mis entrenos" en el Perfil: los tres últimos y un botón para verlos todos

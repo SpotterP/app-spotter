@@ -8,6 +8,7 @@ import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
 import '../services/progress_service.dart';
 import 'body_figure.dart';
+import 'chrome_card.dart';
 
 // Músculos trabajados: selector Semana / Mes, la figura del cuerpo (frente y espalda, una al lado de la otra) coloreada según las series
 // de cada grupo, la leyenda y, al tocar un músculo, el detalle de su grupo (GET /users/me/progress/muscles).
@@ -284,6 +285,6 @@ class _PeriodMusclesCardState extends State<PeriodMusclesCard> {
     );
 
     if (widget.embedded) return content;
-    return Card(child: Padding(padding: const EdgeInsets.all(16), child: content));
+    return ChromeCard(child: Padding(padding: const EdgeInsets.all(16), child: content));
   }
 }

@@ -9,6 +9,7 @@ import '../services/http_client.dart';
 import '../services/progress_service.dart';
 import '../theme/app_colors.dart';
 import '../utils/weekly_bars.dart';
+import 'chrome_card.dart';
 
 // En el Perfil: las horas de esta semana y una gráfica de barras con una barra por semana, como la de Hevy.
 // Se cambia entre duración, volumen y repeticiones, y entre los últimos 3 meses, el último año o todo.
@@ -108,7 +109,7 @@ class _WeeklyBarsCardState extends State<WeeklyBarsCard> {
       content = _chart(weeks);
     }
 
-    return Card(
+    return ChromeCard(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: SizedBox(

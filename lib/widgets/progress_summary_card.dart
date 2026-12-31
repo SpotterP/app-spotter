@@ -6,6 +6,7 @@ import '../models/progress.dart';
 import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
 import '../services/progress_service.dart';
+import 'chrome_card.dart';
 import 'line_chart.dart';
 import 'streak_pet.dart';
 
@@ -127,7 +128,7 @@ class _ProgressSummaryCardState extends State<ProgressSummaryCard> {
       );
     }
 
-    return Card(
+    return ChromeCard(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: SizedBox(width: double.infinity, child: content),
