@@ -290,6 +290,15 @@ void main() {
     // Al venir de una rutina se pregunta qué hacer con ella: se mantiene la original
     await waitFor(tester, find.text('Mantener la rutina original'));
     await tester.tap(find.text('Mantener la rutina original'));
+    // La API de verdad avisa del récord y de la medalla por levantar 60 kg: se cierran los dos avisos
+    if (_e2e) {
+      for (final aviso in ['¡Nuevo récord!', '¡Nuevo logro!']) {
+        await waitFor(tester, find.text(aviso));
+        await tester.pump(const Duration(seconds: 1));
+        await tester.tap(find.text('Genial'));
+        await tester.pump(const Duration(seconds: 1));
+      }
+    }
     await waitFor(tester, find.text('Empezar entrenamiento vacío'));
 
     // Cierra la app y la vuelve a abrir: la sesión sigue y el entreno está guardado

@@ -96,6 +96,19 @@ Así corre con una API en memoria. Para probarlo contra el backend de verdad (ar
 flutter test test/app_flow_test.dart --dart-define=E2E=true --dart-define=API_URL=http://localhost:1337
 ```
 
+Sin arrancar nada a mano, `e2e/backend.js` levanta el backend de verdad en el puerto 1338 con un MongoDB en memoria
+y los datos del seed, así que el recorrido se puede probar de una pieza:
+
+```bash
+cd ../backend-spotter && npm ci   # una vez
+cd ../app-spotter && node e2e/backend.js &
+flutter test test/app_flow_test.dart --dart-define=E2E=true --dart-define=API_URL=http://localhost:1338
+```
+
+El CI lo hace solo: el job `End-to-end tests` descarga `backend-spotter`, lo arranca con ese script y ejecuta el
+recorrido. Si falla, el pull request se queda en rojo. Es el trabajo del Minim 2, que también está contado en
+[IA_LOG.md](IA_LOG.md).
+
 ## Medir las pulsaciones
 
 En Progreso > Medidas > Pulsaciones se miden con el dedo tapando la cámara de atrás y el flash durante 20 segundos. El resultado se puede guardar en el historial (`/users/me/heart-rate`). Es orientativo, no un dato médico.
