@@ -114,7 +114,7 @@ En Perfil hay un interruptor "Recordatorio de entreno": al activarlo, el móvil 
 
 ## Estadísticas de uso (Matomo)
 
-Si el usuario acepta compartir sus datos de uso, la app avisa a Matomo de cada pantalla que abre (paquete `matomo_tracker`, en `services/usage_tracker.dart`). Solo se manda el nombre fijo de la pantalla, como "Plan" o "Amigos". También se apuntan los ejercicios que se buscan en el selector y no están en el catálogo (Comportamiento > Búsqueda interna). Sin permiso, o sin `MATOMO_URL`, no se manda nada.
+Si el usuario acepta compartir sus datos de uso, la app avisa a Matomo de cada pantalla que abre (paquete `matomo_tracker`, en `services/usage_tracker.dart`). Solo se manda el nombre fijo de la pantalla, como "Plan" o "Amigos". También se apuntan los ejercicios que se buscan en el selector y no están en el catálogo (Comportamiento > Búsqueda interna), y los entrenamientos que se empiezan, se terminan y se descartan, sin decir qué se ha entrenado (Comportamiento > Eventos). Sin permiso, o sin `MATOMO_URL`, no se manda nada.
 
 Con el Matomo en Docker de `backend-spotter` (rama `minim2-Nikita`, carpeta `matomo`), desde el emulador de Android:
 

@@ -4,8 +4,8 @@ import 'package:matomo_tracker/matomo_tracker.dart';
 
 import '../config/environment.dart';
 
-// Avisa a Matomo de las pantallas que se abren y de los ejercicios que se buscan y no están,
-// solo si el usuario ha dado permiso (UsageProvider).
+// Avisa a Matomo de las pantallas que se abren, de los ejercicios que se buscan y no están y de los
+// entrenamientos que se empiezan, terminan o descartan, solo si el usuario ha dado permiso (UsageProvider).
 // Se manda el nombre fijo de la pantalla ("Plan", "Amigos"...), nunca nombres de personas o de rutinas.
 class UsageTracker {
   // El que usa toda la app. Los tests ponen el suyo
@@ -59,6 +59,17 @@ class UsageTracker {
   void exerciseNotFound(String search) {
     if (_sharing != true || !_matomo.initialized) return;
     _matomo.trackSearch(searchKeyword: search, searchCount: 0);
+  }
+
+  // Apunta que se ha empezado, terminado o descartado un entrenamiento.
+  // No se manda nada más: ni la rutina, ni los ejercicios, ni los pesos
+  void workoutStarted() => _workout('Empezado');
+  void workoutFinished() => _workout('Terminado');
+  void workoutDiscarded() => _workout('Descartado');
+
+  void _workout(String action) {
+    if (_sharing != true || !_matomo.initialized) return;
+    _matomo.trackEvent(eventInfo: EventInfo(category: 'Entrenamiento', action: action));
   }
 
   Future<void> _start() async {

@@ -113,6 +113,8 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
   void initState() {
     super.initState();
     UsageTracker.instance.screen('Entrenamiento');
+    // Con borrador se continúa uno que ya se había apuntado como empezado
+    if (widget.draft == null) UsageTracker.instance.workoutStarted();
     final kept = widget.draft == null ? null : TrainingDraftStore.takeRestTimer();
     _restTimer = kept ?? (RestTimer()..load());
     // Con borrador, partimos de lo que había apuntado. Con rutina, de sus ejercicios y de lo que tenía previsto en cada uno
@@ -258,6 +260,7 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
     );
 
     if (confirmed == true) {
+      UsageTracker.instance.workoutDiscarded();
       await TrainingDraftStore.clear();
       if (mounted) Navigator.of(context).pop();
     }
@@ -328,6 +331,8 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
           rating: summary.rating,
           soreness: summary.soreness,
         ));
+        // Cuenta como terminado ahora: cuando se suba no se vuelve a apuntar
+        UsageTracker.instance.workoutFinished();
         await TrainingDraftStore.clear();
         messenger.showSnackBar(const SnackBar(content: Text('Sin conexión: el entrenamiento queda guardado y se subirá cuando vuelva la red')));
         if (mounted) Navigator.of(context).pop();
@@ -339,6 +344,7 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
       return;
     }
 
+    UsageTracker.instance.workoutFinished();
     // Ya está en el servidor: el borrador sobra
     await TrainingDraftStore.clear();
     // Se envía a la app de salud sin esperar: si falla allí, el entreno ya está guardado en Spotter
