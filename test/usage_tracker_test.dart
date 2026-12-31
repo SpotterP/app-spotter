@@ -373,6 +373,7 @@ void main() {
 
     Future<void> finish(WidgetTester tester) async {
       await tap(tester, find.text('Finalizar'));
+      await tap(tester, find.text('Ver el resumen'));
       await tap(tester, find.text('Guardar entreno'));
     }
 

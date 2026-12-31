@@ -116,6 +116,10 @@ class AppTheme {
     // La web no separa las letras; Material sí, y con Hanken Grotesk el texto queda demasiado abierto
     // (en Perfil, "Sistema" ya no cabía en su botón). Se deja sin separación, como en la web
     const text = TextStyle(letterSpacing: 0);
+    // La letra de los botones, la misma que en las piezas de lib/widgets/kit
+    const button = TextStyle(fontFamily: 'Hanken Grotesk', fontWeight: FontWeight.w700, fontSize: 16, letterSpacing: 0);
+    OutlineInputBorder field(Color color, [double width = 1]) =>
+        OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide(color: color, width: width));
     final t = base.textTheme;
 
     return base.copyWith(
@@ -143,9 +147,26 @@ class AppTheme {
         backgroundColor: Colors.transparent,
         foregroundColor: scheme.onSurface,
         surfaceTintColor: Colors.transparent,
-        titleTextStyle: display.copyWith(fontSize: 20, color: scheme.onSurface),
+        // El título va pegado a la flecha de volver; las pantallas sin flecha ponen su propio margen
+        titleSpacing: 0,
+        titleTextStyle: display.copyWith(fontSize: 24, color: scheme.onSurface),
       ),
-      // Los botones principales: el degradado vertical del tema, su texto y las letras pesadas con aire
+      // La flecha de volver es un ángulo, igual en todos los móviles
+      actionIconTheme: ActionIconThemeData(backButtonIconBuilder: (_) => const Icon(Icons.arrow_back_ios_new_rounded, size: 20)),
+      // Donde se escribe: un hueco hundido en la chapa, con el borde de acento al entrar en él
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: dark ? Color.lerp(palette.surface, palette.bg, 0.5) : Color.lerp(palette.surfaceRaised, palette.border, 0.6),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        hintStyle: TextStyle(color: palette.inkMuted),
+        border: field(palette.border),
+        enabledBorder: field(palette.border),
+        disabledBorder: field(palette.border),
+        focusedBorder: field(palette.accentText, 2),
+        errorBorder: field(palette.danger),
+        focusedErrorBorder: field(palette.danger, 2),
+      ),
+      // Los botones principales: una píldora con el degradado vertical del tema
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           backgroundColor: palette.accent,
@@ -154,27 +175,27 @@ class AppTheme {
           padding: const EdgeInsets.symmetric(horizontal: 20),
           elevation: palette.accentGlow.isEmpty ? 0 : 3,
           shadowColor: palette.accentGlow.isEmpty ? null : palette.accentGlow.first.color,
-          textStyle: const TextStyle(fontFamily: 'Hanken Grotesk', fontWeight: FontWeight.w800, fontSize: 12.5, letterSpacing: 1.2),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          textStyle: button,
+          shape: const StadiumBorder(),
         ).copyWith(
           // backgroundBuilder pinta el fondo del botón; el hijo que recibe es el resto del botón (el
-          // texto y su relleno), así que hay que devolverlo dentro o el botón se queda vacío. El
-          // Material recorta el degradado con el radio de la forma
+          // texto y su relleno), así que hay que devolverlo dentro o el botón se queda vacío.
+          // FilledButton no recorta su fondo, por eso la píldora va también en el degradado
           backgroundBuilder: (context, states, child) => DecoratedBox(
-            decoration: BoxDecoration(gradient: palette.buttonGradient),
+            decoration: ShapeDecoration(shape: const StadiumBorder(), gradient: palette.buttonGradient),
             child: child,
           ),
         ),
       ),
-      // El secundario: la chapa del tema, con su degradado y el borde fino, mismo radio y peso de letra
+      // El secundario: la chapa del tema, con su degradado y el borde fino, con la misma forma y letra
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: scheme.onSurface,
           minimumSize: const Size(0, 48),
           padding: const EdgeInsets.symmetric(horizontal: 20),
           side: BorderSide(color: palette.cardEdge),
-          textStyle: const TextStyle(fontFamily: 'Hanken Grotesk', fontWeight: FontWeight.w800, fontSize: 12.5, letterSpacing: 1.2),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          textStyle: button,
+          shape: const StadiumBorder(),
         ).copyWith(
           backgroundBuilder: (context, states, child) => DecoratedBox(
             decoration: BoxDecoration(
@@ -193,14 +214,14 @@ class AppTheme {
       popupMenuTheme: PopupMenuThemeData(
         color: scheme.surfaceContainerHigh,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: scheme.outlineVariant)),
-        textStyle: TextStyle(fontFamily: 'Hanken Grotesk', fontWeight: FontWeight.w600, color: scheme.onSurface),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide(color: scheme.outlineVariant)),
+        textStyle: TextStyle(fontFamily: 'Hanken Grotesk', fontWeight: FontWeight.w600, fontSize: 16, color: scheme.onSurface),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: scheme.surfaceContainerHigh,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide(color: scheme.outlineVariant)),
-        titleTextStyle: display.copyWith(fontSize: 19, color: scheme.onSurface),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28), side: BorderSide(color: scheme.outlineVariant)),
+        titleTextStyle: display.copyWith(fontSize: 22, color: scheme.onSurface),
       ),
       // Las fichas (las secciones de Progreso, los filtros): la chapa del tema, y la elegida con la
       // superficie más alta. El acento no se usa aquí
@@ -209,10 +230,10 @@ class AppTheme {
         selectedColor: scheme.surfaceContainerHighest,
         secondarySelectedColor: scheme.surfaceContainerHighest,
         disabledColor: scheme.surfaceContainerLow,
-        labelStyle: TextStyle(color: scheme.onSurface, fontWeight: FontWeight.w600, fontSize: 12),
-        secondaryLabelStyle: TextStyle(color: scheme.onSurface, fontWeight: FontWeight.w800, fontSize: 12),
+        labelStyle: TextStyle(color: scheme.onSurface, fontWeight: FontWeight.w600, fontSize: 14),
+        secondaryLabelStyle: TextStyle(color: scheme.onSurface, fontWeight: FontWeight.w700, fontSize: 14),
         side: BorderSide(color: scheme.outlineVariant),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: const StadiumBorder(),
       ),
       // Los selectores de dos o tres opciones (Semana/Mes, las secciones de Progreso): el elegido se
       // marca con la superficie más alta del tema, no con el acento, que se guarda para la acción principal
@@ -222,14 +243,20 @@ class AppTheme {
           foregroundColor: scheme.onSurfaceVariant,
           selectedBackgroundColor: scheme.surfaceContainerHighest,
           selectedForegroundColor: scheme.onSurface,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          shape: const StadiumBorder(),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           foregroundColor: scheme.primary,
-          textStyle: const TextStyle(fontFamily: 'Hanken Grotesk', fontWeight: FontWeight.w700),
+          textStyle: button.copyWith(fontSize: 15),
         ),
+      ),
+      // Los avisos que salen abajo: una píldora flotante, como la de lib/widgets/kit/notice.dart
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        contentTextStyle: button.copyWith(fontSize: 15, color: palette.bg),
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: palette.accent,
@@ -249,14 +276,21 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(24),
           side: BorderSide(color: scheme.outlineVariant),
         ),
       ),
-      // El interruptor encendido con el acento del tema
+      // El interruptor: encendido con el acento del tema y, apagado, una bola de cromo en un hueco
       switchTheme: SwitchThemeData(
-        trackColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.selected) ? palette.accent : null),
-        thumbColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.selected) ? palette.onAccent : null),
+        trackColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.selected) ? palette.accent : palette.bg),
+        trackOutlineColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.selected) ? Colors.transparent : palette.borderStrong),
+        thumbColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return palette.onAccent;
+          if (states.contains(WidgetState.disabled) || palette.brightness == Brightness.light) return palette.inkMuted;
+          return const Color(0xFFDDE1E7);
+        }),
+        // Con un icono, aunque no se vea, la bola mide lo mismo encendida que apagada
+        thumbIcon: const WidgetStatePropertyAll(Icon(Icons.circle, color: Colors.transparent)),
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(color: scheme.primary),
     ).copyWith(extensions: [palette]);

@@ -1,10 +1,23 @@
 import 'package:app_spotter/models/training.dart';
 import 'package:app_spotter/models/workout.dart';
 import 'package:app_spotter/screens/session_summary_screen.dart';
-import 'package:app_spotter/widgets/odometer_text.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_rating_bar/flutter_rating_bar.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+// Abre el final del entreno, deja que se cargue la mancuerna y entra en el resumen
+Future<void> openSummary(WidgetTester tester) async {
+  await tester.tap(find.text('Abrir'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Ver el resumen'));
+  await tester.pumpAndSettle();
+}
+
+// Baja por el resumen hasta que se vea, lejos del botón Guardar
+Future<void> reveal(WidgetTester tester, Finder finder) async {
+  await tester.scrollUntilVisible(finder, 200, scrollable: find.byType(Scrollable).first);
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+}
 
 void main() {
   testWidgets('muestra récord, logro, cifras, músculos trabajados y devuelve nota y agujetas al guardar', (tester) async {
@@ -33,31 +46,20 @@ void main() {
       ),
     ));
 
-    await tester.tap(find.text('Abrir'));
-    await tester.pumpAndSettle();
+    await openSummary(tester);
 
-    expect(find.text('Resumen'), findsOneWidget);
     expect(find.text('Nuevo récord'), findsOneWidget);
     expect(find.text('Prensa · 100 kg × 10'), findsOneWidget);
     expect(find.text('Nuevo logro'), findsOneWidget);
     expect(find.text('10 entrenos completados'), findsOneWidget);
-    expect(find.text('TIEMPO'), findsOneWidget);
-    expect(find.text('SERIES'), findsOneWidget);
-    expect(find.text('VOLUMEN'), findsOneWidget);
-    // Las cifras ruedan como odómetro: se comprueban los valores del KPI, no un Text entero
-    expect(
-      tester.widgetList<OdometerText>(find.byType(OdometerText)).map((o) => o.value),
-      containsAll(['2', '2.000 kg']),
-    );
+    // Lo levantado, el tiempo y las series
+    expect(find.text('2.000'), findsOneWidget);
+    expect(find.text('45 min, 2 series'), findsOneWidget);
+    await reveal(tester, find.text('Cuádriceps'));
     expect(find.text('Has trabajado'), findsOneWidget);
-    expect(find.text('Cuádriceps'), findsOneWidget);
-    await tester.enterText(find.widgetWithText(TextField, 'Nota'), 'Muy buenas sensaciones');
-    await tester.scrollUntilVisible(
-      find.textContaining('Si no hay conexión, se guarda en el móvil'),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(find.textContaining('Si no hay conexión, se guarda en el móvil'), findsOneWidget);
+    await reveal(tester, find.byKey(const ValueKey('session-note-input')));
+    await tester.enterText(find.byKey(const ValueKey('session-note-input')), 'Muy buenas sensaciones');
+    await reveal(tester, find.textContaining('Sin conexión se queda en el móvil'));
 
     await tester.tap(find.text('Guardar entreno'));
     await tester.pumpAndSettle();
@@ -88,8 +90,7 @@ void main() {
       ),
     ));
 
-    await tester.tap(find.text('Abrir'));
-    await tester.pumpAndSettle();
+    await openSummary(tester);
     await tester.tap(find.text('Guardar entreno'));
     await tester.pumpAndSettle();
 
@@ -124,22 +125,21 @@ void main() {
     ));
 
     // Pulsa Volver -> null
-    await tester.tap(find.text('Abrir'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Volver'));
+    await openSummary(tester);
+    await tester.tap(find.byTooltip('Volver al entreno'));
     await tester.pumpAndSettle();
     expect(result, isNull);
 
-    // Pulsa estrellas (4) + agujetas en Piernas (2) -> Guardar entreno
-    await tester.tap(find.text('Abrir'));
-    await tester.pumpAndSettle();
-    final bar = tester.getRect(find.byType(RatingBar));
-    await tester.tapAt(Offset(bar.left + bar.width * 0.7, bar.center.dy));
+    // Elige "Bien" (4) y agujetas en Piernas (2) -> Guardar entreno
+    await openSummary(tester);
+    await reveal(tester, find.text('Bien'));
+    await tester.tap(find.text('Bien'));
     await tester.pump();
-    await tester.scrollUntilVisible(find.byKey(const ValueKey('soreness-LEGS')), 200, scrollable: find.byType(Scrollable).first);
+    await reveal(tester, find.byKey(const ValueKey('soreness-LEGS')));
     await tester.tap(find.byKey(const ValueKey('soreness-LEGS')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('2').last);
+    await reveal(tester, find.text('2'));
+    await tester.tap(find.text('2'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Guardar entreno'));
     await tester.pumpAndSettle();

@@ -6,7 +6,7 @@ import 'package:app_spotter/models/friend.dart';
 import 'package:app_spotter/models/muscle_comparison.dart';
 import 'package:app_spotter/models/user.dart';
 import 'package:app_spotter/providers/auth_provider.dart';
-import 'package:app_spotter/screens/compare_screen.dart';
+import 'package:app_spotter/widgets/profile/friend_comparison.dart';
 import 'package:app_spotter/screens/friends_screen.dart';
 import 'package:app_spotter/services/http_client.dart';
 import 'package:flutter/material.dart';
@@ -81,7 +81,7 @@ void main() {
       await tester.pumpWidget(
         ChangeNotifierProvider<AuthProvider>.value(
           value: session(),
-          child: MaterialApp(home: CompareScreen(friend: Friend(id: 'u2', name: 'Ana'))),
+          child: MaterialApp(home: Scaffold(body: SingleChildScrollView(child: FriendComparison(friend: Friend(id: 'u2', name: 'Ana'))))),
         ),
       );
       await tester.pumpAndSettle();
@@ -90,33 +90,36 @@ void main() {
     testWidgets('Marta ve la comparación con los músculos y las barras de las dos', (tester) async {
       await open(tester);
 
-      expect(called, contains('GET /users/me/friends/u2/compare?days=30'));
-      expect(find.text('frente a'), findsOneWidget);
-      expect(find.text('Volumen en kg'), findsOneWidget);
+      expect(called, contains('GET /users/me/friends/u2/compare?days=7'));
+      expect(find.text('Esta semana'), findsOneWidget);
+      expect(find.text('Volumen de cada grupo, en kg'), findsOneWidget);
       // Cada músculo con el volumen de Marta y el de Ana
-      expect(find.text('500 · 960'), findsOneWidget);
+      expect(find.text('500'), findsOneWidget);
+      expect(find.text('960'), findsOneWidget);
       expect(find.text('Pecho'), findsWidgets);
     });
 
-    testWidgets('al elegir Semana, la comparación se actualiza', (tester) async {
+    testWidgets('al elegir Mes, la comparación se actualiza', (tester) async {
       answer = (days) => days == 7 ? reply(volumes: {'CHEST': [100, 200]}) : reply(volumes: {'CHEST': [500, 960]});
       await open(tester);
-      expect(find.text('500 · 960'), findsOneWidget);
+      expect(find.text('100'), findsOneWidget);
+      expect(find.text('Ana te saca 100 kg.'), findsOneWidget);
 
-      await tester.tap(find.text('Semana'));
+      await tester.tap(find.text('Mes'));
       await tester.pumpAndSettle();
 
-      expect(called, contains('GET /users/me/friends/u2/compare?days=7'));
-      expect(find.text('100 · 200'), findsOneWidget);
-      expect(find.text('500 · 960'), findsNothing);
+      expect(called, contains('GET /users/me/friends/u2/compare?days=30'));
+      expect(find.text('Este mes'), findsOneWidget);
+      expect(find.text('500'), findsOneWidget);
+      expect(find.text('100'), findsNothing);
     });
 
     testWidgets('sin entrenamientos, un mensaje en vez de las barras vacías', (tester) async {
       answer = (days) => reply();
       await open(tester);
 
-      expect(find.text('Ninguna de las dos ha entrenado en este periodo'), findsOneWidget);
-      expect(find.text('Volumen en kg'), findsNothing);
+      expect(find.text('Todavía no hay entrenos para comparar.'), findsOneWidget);
+      expect(find.text('Volumen de cada grupo, en kg'), findsNothing);
     });
 
     testWidgets('si la API da error, se enseña su mensaje', (tester) async {
@@ -124,11 +127,11 @@ void main() {
       await open(tester);
 
       expect(find.text('not found'), findsOneWidget);
-      expect(find.text('Volumen en kg'), findsNothing);
+      expect(find.text('Volumen de cada grupo, en kg'), findsNothing);
     });
   });
 
-  testWidgets('en Amigos, el botón Comparar abre la comparación con esa amiga', (tester) async {
+  testWidgets('en Amigos, la ficha de una amiga trae la comparación', (tester) async {
     SharedPreferences.setMockInitialValues({});
     FlutterSecureStorage.setMockInitialValues({'token': 't', 'refreshToken': 'r'});
     final called = <String>[];
@@ -137,6 +140,8 @@ void main() {
         called.add('$method $path');
 
         if (path.contains('/compare')) return reply(volumes: {'CHEST': [500, 960]});
+        if (path.contains('/workouts')) return {'workouts': []};
+        if (path.contains('/sessions')) return {'sessions': [], 'pagination': {'hasNextPage': false}};
         return {
           'friends': [
             {'_id': 'u2', 'name': 'Ana'}
@@ -153,11 +158,11 @@ void main() {
     await tester.pumpWidget(ChangeNotifierProvider<AuthProvider>.value(value: auth, child: const MaterialApp(home: FriendsScreen())));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Comparar'));
+    await tester.tap(find.text('Ana'));
     await tester.pumpAndSettle();
 
-    expect(find.text('frente a'), findsOneWidget);
-    expect(called, contains('GET /users/me/friends/u2/compare?days=30'));
-    expect(find.text('Volumen en kg'), findsOneWidget);
+    expect(find.text('Esta semana'), findsOneWidget);
+    expect(called, contains('GET /users/me/friends/u2/compare?days=7'));
+    expect(find.text('Volumen de cada grupo, en kg'), findsOneWidget);
   });
 }

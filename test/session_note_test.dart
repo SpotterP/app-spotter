@@ -8,7 +8,6 @@ import 'package:app_spotter/providers/auth_provider.dart';
 import 'package:app_spotter/screens/session_detail_screen.dart';
 import 'package:app_spotter/screens/training_session_screen.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_rating_bar/flutter_rating_bar.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -50,13 +49,13 @@ void main() {
       await tester.pumpWidget(detail(session(note: 'Me dolió el hombro', rating: 4)));
 
       expect(find.textContaining('Me dolió el hombro'), findsOneWidget);
-      expect(find.text('4 de 5'), findsOneWidget);
+      expect(find.text('Bien'), findsOneWidget);
     });
 
     testWidgets('un entrenamiento antiguo no enseña ni nota ni estrellas, sin errores', (tester) async {
       await tester.pumpWidget(detail(session()));
 
-      expect(find.byType(RatingBarIndicator), findsNothing);
+      expect(find.text('Cómo te fue'), findsNothing);
       expect(tester.takeException(), isNull);
     });
   });
@@ -105,17 +104,18 @@ void main() {
 
       await tester.tap(find.text('Finalizar'));
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Ver el resumen'));
+      await tester.pumpAndSettle();
     }
 
     testWidgets('al pulsar Finalizar sale el resumen y se guarda con la nota y las estrellas', (tester) async {
       await openAndDoOneSet(tester);
 
-      expect(find.text('Resumen'), findsOneWidget);
+      expect(find.text('¿Qué tal ha ido?'), findsOneWidget);
 
-      // La cuarta estrella: el RatingBar reparte las 5 estrellas a lo ancho
-      final bar = tester.getRect(find.byType(RatingBar));
-      await tester.tapAt(Offset(bar.left + bar.width * 0.7, bar.center.dy));
-      await tester.enterText(find.widgetWithText(TextField, 'Nota'), '  Me dolió el hombro  ');
+      // La cuarta cara
+      await tester.tap(find.text('Bien'));
+      await tester.enterText(find.byKey(const ValueKey('session-note-input')), '  Me dolió el hombro  ');
       await tester.tap(find.text('Guardar entreno'));
       await tester.pumpAndSettle();
 
@@ -138,7 +138,7 @@ void main() {
     testWidgets('si vuelve atrás desde el resumen, no se guarda nada', (tester) async {
       await openAndDoOneSet(tester);
 
-      await tester.tap(find.text('Volver'));
+      await tester.tap(find.byTooltip('Volver al entreno'));
       await tester.pumpAndSettle();
 
       expect(saved, isEmpty);

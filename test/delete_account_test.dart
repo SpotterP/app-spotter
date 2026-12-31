@@ -123,7 +123,7 @@ void main() {
     }
 
     Future<void> goToDeleteScreen(WidgetTester tester) async {
-      await tester.tap(find.text('Borrar mi cuenta'));
+      await tester.tap(find.text('Borrar la cuenta'));
       await tester.pumpAndSettle();
     }
 

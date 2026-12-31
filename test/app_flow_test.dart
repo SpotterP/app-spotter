@@ -285,6 +285,8 @@ void main() {
 
     // Termina: el resumen y Guardar entreno
     await tester.tap(find.text('Finalizar'));
+    await waitFor(tester, find.text('Ver el resumen'));
+    await tester.tap(find.text('Ver el resumen'));
     await waitFor(tester, find.text('Guardar entreno'));
     await tester.tap(find.text('Guardar entreno'));
     // Al venir de una rutina se pregunta qué hacer con ella: se mantiene la original
@@ -350,7 +352,7 @@ void main() {
 
     // Comidas desde la barra: la pantalla de Comidas, sin flecha de volver
     await goToTab(tester, 'Comidas');
-    await waitFor(tester, find.text('Todavía no has apuntado nada este día'));
+    await waitFor(tester, find.byTooltip('Día anterior'));
     expect(find.byType(BackButton), findsNothing);
     expect(find.byKey(navBarKey), findsOneWidget);
 

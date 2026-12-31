@@ -62,13 +62,13 @@ void main() {
   }
 
   testWidgets(
-      'en 390 píxeles de ancho, Claro, Oscuro y Sistema se leen cada uno en una línea',
+      'en 390 píxeles de ancho, Claro, Oscuro y Automático se leen cada uno en una línea',
       (tester) async {
     await openProfile(tester);
 
     final claro = tester.getSize(find.text('Claro')).height;
     expect(tester.getSize(find.text('Oscuro')).height, claro);
-    expect(tester.getSize(find.text('Sistema')).height, claro);
+    expect(tester.getSize(find.text('Automático')).height, claro);
   });
 
   testWidgets('sigue pudiendo cambiar el tema: elige Oscuro y queda marcado',
