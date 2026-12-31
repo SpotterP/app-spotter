@@ -2,6 +2,7 @@ import 'dart:ui';
 
 import 'package:intl/intl.dart';
 
+import 'music.dart';
 import 'workout.dart';
 
 import 'soreness.dart';
@@ -176,6 +177,8 @@ class TrainingSession {
   final List<Soreness> soreness;
   // Si ya tiene enlace para compartir. La API solo dice sí o no (nunca manda el enlace); si no lo manda, es false
   final bool shared;
+  // Las canciones que sonaron en el entreno. Va vacía si no tiene
+  final List<MusicTrack> tracks;
 
   TrainingSession({
     required this.id,
@@ -188,6 +191,7 @@ class TrainingSession {
     this.caloriesBurned,
     this.soreness = const [],
     this.shared = false,
+    this.tracks = const [],
   });
 
   // Una copia igual pero con otro "shared". La usa la lista para abrir el detalle con lo que se
@@ -203,6 +207,7 @@ class TrainingSession {
         caloriesBurned: caloriesBurned,
         soreness: soreness,
         shared: shared,
+        tracks: tracks,
       );
 
   // Los ejercicios llegan completos (populate), así que se lee su nombre.
@@ -219,6 +224,7 @@ class TrainingSession {
       rating: json['rating'],
       soreness: Soreness.listFromJson(json['soreness']),
       shared: json['shared'] == true,
+      tracks: MusicTrack.listFromJson(json['tracks']),
       caloriesBurned: json['caloriesBurned'] is num ? (json['caloriesBurned'] as num).round() : null,
       exercises: items
           .map((item) => SessionExercise(

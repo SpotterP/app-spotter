@@ -7,11 +7,13 @@ import '../models/achievements.dart';
 import '../models/pending_session.dart';
 import '../models/progress.dart';
 import '../models/readiness.dart';
+import '../models/music.dart';
 import '../models/training.dart';
 import '../models/training_draft.dart';
 import '../models/workout.dart';
 import '../providers/auth_provider.dart';
 import '../services/health_sync_service.dart';
+import '../services/music_service.dart';
 import '../services/http_client.dart';
 import '../services/pending_session_store.dart';
 import '../services/rest_timer.dart';
@@ -79,6 +81,11 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
   // Lo que hizo la última vez en cada ejercicio de la rutina (la clave es el id del ejercicio)
   final Map<String, List<SessionSet>> _lastTime = {};
 
+  // La playlist elegida para hoy, si hay cuenta de música conectada. Si no, es null y no se enseña nada
+  MusicPlaylist? _playlist;
+  // true si hay cuenta de música conectada: al guardar se pedirán las canciones del entreno
+  bool _musicConnected = false;
+
   // Sube cada vez que se aplica el ajuste de la readiness: cambia las claves de las tarjetas para que
   // las tablas se vuelvan a montar con las series previstas nuevas
   int _planVersion = 0;
@@ -109,6 +116,34 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
         ? widget.draft!.exercises
         : (widget.workout?.exercises ?? []).map((e) => ActiveExercise(exercise: e.exercise, plannedSets: e.sets, plannedReps: e.reps, supersetGroup: e.supersetGroup)).toList();
     _loadLastTime();
+    _loadMusic();
+  }
+
+  // Pide si hay cuenta de música conectada y su playlist del entreno (GET /users/me/music).
+  // Si falla o no hay música, el entrenamiento sigue igual: la playlist es opcional
+  Future<void> _loadMusic() async {
+    final auth = context.read<AuthProvider>();
+
+    try {
+      final status = await MusicService.status(auth);
+      if (!mounted) return;
+      setState(() {
+        _musicConnected = status.connected;
+        _playlist = status.connected ? status.playlist : null;
+      });
+    } catch (_) {
+      // Sin música no se enseña nada y el entreno sigue
+    }
+  }
+
+  // Pide al servidor las canciones que sonaron en el entreno, sin bloquear el guardado:
+  // si falla (Spotify caído, sin conexión...), el entreno ya está guardado igual
+  Future<void> _attachTracks(AuthProvider auth, String sessionId) async {
+    try {
+      await MusicService.attachSessionTracks(auth, sessionId);
+    } catch (_) {
+      // Las canciones son un extra: el entreno ya está guardado
+    }
   }
 
   // Pide el historial de la rutina y se queda con la última vez de cada ejercicio.
@@ -304,6 +339,9 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
     await TrainingDraftStore.clear();
     // Se envía a la app de salud sin esperar: si falla allí, el entreno ya está guardado en Spotter
     unawaited(_sendToHealth(finishedAt));
+    // Con música conectada se piden las canciones del entreno en segundo plano (si falla, no pasa nada)
+    final sessionId = saved.sessionId;
+    if (_musicConnected && sessionId != null) unawaited(_attachTracks(auth, sessionId));
     messenger.showSnackBar(const SnackBar(content: Text('Entrenamiento guardado')));
 
     // Si el entreno venía de una rutina, se le pregunta qué hacer con ella: mantenerla como estaba
@@ -479,6 +517,11 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
                   : ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
+                  // La playlist elegida para hoy, si hay música conectada y playlist
+                  if (_playlist != null) ...[
+                    _PlaylistCard(playlist: _playlist!),
+                    const SizedBox(height: 12),
+                  ],
                   // La readiness solo al empezar un entrenamiento nuevo, no al continuar un borrador
                   if (widget.draft == null)
                     ReadinessCard(canAdjust: _exercises.any((e) => e.plannedSets != null), onApply: _applyReadiness, healthService: _health),
@@ -515,3 +558,24 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
   }
 }
 
+
+// La playlist que va a sonar durante el entreno, arriba del todo si hay cuenta de música conectada
+class _PlaylistCard extends StatelessWidget {
+  final MusicPlaylist playlist;
+
+  const _PlaylistCard({required this.playlist});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
+    return Card(
+      margin: EdgeInsets.zero,
+      child: ListTile(
+        leading: Icon(Icons.music_note, color: scheme.primary),
+        title: Text(playlist.name),
+        subtitle: const Text('Playlist del entreno'),
+      ),
+    );
+  }
+}

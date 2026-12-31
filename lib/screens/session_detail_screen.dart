@@ -10,6 +10,7 @@ import '../utils/session_stats.dart';
 import '../widgets/session_detail_exercise.dart';
 import '../widgets/session_detail_stats.dart';
 import '../widgets/session_photos.dart';
+import '../widgets/session_tracks.dart';
 
 const _months = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 
@@ -138,6 +139,11 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
           // Las fotos del entrenamiento
           SessionPhotos(sessionId: session.id),
           const SizedBox(height: 16),
+          // Las canciones que sonaron, si el entrenamiento tiene
+          if (session.tracks.isNotEmpty) ...[
+            SessionTracks(tracks: session.tracks),
+            const SizedBox(height: 16),
+          ],
           SessionDetailExercises(session: session),
         ],
       ),

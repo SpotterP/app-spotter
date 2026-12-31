@@ -170,7 +170,9 @@ class WorkoutService {
     );
 
     // Las series que el servidor marca como récord
-    final saved = response is Map && response['session'] is Map ? (response['session']['exercises'] as List? ?? []) : [];
+    final session = response is Map && response['session'] is Map ? response['session'] as Map : null;
+    final saved = session?['exercises'] as List? ?? [];
+    final sessionId = session?['_id'] as String?;
     final records = <NewRecord>[];
 
     for (var i = 0; i < sent.length && i < saved.length; i++) {
@@ -189,7 +191,7 @@ class WorkoutService {
         NewAchievement.fromJson(a as Map<String, dynamic>),
     ];
 
-    return SavedSession(records: records, achievements: achievements);
+    return SavedSession(records: records, achievements: achievements, sessionId: sessionId);
   }
 }
 
@@ -197,6 +199,8 @@ class WorkoutService {
 class SavedSession {
   final List<NewRecord> records;
   final List<NewAchievement> achievements;
+  // El id del entrenamiento guardado. Hace falta para pedir sus canciones; puede faltar si la API no lo manda
+  final String? sessionId;
 
-  SavedSession({required this.records, required this.achievements});
+  SavedSession({required this.records, required this.achievements, this.sessionId});
 }
