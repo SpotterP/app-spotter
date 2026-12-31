@@ -66,25 +66,44 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  // Compartir vive en el menú «⋯» del detalle
+  Future<void> openOptions(WidgetTester tester) async {
+    await tester.tap(find.byTooltip('Opciones del entreno'));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> choose(WidgetTester tester, String option) async {
+    await openOptions(tester);
+    await tester.tap(find.text(option));
+  }
+
+  // Abre el menú, mira qué ofrece y lo cierra
+  Future<void> expectShared(WidgetTester tester, bool shared) async {
+    await openOptions(tester);
+    expect(find.text('Dejar de compartir'), shared ? findsOneWidget : findsNothing);
+    expect(find.text('Compartir con un enlace'), shared ? findsNothing : findsOneWidget);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+  }
+
   testWidgets('comparto, vuelvo atrás y al reabrirlo sigue compartido', (tester) async {
     await openList(tester);
     await openDetail(tester);
 
-    await tester.tap(find.byTooltip('Compartir'));
+    await choose(tester, 'Compartir con un enlace');
     await tester.pumpAndSettle();
     await goBack(tester);
     await openDetail(tester);
 
     expect(calls, ['POST /users/me/sessions/s1/share']);
-    expect(find.byTooltip('Dejar de compartir'), findsOneWidget);
-    expect(find.byTooltip('Compartir'), findsNothing);
+    await expectShared(tester, true);
   });
 
   testWidgets('dejo de compartir, vuelvo atrás y al reabrirlo ya no está compartido', (tester) async {
     await openList(tester, shared: true);
     await openDetail(tester);
 
-    await tester.tap(find.byTooltip('Dejar de compartir'));
+    await choose(tester, 'Dejar de compartir');
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(TextButton, 'Dejar de compartir'));
     await tester.pumpAndSettle();
@@ -92,8 +111,7 @@ void main() {
     await openDetail(tester);
 
     expect(calls, ['DELETE /users/me/sessions/s1/share']);
-    expect(find.byTooltip('Compartir'), findsOneWidget);
-    expect(find.byTooltip('Dejar de compartir'), findsNothing);
+    await expectShared(tester, false);
   });
 
   testWidgets('si compartir falla, al reabrirlo sigue sin compartir', (tester) async {
@@ -101,12 +119,11 @@ void main() {
     shareFails = ApiException('No se puede conectar con la API', 0);
     await openDetail(tester);
 
-    await tester.tap(find.byTooltip('Compartir'));
+    await choose(tester, 'Compartir con un enlace');
     await tester.pumpAndSettle();
     await goBack(tester);
     await openDetail(tester);
 
-    expect(find.byTooltip('Compartir'), findsOneWidget);
-    expect(find.byTooltip('Dejar de compartir'), findsNothing);
+    await expectShared(tester, false);
   });
 }

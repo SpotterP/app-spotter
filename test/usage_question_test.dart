@@ -5,6 +5,7 @@ import 'package:app_spotter/providers/theme_provider.dart';
 import 'package:app_spotter/providers/usage_provider.dart';
 import 'package:app_spotter/screens/profile_screen.dart';
 import 'package:app_spotter/widgets/usage_question.dart';
+import 'package:app_spotter/widgets/kit/kit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -63,7 +64,7 @@ void main() {
     return usage;
   }
 
-  Finder shareSwitch() => find.widgetWithText(SwitchListTile, 'Compartir datos de uso');
+  Finder shareSwitch() => find.descendant(of: find.widgetWithText(KitRow, 'Compartir datos de uso'), matching: find.byType(Switch));
 
   testWidgets('la primera vez pregunta, con dos botones igual de visibles', (tester) async {
     final usage = await openApp(tester);
@@ -126,18 +127,18 @@ void main() {
   testWidgets('en Perfil sale desactivado si todavía no he contestado', (tester) async {
     await openProfile(tester);
 
-    expect(tester.widget<SwitchListTile>(shareSwitch()).value, isFalse);
+    expect(tester.widget<Switch>(shareSwitch()).value, isFalse);
   });
 
   testWidgets('en Perfil puedo cambiar de idea y se guarda', (tester) async {
     SharedPreferences.setMockInitialValues({'shareUsage': true});
     final usage = await openProfile(tester);
-    expect(tester.widget<SwitchListTile>(shareSwitch()).value, isTrue);
+    expect(tester.widget<Switch>(shareSwitch()).value, isTrue);
 
     await tester.tap(shareSwitch());
     await tester.pumpAndSettle();
 
-    expect(tester.widget<SwitchListTile>(shareSwitch()).value, isFalse);
+    expect(tester.widget<Switch>(shareSwitch()).value, isFalse);
     expect(usage.canShare, isFalse);
     expect(await saved(), isFalse);
   });

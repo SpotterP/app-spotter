@@ -10,7 +10,7 @@ import '../config/environment.dart';
 // Los tests lo cambian por uno falso
 typedef SpotifyBrowser = Future<String> Function(String url, String callbackScheme);
 
-// La app se llama spotter:// (igual que en Keycloak y Strava)
+// La app se llama spotter:// (igual que en Keycloak)
 const spotifyCallbackScheme = 'spotter';
 const spotifyAuthorizeEndpoint = 'https://accounts.spotify.com/authorize';
 

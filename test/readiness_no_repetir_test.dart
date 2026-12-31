@@ -4,8 +4,8 @@
 
 import 'package:app_spotter/models/user.dart';
 import 'package:app_spotter/providers/auth_provider.dart';
-import 'package:app_spotter/screens/training_screen.dart';
 import 'package:app_spotter/theme/app_theme.dart';
+import 'package:app_spotter/widgets/readiness_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -82,7 +82,11 @@ void main() {
 
     await tester.pumpWidget(ChangeNotifierProvider<AuthProvider>.value(
       value: auth,
-      child: MaterialApp(theme: AppTheme.dark(), home: const TrainingScreen()),
+      child: MaterialApp(
+        theme: AppTheme.dark(),
+        // La tarjeta de la sesión; Entrenar tiene la suya (home_mood_card_test)
+        home: Scaffold(body: SingleChildScrollView(child: ReadinessCard(canAdjust: false, onApply: (_) {}))),
+      ),
     ));
     await tester.pumpAndSettle();
   }

@@ -5,7 +5,7 @@ import 'package:app_spotter/models/user.dart';
 import 'package:app_spotter/providers/auth_provider.dart';
 import 'package:app_spotter/screens/meals_screen.dart';
 import 'package:app_spotter/utils/meal_math.dart';
-import 'package:app_spotter/widgets/health_buffer_bar.dart';
+import 'package:app_spotter/widgets/meals/meal_bar.dart';
 import 'package:app_spotter/widgets/macros_card.dart';
 import 'package:app_spotter/widgets/odometer_text.dart';
 import 'package:flutter/material.dart';
@@ -19,11 +19,17 @@ List<String> macroGrams(WidgetTester tester) => tester
     .toList();
 
 List<double> macroBars(WidgetTester tester) => tester
-    .widgetList<HealthBufferBar>(find.descendant(of: find.byType(MacrosCard), matching: find.byType(HealthBufferBar)))
+    .widgetList<MealBar>(find.descendant(of: find.byType(MacrosCard), matching: find.byType(MealBar)))
     .map((b) => b.value)
     .toList();
 
 // Los macros del día en Comidas: proteína, hidratos y grasas con sus gramos y su barra.
+// A las 17:30 no toca ninguna comida: salen las cuatro franjas sin la tarjeta dorada
+DateTime quietHour() {
+  final today = DateTime.now();
+  return DateTime(today.year, today.month, today.day, 17, 30);
+}
+
 void main() {
   group('cuentas de los macros', () {
     Meal meal({double? protein, double? carbs, double? fat}) => Meal(
@@ -131,7 +137,7 @@ void main() {
       auth.token = 't';
       auth.refreshToken = 'r';
 
-      await tester.pumpWidget(ChangeNotifierProvider<AuthProvider>.value(value: auth, child: const MaterialApp(home: MealsScreen())));
+      await tester.pumpWidget(ChangeNotifierProvider<AuthProvider>.value(value: auth, child: const MaterialApp(home: MealsScreen(now: quietHour))));
       await tester.pumpAndSettle();
     }
 
@@ -140,11 +146,10 @@ void main() {
       await open(tester);
 
       expect(find.byType(MacrosCard), findsOneWidget);
-      expect(find.text('Proteína, hidratos y grasas'), findsOneWidget);
-      for (final label in ['Proteína', 'Hidratos', 'Grasas']) {
+      for (final label in ['Proteína', 'Hidratos', 'Grasa']) {
         expect(find.text(label), findsOneWidget, reason: label);
       }
-      expect(macroGrams(tester), ['46,5 g', '0 g', '5,4 g']);
+      expect(macroGrams(tester), ['46,5', '0', '5,4']);
       // Una barra de buffer por macro, en el tono de cada macro
       expect(macroBars(tester), [closeTo(0.9, 0.01), 0, closeTo(0.1, 0.01)]);
     });
@@ -153,14 +158,21 @@ void main() {
       meals = [mealJson('m1', 'Pollo a la plancha', 150, 248, 'comida', protein: 46.5, carbs: 0, fat: 5.4)];
       await open(tester);
 
-      expect(find.text('P 46,5 · H 0 · G 5,4'), findsOneWidget);
+      await tester.tap(find.text('Pollo a la plancha'));
+      await tester.pumpAndSettle();
+      for (final line in ['Proteína: 46,5 g', 'Hidratos: 0 g', 'Grasa: 5,4 g']) {
+        expect(find.text(line), findsOneWidget, reason: line);
+      }
 
-      await tester.tap(find.byTooltip('Borrar'));
+      await tester.tap(find.text('Quitar'));
+      await tester.pumpAndSettle();
+      expect(macroGrams(tester), ['0', '0', '0']);
+      await tester.pump(const Duration(seconds: 7));
       await tester.pumpAndSettle();
 
       expect(find.byType(MacrosCard), findsOneWidget);
       expect(find.text('46,5 g'), findsNothing);
-      expect(macroGrams(tester), ['0 g', '0 g', '0 g']);
+      expect(macroGrams(tester), ['0', '0', '0']);
     });
 
     testWidgets('un día sin comidas enseña el resumen a 0 g', (tester) async {
@@ -168,7 +180,7 @@ void main() {
       await open(tester);
 
       expect(find.byType(MacrosCard), findsOneWidget);
-      expect(macroGrams(tester), ['0 g', '0 g', '0 g']);
+      expect(macroGrams(tester), ['0', '0', '0']);
     });
 
     testWidgets('las comidas antiguas sin macros no enseñan barras ni valores inventados', (tester) async {
@@ -177,9 +189,11 @@ void main() {
 
       // La comida sale, pero sin la línea de macros y con el resumen del día a 0 g
       expect(find.text('Tortilla de antes'), findsWidgets);
-      expect(find.textContaining('P '), findsNothing);
-      expect(macroGrams(tester), ['0 g', '0 g', '0 g']);
+      expect(macroGrams(tester), ['0', '0', '0']);
       expect(macroBars(tester), [0, 0, 0]);
+      await tester.tap(find.text('Tortilla de antes'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Proteína:'), findsNothing);
     });
   });
 }

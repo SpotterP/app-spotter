@@ -4,7 +4,6 @@ import 'package:app_spotter/models/user.dart';
 import 'package:app_spotter/models/workout.dart';
 import 'package:app_spotter/providers/auth_provider.dart';
 import 'package:app_spotter/services/training_draft_store.dart';
-import 'package:app_spotter/theme/app_colors.dart';
 import 'package:app_spotter/theme/app_theme.dart';
 import 'package:app_spotter/widgets/elapsed_time.dart';
 import 'package:app_spotter/widgets/training_bar.dart';
@@ -75,10 +74,11 @@ void main() {
   testWidgets('muestra pildora oscura estilo Live Activity con ecualizador, tiempo tabular y progreso de series', (tester) async {
     await pumpBar(tester, draft: buildDraft(doneSets: 2, plannedSets: 4), dark: false);
 
-    final pill = tester.widget<Material>(
-      find.descendant(of: find.byType(TrainingBar), matching: find.byType(Material)).first,
+    // La píldora es de oro: el degradado del botón principal
+    final pill = tester.widget<DecoratedBox>(
+      find.descendant(of: find.byType(TrainingBar), matching: find.byType(DecoratedBox)).first,
     );
-    expect(pill.color, AppColors.darkSurface);
+    expect((pill.decoration as BoxDecoration).gradient, isNotNull);
     expect(find.byKey(const ValueKey('training_bar_equalizer')), findsOneWidget);
     expect(find.byKey(const ValueKey('training_bar_progress')), findsOneWidget);
 

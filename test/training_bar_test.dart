@@ -18,6 +18,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'set_helpers.dart';
 import 'nav_bar_helpers.dart';
+import 'home_helpers.dart';
 
 // El entreno minimizado: la barra de abajo, volver a él, descartarlo y no machacarlo
 void main() {
@@ -80,7 +81,7 @@ void main() {
     await open(tester, saved: draft());
 
     expect(find.text('Entrenamiento '), findsOneWidget);
-    expect(find.textContaining('5min'), findsOneWidget);
+    expect(find.descendant(of: find.byType(TrainingBar), matching: find.textContaining('5min')), findsOneWidget);
     expect(find.text('Sentadilla'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -136,6 +137,12 @@ void main() {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pump(const Duration(milliseconds: 500));
 
+    // En Entrenar no sale (ya está "Seguir"): se mira desde Plan
+    expect(find.byTooltip('Abrir entrenamiento'), findsNothing);
+    await tester.tap(find.byTooltip('Plan: rutinas y calendario'));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
+
     final card = find.descendant(of: find.byType(TrainingBar), matching: find.byType(Material)).first;
     final bar = find.byKey(navBarKey);
     expect(tester.getRect(card).bottom, lessThanOrEqualTo(tester.getRect(bar).top - 8));
@@ -172,7 +179,7 @@ void main() {
     await tester.pump();
 
     await minimize(tester);
-    expect(find.text('Empezar entrenamiento vacío'), findsOneWidget);
+    expect(find.text('Tu semana', skipOffstage: false), findsOneWidget);
     await expand(tester);
 
     expect(tableRows(tester).take(3), ['60x10', '60x10', '70x']);
@@ -207,7 +214,7 @@ void main() {
   testWidgets('con uno en curso, empezar otro avisa y Continuar abre el que había', (tester) async {
     await open(tester, saved: draft());
 
-    await tester.tap(find.text('Empezar entrenamiento vacío'));
+    await startEmptyWorkout(tester);
     await tester.pumpAndSettle();
     expect(find.text('Ya tienes un entrenamiento en curso'), findsOneWidget);
 
@@ -220,7 +227,7 @@ void main() {
   testWidgets('también se puede descartar y empezar otro', (tester) async {
     await open(tester, saved: draft());
 
-    await tester.tap(find.text('Empezar entrenamiento vacío'));
+    await startEmptyWorkout(tester);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Descartar y empezar otro'));
     await tester.pumpAndSettle();

@@ -8,14 +8,16 @@ import 'package:app_spotter/providers/auth_provider.dart';
 import 'package:app_spotter/screens/exercise_picker_screen.dart';
 import 'package:app_spotter/services/http_client.dart';
 import 'package:app_spotter/widgets/exercise_media.dart';
+import 'package:app_spotter/widgets/kit/kit.dart';
+import 'package:app_spotter/widgets/plan/routine_thumb.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-// El selector de ejercicios: buscador, filtro por categoría y carga de más ejercicios al llegar al
-// final de la lista. La petición se sustituye por una falsa que hace lo mismo que GET /exercises
+// El selector de ejercicios: buscador, filtro por músculo, lo último que se ha hecho y "Ver más".
+// La petición se sustituye por una falsa que hace lo mismo que GET /exercises
 // (page, limit=20, search y category) para no salir a la red.
 void main() {
   // El catálogo de la API falsa: 45 ejercicios. Los 5 primeros son de piernas, el resto de core
@@ -54,6 +56,8 @@ void main() {
     FlutterSecureStorage.setMockInitialValues({'token': 'token-ana', 'refreshToken': 'refresh-ana'});
 
     final auth = AuthProvider(httpRequest: (path, {method = 'GET', body, token}) async {
+      // Lo último que se ha hecho pide las sesiones y las rutinas; aquí no hay ninguna
+      if (path.startsWith('/users/me')) return {'sessions': <dynamic>[], 'workouts': <dynamic>[]};
       called.add(path);
       return answer(path);
     });
@@ -72,12 +76,11 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  // Baja por la lista hasta el final
-  Future<void> scrollToEnd(WidgetTester tester) async {
-    for (var i = 0; i < 6; i++) {
-      await tester.drag(find.byType(ListTile).first, const Offset(0, -3000));
-      await tester.pumpAndSettle();
-    }
+  Future<void> tapVisible(WidgetTester tester, Finder finder) async {
+    await tester.ensureVisible(finder);
+    await tester.pumpAndSettle();
+    await tester.tap(finder);
+    await tester.pumpAndSettle();
   }
 
   testWidgets('al abrirlo pide la primera página con limit=20 y enseña los ejercicios', (tester) async {
@@ -90,19 +93,83 @@ void main() {
     expect(find.text('Pierna'), findsWidgets);
   });
 
-  testWidgets('al llegar al final de la lista carga la página siguiente y no pide de más', (tester) async {
+  testWidgets('sin buscar ni elegir músculo salen unos pocos y la frase de ayuda', (tester) async {
+    await openPicker(tester, loggedIn((path) async => apiResponse(path), []));
+
+    expect(find.text('Para empezar'), findsOneWidget);
+    expect(find.byKey(const Key('exercise-e5')), findsOneWidget);
+    expect(find.byKey(const Key('exercise-e6')), findsNothing);
+    expect(find.text('Elige un músculo o busca por nombre para ver todos.'), findsOneWidget);
+    expect(find.text('Ver más'), findsNothing);
+  });
+
+  testWidgets('con un músculo, Ver más enseña unos cuantos más y pide la página siguiente solo cuando hace falta', (tester) async {
     final called = <String>[];
     await openPicker(tester, loggedIn((path) async => apiResponse(path), called));
+    await tapVisible(tester, find.widgetWithText(ChoiceChip, 'Core'));
+    called.clear();
 
-    await scrollToEnd(tester);
+    for (var i = 0; i < 8 && find.text('Ver más').evaluate().isNotEmpty; i++) {
+      await tapVisible(tester, find.text('Ver más'));
+    }
 
-    // 45 ejercicios con 20 por página son 3 páginas: ni una petición más
-    expect(called, [
-      '/exercises?limit=20&page=1&sort=name&order=asc',
-      '/exercises?limit=20&page=2&sort=name&order=asc',
-      '/exercises?limit=20&page=3&sort=name&order=asc',
-    ]);
+    // 40 ejercicios de core con 20 por página: solo falta la segunda
+    expect(called, ['/exercises?limit=20&page=2&sort=name&order=asc&category=CORE']);
     expect(find.text('Plancha 45'), findsOneWidget);
+    expect(find.text('Ver más'), findsNothing);
+  });
+
+  testWidgets('si falla al pedir más se ve el error y al tocarlo se reintenta', (tester) async {
+    var failing = true;
+    await openPicker(tester, loggedIn((path) async {
+      if (failing && path.contains('page=2')) throw ApiException('sin conexión', 0);
+      return apiResponse(path);
+    }, []));
+    await tapVisible(tester, find.widgetWithText(ChoiceChip, 'Core'));
+    await tapVisible(tester, find.text('Ver más'));
+    await tapVisible(tester, find.text('Ver más'));
+
+    expect(find.text('Toca para reintentar'), findsOneWidget);
+
+    failing = false;
+    await tapVisible(tester, find.text('Toca para reintentar'));
+    expect(find.text('Toca para reintentar'), findsNothing);
+    expect(find.text('Ver más'), findsOneWidget);
+  });
+
+  testWidgets('arriba sale lo último que se ha hecho con su marca', (tester) async {
+    final auth = loggedIn((path) async => apiResponse(path), []);
+    final recent = AuthProvider(httpRequest: (path, {method = 'GET', body, token}) async {
+      if (path.startsWith('/users/me/sessions')) {
+        return {
+          'sessions': [
+            {
+              '_id': 's1',
+              'startedAt': '2026-12-20T10:00:00.000Z',
+              'exercises': [
+                {'exercise': {'_id': 'e1', 'name': 'Sentadilla 2'}, 'sets': [{'reps': 10, 'weight': 40}]},
+              ],
+            },
+          ],
+        };
+      }
+      if (path.startsWith('/users/me/workouts')) {
+        return {
+          'workouts': [
+            {'_id': 'w1', 'name': 'Pierna', 'exercises': [{'exercise': {'_id': 'e1', 'name': 'Sentadilla 2', 'category': 'LEGS'}, 'sets': 3, 'reps': 10}]},
+          ],
+        };
+      }
+      return apiResponse(path);
+    });
+    recent.token = auth.token;
+    recent.refreshToken = auth.refreshToken;
+
+    await openPicker(tester, recent);
+
+    expect(find.text('Lo último que has hecho'), findsOneWidget);
+    expect(find.text('Pierna. La última vez, 40 kg × 10'), findsOneWidget);
+    expect(find.text('Para empezar'), findsNothing);
   });
 
   testWidgets('al elegir una categoría vuelve a la primera página y solo salen ejercicios de ella', (tester) async {
@@ -155,8 +222,8 @@ void main() {
     await openPicker(tester, loggedIn((path) async => apiResponse(path), []), selected: {'e0'});
 
     expect(find.byIcon(Icons.check), findsOneWidget);
-    expect(tester.widget<ListTile>(find.widgetWithText(ListTile, 'Sentadilla 1')).enabled, isFalse);
-    expect(tester.widget<ListTile>(find.widgetWithText(ListTile, 'Sentadilla 2')).enabled, isTrue);
+    expect(tester.widget<KitRow>(find.byKey(const Key('exercise-e0'))).onTap, isNull);
+    expect(tester.widget<KitRow>(find.byKey(const Key('exercise-e1'))).onTap, isNotNull);
   });
 
   testWidgets('al tocar un ejercicio el selector se cierra y lo devuelve', (tester) async {
@@ -304,9 +371,45 @@ void main() {
     expect((chosen as dynamic).name, 'Sentadilla 2');
   });
 
-  testWidgets('cada ejercicio de la lista enseña su miniatura fija sin tener que abrirlo', (tester) async {
-    await openPicker(tester, loggedIn((path) async => apiResponse(path), []));
+  testWidgets('como hoja y con el teclado abierto nada se sale y los resultados se ven', (tester) async {
+    for (final width in [390.0, 320.0]) {
+      tester.view.physicalSize = Size(width, 844);
+      tester.view.devicePixelRatio = 1;
+      tester.view.viewInsets = const FakeViewPadding(bottom: 336);
+      addTearDown(tester.view.reset);
 
-    expect(find.byType(ExerciseThumbnail), findsWidgets);
+      final auth = loggedIn((path) async => apiResponse(path), []);
+      await tester.pumpWidget(ChangeNotifierProvider<AuthProvider>.value(
+        value: auth,
+        child: MaterialApp(
+          key: ValueKey(width),
+          home: Builder(builder: (context) => TextButton(onPressed: () => showExercisePicker(context), child: const Text('abrir'))),
+        ),
+      ));
+      await tester.tap(find.text('abrir'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'plancha');
+      await tester.pump(const Duration(milliseconds: 450));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      // El buscador queda a la vista, por encima del teclado, y los resultados se pueden alcanzar
+      expect(tester.getBottomLeft(find.byType(TextField)).dy, lessThan(844 - 336));
+      await tester.ensureVisible(find.byKey(const Key('exercise-e5')));
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(find.byKey(const Key('exercise-e5'))).dy, lessThan(844 - 336));
+    }
+  });
+
+  testWidgets('cada ejercicio de la lista enseña su miniatura fija sin tener que abrirlo', (tester) async {
+    final withGif = {'_id': 'g1', 'name': 'Sentadilla búlgara', 'category': 'LEGS', 'mediaUrl': 'http://files/exercise-media/bulgara.gif', 'mediaType': 'GIF'};
+    final plain = {'_id': 'g2', 'name': 'Prensa', 'category': 'LEGS'};
+    final auth = loggedIn((path) async => {'exercises': [withGif, plain], 'pagination': {'hasNextPage': false}}, []);
+
+    await openPicker(tester, auth);
+
+    // Con imagen, su miniatura; sin ella, la figura con lo que trabaja
+    expect(find.descendant(of: find.byKey(const Key('exercise-g1')), matching: find.byType(ExerciseThumbnail)), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const Key('exercise-g2')), matching: find.byType(RoutineThumb)), findsOneWidget);
   });
 }

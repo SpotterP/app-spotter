@@ -21,7 +21,7 @@ import '../nav_bar_helpers.dart';
 // app-spotter#261 / S1: el coste de cambiar de pestaña debe ser cero. Estas
 // pruebas de rendimiento fijan que recorrer las cinco pestañas no remonta States,
 // no repite peticiones de la API, no vuelve a los esqueletos de carga y conserva
-// el estado vivo de cada pestaña (por ejemplo, la vista Mes de Plan).
+// el estado vivo de cada pestaña (por ejemplo, la vista Rutinas de Plan).
 
 const _pierna = {'_id': 'w1', 'name': 'Pierna', 'days': <String>[], 'exercises': <dynamic>[]};
 
@@ -129,18 +129,17 @@ void main() {
     }
   });
 
-  testWidgets('el modo Mes de Plan sobrevive al cambiar de pestaña y volver', (tester) async {
+  testWidgets('la vista Rutinas de Plan sobrevive al cambiar de pestaña y volver', (tester) async {
     await _pumpHome(tester);
 
     await tapTab(tester, Icons.calendar_month_outlined); // Plan
-    await tester.tap(find.descendant(of: find.byType(SegmentedButton<bool>), matching: find.text('Mes')));
+    await tester.tap(find.byKey(const Key('plan-routines')));
     await tester.pumpAndSettle();
-    expect(tester.widget<SegmentedButton<bool>>(find.byType(SegmentedButton<bool>)).selected, {true});
 
     await tapTab(tester, Icons.person_outline); // Perfil
     await tapTab(tester, Icons.calendar_month_outlined); // Plan otra vez
 
-    // El estado vivo de Plan sigue: sigue en la vista Mes
-    expect(tester.widget<SegmentedButton<bool>>(find.byType(SegmentedButton<bool>)).selected, {true});
+    // El estado vivo de Plan sigue: sigue en la vista Rutinas
+    expect(find.byKey(const Key('routine-Pierna')), findsOneWidget);
   });
 }

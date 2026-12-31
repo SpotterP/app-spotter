@@ -1,7 +1,6 @@
 import 'package:app_spotter/models/friend.dart';
 import 'package:app_spotter/models/user.dart';
 import 'package:app_spotter/providers/auth_provider.dart';
-import 'package:app_spotter/screens/compare_screen.dart';
 import 'package:app_spotter/screens/friend_profile_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -15,7 +14,7 @@ void main() {
     FlutterSecureStorage.setMockInitialValues({'token': 't', 'refreshToken': 'r'});
   });
 
-  testWidgets('perfil de amigo muestra cabecera, @usuario, Comparar conmigo, Sus entrenos con fotos y mejores series', (tester) async {
+  testWidgets('la ficha muestra @usuario, la comparación, Sus entrenos con fotos y mejores series', (tester) async {
     final auth = AuthProvider(httpRequest: (path, {method = 'GET', body, token}) async {
       if (path.contains('/sessions')) {
         return {
@@ -42,11 +41,26 @@ void main() {
           'pagination': {'hasNextPage': false},
         };
       }
-      return {'friendName': 'Carla Núñez', 'days': 30, 'muscles': []};
+      if (path.contains('/compare')) {
+        return {
+          'comparison': {
+            'friend': {'_id': 'u2', 'name': 'Carla Núñez'},
+            'muscles': [
+              {'category': 'CHEST', 'me': 500, 'friend': 960},
+            ],
+          },
+        };
+      }
+      if (path.contains('/workouts')) return {'workouts': []};
+      return <String, dynamic>{};
     });
     auth.user = User(id: 'u1', name: 'Marta', email: 'marta@example.com', role: 'USER');
     auth.token = 't';
     auth.refreshToken = 'r';
+
+    tester.view.physicalSize = const Size(390, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
 
     await tester.pumpWidget(ChangeNotifierProvider<AuthProvider>.value(
       value: auth,
@@ -54,17 +68,14 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    expect(find.text('@carla.lifts · 1 entreno'), findsOneWidget);
-    expect(find.text('Comparar conmigo'), findsOneWidget);
+    expect(find.text('@carla.lifts'), findsOneWidget);
+    expect(find.text('Esta semana'), findsOneWidget);
+    expect(find.text('Carla te saca 460 kg.'), findsOneWidget);
     expect(find.text('Sus entrenos'), findsOneWidget);
     expect(find.text('Pierna'), findsOneWidget);
     expect(find.text('2 fotos'), findsOneWidget);
     expect(find.text('Sentadilla'), findsOneWidget);
-    expect(find.text('2 series · mejor 70 kg × 8'), findsOneWidget);
+    expect(find.text('2 series, mejor 70 kg × 8'), findsOneWidget);
     expect(find.textContaining('Solo ves las fotos que Carla Núñez comparte'), findsOneWidget);
-
-    await tester.tap(find.text('Comparar conmigo'));
-    await tester.pumpAndSettle();
-    expect(find.byType(CompareScreen), findsOneWidget);
   });
 }

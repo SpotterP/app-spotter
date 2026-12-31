@@ -29,6 +29,6 @@ class MuscleComparison {
         muscles: ((json['muscles'] as List?) ?? []).map((m) => MuscleVolume.fromJson(m as Map<String, dynamic>)).toList());
   }
 
-  // Ninguna de las dos ha entrenado en el periodo: se enseña un mensaje en vez de la gráfica vacía
+  // Nadie ha entrenado en el periodo: se enseña un mensaje en vez de la gráfica vacía
   bool get isEmpty => muscles.every((m) => m.me == 0 && m.friend == 0);
 }

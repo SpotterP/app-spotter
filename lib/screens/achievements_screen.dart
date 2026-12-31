@@ -10,6 +10,7 @@ import '../services/usage_tracker.dart';
 import '../theme/app_palette.dart';
 import '../widgets/chrome_card.dart';
 import '../widgets/chrome_scaffold.dart';
+import '../widgets/kit/kit.dart';
 import '../widgets/medal_badge.dart';
 
 // Pantalla "Logros": por cada ejercicio que ha hecho, las medallas de peso conseguidas con su fecha
@@ -54,7 +55,7 @@ class _AchievementsScreenState extends State<AchievementsScreen> {
     final scheme = Theme.of(context).colorScheme;
 
     return ChromeScaffold(
-      appBar: AppBar(title: const Text('Logros')),
+      appBar: AppBar(title: Text('LOGROS', semanticsLabel: 'Logros', style: displayStyle(context, size: 24))),
       body: _error != null
           ? Center(
               child: Column(
@@ -62,7 +63,7 @@ class _AchievementsScreenState extends State<AchievementsScreen> {
                 children: [
                   Text(_error!, style: TextStyle(color: scheme.error)),
                   const SizedBox(height: 12),
-                  OutlinedButton(onPressed: _load, child: const Text('Reintentar')),
+                  MetalButton(label: 'Reintentar', expand: false, height: 44, onPressed: _load),
                 ],
               ),
             )
@@ -126,12 +127,11 @@ class _AchievementsScreenState extends State<AchievementsScreen> {
                   Text('Todavía sin medallas', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant))
                 else
                   for (final milestone in item.unlocked)
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: scheme.surfaceContainerHighest.withValues(alpha: 0.65),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
+                    // Lo conseguido va en cromo
+                    MetalSurface(
+                      metal: Metal.chrome,
+                      radius: 10,
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -142,9 +142,10 @@ class _AchievementsScreenState extends State<AchievementsScreen> {
                             semanticLabel: 'Medalla desbloqueada de ${formatWeight(milestone.weight)} kg',
                           ),
                           const SizedBox(width: 4),
-                          Text('${formatWeight(milestone.weight)} kg', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                          Text('${formatWeight(milestone.weight)} kg',
+                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: onMetal(context, Metal.chrome))),
                           const SizedBox(width: 4),
-                          Text(formatDate(milestone.date), style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant)),
+                          Text(formatDate(milestone.date), style: TextStyle(fontSize: 11, color: onMetal(context, Metal.chrome))),
                         ],
                       ),
                     ),

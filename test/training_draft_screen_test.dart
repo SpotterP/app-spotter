@@ -125,6 +125,8 @@ void main() {
 
     await tester.tap(find.text('Finalizar'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Ver el resumen'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Guardar entreno'));
     await tester.pumpAndSettle();
 
@@ -171,6 +173,8 @@ void main() {
 
     await tester.tap(find.text('Finalizar'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Ver el resumen'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Guardar entreno'));
     await tester.pumpAndSettle();
 
@@ -184,6 +188,8 @@ void main() {
 
     await tester.tap(find.text('Finalizar'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Ver el resumen'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Guardar entreno'));
     await tester.pumpAndSettle();
 
@@ -196,6 +202,8 @@ void main() {
     offline = true;
 
     await tester.tap(find.text('Finalizar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ver el resumen'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Guardar entreno'));
     await tester.pumpAndSettle();
@@ -214,6 +222,8 @@ void main() {
     rejected = true;
 
     await tester.tap(find.text('Finalizar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ver el resumen'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Guardar entreno'));
     await tester.pumpAndSettle();
