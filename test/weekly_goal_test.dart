@@ -1,6 +1,7 @@
 import 'package:app_spotter/models/user.dart';
 import 'package:app_spotter/providers/auth_provider.dart';
 import 'package:app_spotter/screens/profile_edit_screen.dart';
+import 'package:app_spotter/widgets/access_field.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -34,7 +35,7 @@ void main() {
     return auth;
   }
 
-  Finder field() => find.widgetWithText(TextFormField, 'Entrenos por semana');
+  Finder field() => find.descendant(of: find.widgetWithText(AccessField, 'Entrenos por semana'), matching: find.byType(TextFormField));
 
   Future<void> save(WidgetTester tester) async {
     await tester.ensureVisible(find.text('Guardar'));

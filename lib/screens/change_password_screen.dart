@@ -5,7 +5,10 @@ import 'package:regex_ui/regex_ui.dart';
 
 import '../providers/auth_provider.dart';
 import '../services/usage_tracker.dart';
+import '../theme/app_palette.dart';
+import '../widgets/access_field.dart';
 import '../widgets/chrome_scaffold.dart';
+import '../widgets/kit/kit.dart';
 
 // Pantalla para cambiar la contraseña (PUT /users/me/password). Pide la actual y la nueva, dos veces.
 // Si va bien, el servidor cierra todas las sesiones, también esta: la app vuelve al login con un aviso.
@@ -80,29 +83,31 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   @override
   Widget build(BuildContext context) {
     return ChromeScaffold(
-      appBar: AppBar(title: const Text('Cambiar contraseña')),
+      appBar: AppBar(title: FittedBox(fit: BoxFit.scaleDown, child: Text('CAMBIAR CONTRASEÑA', semanticsLabel: 'Cambiar contraseña', style: displayStyle(context, size: 24)))),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(20),
           child: Form(
             key: _formKey,
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                TextFormField(
+                AccessField(
+                  label: 'Contraseña actual',
                   controller: _currentController,
                   obscureText: true,
                   // errorText enseña el motivo si la API dice que la contraseña actual no es correcta
-                  decoration: InputDecoration(labelText: 'Contraseña actual', border: const OutlineInputBorder(), errorText: _currentError),
+                  errorText: _currentError,
                   onChanged: (_) {
                     if (_currentError != null) setState(() => _currentError = null);
                   },
                   validator: FormBuilderValidators.required(errorText: 'Escribe tu contraseña actual'),
                 ),
                 const SizedBox(height: 16),
-                TextFormField(
+                AccessField(
+                  label: 'Contraseña nueva',
                   controller: _newController,
                   obscureText: true,
-                  decoration: const InputDecoration(labelText: 'Contraseña nueva', border: OutlineInputBorder()),
                   // La API pide mínimo 8 caracteres: es lo único que impide enviar el formulario
                   validator: FormBuilderValidators.minLength(8, errorText: 'Mínimo 8 caracteres'),
                 ),
@@ -115,34 +120,22 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                   strengthLabels: const ['Débil', 'Débil', 'Media', 'Media', 'Fuerte'],
                 ),
                 const SizedBox(height: 16),
-                TextFormField(
+                AccessField(
+                  label: 'Repite la contraseña nueva',
                   controller: _confirmController,
                   obscureText: true,
-                  decoration: const InputDecoration(labelText: 'Repite la contraseña nueva', border: OutlineInputBorder()),
                   // Solo se comprueba aquí: a la API le llega una sola contraseña
                   validator: RegexModel.validator([RegexModel.sameAs(_newController, title: 'Las contraseñas no coinciden')]),
                 ),
-                if (_error != null) ...[
-                  const SizedBox(height: 16),
-                  Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error), textAlign: TextAlign.center),
-                ],
-                const SizedBox(height: 8),
-                const Text(
+                if (_error != null) ...[const SizedBox(height: 16), FormMessage(_error!)],
+                const SizedBox(height: 16),
+                Text(
                   'Al cambiarla se cerrarán todas tus sesiones y tendrás que entrar de nuevo.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 12),
+                  style: TextStyle(fontSize: 13, color: context.palette.inkMuted),
                 ),
                 const SizedBox(height: 16),
-                SizedBox(
-                  width: double.infinity,
-                  height: 48,
-                  child: FilledButton(
-                    onPressed: _saving ? null : _save,
-                    child: _saving
-                        ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                        : const Text('Cambiar contraseña'),
-                  ),
-                ),
+                MetalButton(label: 'Cambiar contraseña', kind: MetalButtonKind.gold, busy: _saving, onPressed: _save),
               ],
             ),
           ),
