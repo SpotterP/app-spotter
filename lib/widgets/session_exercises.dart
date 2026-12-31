@@ -5,6 +5,7 @@ import '../models/training.dart';
 import '../theme/app_colors.dart';
 import '../utils/session_stats.dart';
 import 'superset_mark.dart';
+import 'chrome_card.dart';
 
 // Los ejercicios de un entrenamiento con sus series. Lo usan mi detalle y el de una amiga
 class SessionExercises extends StatelessWidget {
@@ -20,7 +21,7 @@ class SessionExercises extends StatelessWidget {
         if (session.exercises.isEmpty)
           const Text('Este entrenamiento no tiene ejercicios'),
         for (final exercise in session.exercises)
-          Card(
+          ChromeCard(
             child: Padding(
               padding: const EdgeInsets.all(12),
               child: Column(

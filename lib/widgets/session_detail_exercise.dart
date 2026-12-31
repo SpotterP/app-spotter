@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/progress.dart';
 import '../theme/app_colors.dart';
 import 'superset_mark.dart';
+import 'chrome_card.dart';
 
 // Los ejercicios del detalle de mi entrenamiento: una tarjeta por ejercicio con sus series.
 // Cada serie lleva a la izquierda su número, o una letra si es especial: C calentamiento, F al fallo, D dropset
@@ -38,7 +39,7 @@ class _ExerciseCard extends StatelessWidget {
     // Las series normales se numeran seguidas; las especiales llevan letra y no gastan número
     var number = 0;
 
-    return Card(
+    return ChromeCard(
       margin: const EdgeInsets.only(bottom: 12),
       child: Padding(
         padding: const EdgeInsets.all(16),

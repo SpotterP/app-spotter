@@ -13,6 +13,7 @@ import '../widgets/session_detail_stats.dart';
 import '../widgets/session_photos.dart';
 import '../widgets/session_tracks.dart';
 
+import '../widgets/chrome_scaffold.dart';
 const _months = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 
 // Detalle de un entrenamiento: sus ejercicios con las series que se hicieron.
@@ -115,7 +116,7 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
     }
     final canShare = auth != null;
 
-    return Scaffold(
+    return ChromeScaffold(
       appBar: AppBar(
         title: Text(widget.routineName.toUpperCase(),
             style: const TextStyle(fontWeight: FontWeight.w800, letterSpacing: 0.5)),
