@@ -126,7 +126,7 @@ void main() {
     Future<void> search(WidgetTester tester, String text) async {
       await tester.tap(find.byTooltip('Apuntar en Snack'));
       await tester.pumpAndSettle();
-      await tester.enterText(find.widgetWithText(TextField, 'Qué has comido'), text);
+      await tester.enterText(find.byKey(const Key('meal-text')), text);
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pumpAndSettle();
     }

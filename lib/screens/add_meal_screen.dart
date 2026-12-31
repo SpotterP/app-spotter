@@ -12,40 +12,58 @@ import '../services/meal_service.dart';
 import '../services/usage_tracker.dart';
 import '../theme/app_palette.dart';
 import '../utils/meal_math.dart';
-import '../widgets/chrome_scaffold.dart';
 import '../widgets/kit/kit.dart';
 import '../widgets/meal_slot_card.dart';
 import '../widgets/meals/capture_panel.dart';
 import '../widgets/meals/estimate_draft.dart';
 import '../widgets/meals/food_row.dart';
-import '../widgets/meals/grams_stepper.dart';
+import '../widgets/meals/habitual_list.dart';
 import '../widgets/meals/photo_capture.dart';
+import '../widgets/meals/selected_food_card.dart';
+import '../widgets/meals/text_estimate_card.dart';
 import '../widgets/meals/voice_capture.dart';
 import '../widgets/state_view.dart';
 
+// Abre la hoja de apuntar comida sobre Comidas
+Future<void> showAddMealSheet(
+  BuildContext context, {
+  required String date,
+  required String mealTime,
+  required MealPhotoPicker pick,
+  required void Function(String mealTime, int calories) onSaved,
+}) {
+  return showKitSheet<void>(
+    context,
+    builder: (_) => AddMealSheet(date: date, initialMealTime: mealTime, pick: pick, onSaved: onSaved),
+  );
+}
+
 // Apuntar comida: escribirlo (catálogo o IA), dictarlo, hacerle una foto o repetir lo habitual.
-// Las cantidades se cambian con − y +, y la franja se elige antes de guardar.
-class AddMealScreen extends StatefulWidget {
+// Las cantidades se cambian con − y +, y la comida del día se puede cambiar antes de guardar.
+class AddMealSheet extends StatefulWidget {
   final String date;
   final String initialMealTime;
-  // Alimentos habituales ya conocidos (por ejemplo, sacados de comidas recientes)
-  final List<Food> habituals;
+  // Lo que se suele comer, si ya se conoce. Si no, se busca en los últimos días
+  final List<Meal> habituals;
   // Cómo se elige la foto del plato. Los tests ponen la suya
   final MealPhotoPicker pick;
+  // Se llama al guardar, aunque la hoja ya se haya cerrado
+  final void Function(String mealTime, int calories)? onSaved;
 
-  const AddMealScreen({
+  const AddMealSheet({
     super.key,
     required this.date,
     this.initialMealTime = 'snack',
     this.habituals = const [],
     this.pick = pickMealPhoto,
+    this.onSaved,
   });
 
   @override
-  State<AddMealScreen> createState() => _AddMealScreenState();
+  State<AddMealSheet> createState() => _AddMealSheetState();
 }
 
-class _AddMealScreenState extends State<AddMealScreen> {
+class _AddMealSheetState extends State<AddMealSheet> {
   static const _examples = ['Dos huevos y una tostada', 'Pollo con arroz y ensalada', '200 g de lentejas'];
 
   late String _mealTime = slotOrder.contains(widget.initialMealTime) ? widget.initialMealTime : 'snack';
@@ -65,7 +83,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
   late final VoiceCapture _voice = VoiceCapture();
   late final PhotoCapture _photo = PhotoCapture(widget.pick);
 
-  List<Food> _habituals = [];
+  List<Meal> _habituals = [];
   bool _loadingHabituals = false;
 
   bool _saving = false;
@@ -101,29 +119,29 @@ class _AddMealScreenState extends State<AddMealScreen> {
 
   String _message(Object e, String fallback) => e is ApiException ? e.message : fallback;
 
-  // Los habituales: los alimentos más repetidos de los últimos 7 días
+  // Los habituales: los alimentos más repetidos de los últimos 7 días, con su última cantidad
   Future<void> _loadHabituals() async {
     final auth = context.read<AuthProvider>();
     setState(() => _loadingHabituals = true);
     final base = DateTime.tryParse(widget.date) ?? DateTime.now();
+    // Los siete días a la vez, para no hacer esperar. Un día que falla solo deja de contar
+    final days = await Future.wait([
+      for (var d = 0; d < 7; d++)
+        MealService.day(auth, dayKey(DateTime(base.year, base.month, base.day - d)))
+            .then<List<Meal>>((day) => day.meals, onError: (_) => const <Meal>[]),
+    ]);
     final counts = <String, int>{};
-    final byId = <String, Food>{};
-    for (var d = 0; d < 7; d++) {
-      try {
-        final day = await MealService.day(auth, dayKey(DateTime(base.year, base.month, base.day - d)));
-        for (final meal in day.meals) {
-          if (meal.food.id.isEmpty) continue;
-          counts[meal.food.id] = (counts[meal.food.id] ?? 0) + 1;
-          byId[meal.food.id] = meal.food;
-        }
-      } catch (_) {
-        // Un día que falla solo deja de contar
-      }
+    final latest = <String, Meal>{};
+    for (final meal in days.expand((meals) => meals)) {
+      final id = meal.food.id;
+      if (id.isEmpty) continue;
+      counts[id] = (counts[id] ?? 0) + 1;
+      latest.putIfAbsent(id, () => meal);
     }
-    final sorted = byId.keys.toList()..sort((a, b) => counts[b]!.compareTo(counts[a]!));
+    final sorted = latest.keys.toList()..sort((a, b) => counts[b]!.compareTo(counts[a]!));
     if (!mounted) return;
     setState(() {
-      _habituals = [for (final id in sorted.take(5)) byId[id]!];
+      _habituals = [for (final id in sorted.take(5)) latest[id]!];
       _loadingHabituals = false;
     });
   }
@@ -174,17 +192,18 @@ class _AddMealScreenState extends State<AddMealScreen> {
     });
   }
 
-  // Guarda y vuelve a Comidas. Si falla, se queda con el mensaje
-  Future<void> _save(Future<void> Function(AuthProvider auth) send, String failure) async {
+  // Guarda y cierra la hoja. Si falla, se queda con el mensaje
+  Future<void> _save(Future<void> Function(AuthProvider auth) send, String failure, {required String mealTime, required int calories}) async {
     final auth = context.read<AuthProvider>();
+    final onSaved = widget.onSaved;
     setState(() {
       _saving = true;
       _error = null;
     });
     try {
       await send(auth);
-      if (!mounted) return;
-      Navigator.of(context).pop(true);
+      if (mounted) Navigator.of(context).pop();
+      onSaved?.call(mealTime, calories);
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -194,14 +213,21 @@ class _AddMealScreenState extends State<AddMealScreen> {
     }
   }
 
+  Future<void> _addFood(Food food, int grams) {
+    final time = _mealTime;
+    return _save(
+      (auth) => MealService.add(auth, foodId: food.id, grams: grams, date: widget.date, mealTime: time),
+      'No se ha podido apuntar la comida',
+      mealTime: time,
+      calories: mealCalories(food.caloriesPer100g, grams),
+    );
+  }
+
   Future<void> _saveSelected() async {
     final food = _selected;
     final grams = parseGrams(_gramsController.text);
     if (food == null || grams == null || gramsError(_gramsController.text) != null) return;
-    await _save(
-      (auth) => MealService.add(auth, foodId: food.id, grams: grams, date: widget.date, mealTime: _mealTime),
-      'No se ha podido apuntar la comida',
-    );
+    await _addFood(food, grams);
   }
 
   Future<void> _estimateByText() async {
@@ -252,9 +278,12 @@ class _AddMealScreenState extends State<AddMealScreen> {
     if (estimate == null || estimate.items.isEmpty) return;
     final grams = _checkedGrams(_estimateGramControllers);
     if (grams == null) return;
+    final time = _mealTime;
     await _save(
-      (auth) => MealService.addBatch(auth, items: estimate.items, grams: grams, date: widget.date, mealTime: _mealTime),
+      (auth) => MealService.addBatch(auth, items: estimate.items, grams: grams, date: widget.date, mealTime: time),
       'No se ha podido guardar la estimación',
+      mealTime: time,
+      calories: [for (var i = 0; i < grams.length; i++) mealCalories(estimate.items[i].food.caloriesPer100g, grams[i])].fold(0, (sum, kcal) => sum + kcal),
     );
   }
 
@@ -265,6 +294,8 @@ class _AddMealScreenState extends State<AddMealScreen> {
     await _save(
       (auth) => MealService.addEstimatedMeal(auth, items: draft.items, grams: grams, date: widget.date),
       'No se ha podido guardar la estimación',
+      mealTime: _mealTime,
+      calories: draft.totalCalories,
     );
   }
 
@@ -295,40 +326,50 @@ class _AddMealScreenState extends State<AddMealScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final muted = theme.textTheme.bodyLarge?.copyWith(color: context.palette.inkMuted);
+    final palette = context.palette;
     final recording = _voice.state == VoiceState.recording;
     final voiceBusy = _voice.state == VoiceState.sending || _saving;
     final photoBusy = _photo.sending || _saving;
+    final title = slotLabel(_mealTime);
+    final border = OutlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: BorderSide(color: palette.border));
 
-    return ChromeScaffold(
-      appBar: AppBar(title: const Text('Apuntar comida')),
-      body: ListView(
-        padding: EdgeInsets.fromLTRB(16, 8, 16, 24 + MediaQuery.paddingOf(context).bottom),
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 470),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          PillSelector<String>(
-            semanticLabel: 'Comida del día',
-            options: [for (final slot in slotOrder) PillOption(slot, slotLabel(slot), key: Key('slot-$slot'))],
-            value: _mealTime,
-            onChanged: (slot) => setState(() => _mealTime = slot),
-          ),
+          Semantics(header: true, child: Text(title.toUpperCase(), semanticsLabel: title, style: displayStyle(context, size: 26))),
+          const SizedBox(height: 8),
+          Text('Escríbelo, dilo o hazle una foto.', style: theme.textTheme.bodyLarge?.copyWith(color: palette.inkMuted)),
           const SizedBox(height: 14),
-          Text('Escríbelo, dilo o hazle una foto.', style: muted),
-          const SizedBox(height: 10),
           Row(
             children: [
               Expanded(
-                child: TextField(
-                  controller: _textController,
-                  onChanged: _onTextChanged,
-                  minLines: 1,
-                  maxLines: 3,
-                  maxLength: 500,
-                  decoration: const InputDecoration(labelText: 'Qué has comido', counterText: '', border: OutlineInputBorder()),
+                child: Semantics(
+                  label: 'Qué has comido',
+                  child: TextField(
+                    key: const Key('meal-text'),
+                    controller: _textController,
+                    onChanged: _onTextChanged,
+                    minLines: 1,
+                    maxLines: 3,
+                    maxLength: 500,
+                    decoration: InputDecoration(
+                      hintText: 'Dos huevos y una tostada',
+                      counterText: '',
+                      filled: true,
+                      fillColor: palette.bg,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+                      border: border,
+                      enabledBorder: border,
+                    ),
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
               RoundMetalButton(
-                icon: recording ? Icons.stop_rounded : Icons.mic,
+                icon: recording ? Icons.stop_rounded : Icons.mic_none,
                 tooltip: recording ? 'Parar de grabar' : 'Grabar un audio',
                 size: 52,
                 onPressed: voiceBusy ? null : _toggleVoice,
@@ -359,7 +400,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
   Widget _heading(String text) {
     return Padding(
       padding: const EdgeInsets.only(left: 4, bottom: 4),
-      child: Semantics(header: true, child: Text(text, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700))),
+      child: Semantics(header: true, child: Text(text, style: Theme.of(context).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w700))),
     );
   }
 
@@ -375,18 +416,28 @@ class _AddMealScreenState extends State<AddMealScreen> {
     }
 
     return [
-      if (_selected != null) _selectedFood(),
       _heading('Lo que sueles comer'),
-      for (var i = 0; i < _habituals.length; i++)
-        FoodRow(food: _habituals[i], onTap: () => _selectFood(_habituals[i]), last: i == _habituals.length - 1),
+      HabitualList(meals: _habituals, onAdd: _saving ? null : (meal) => _addFood(meal.food, meal.grams)),
     ];
   }
 
   // Con algo escrito: estimarlo con IA o elegirlo del catálogo
   List<Widget> _matches() {
+    final selected = _selected;
+    final estimate = _estimate;
+
     return [
-      if (_selected != null) _selectedFood(),
-      if (_estimate == null)
+      if (selected != null)
+        SelectedFoodCard(
+          food: selected,
+          controller: _gramsController,
+          mealTime: _mealTime,
+          onMealTimeChanged: _changeMealTime,
+          onGramsChanged: _repaint,
+          onSave: _saveSelected,
+          saving: _saving,
+        ),
+      if (estimate == null)
         MetalButton(
           label: _estimating ? 'Buscando referencias fiables…' : 'Estimar con IA',
           icon: Icons.auto_awesome,
@@ -394,7 +445,15 @@ class _AddMealScreenState extends State<AddMealScreen> {
           onPressed: _estimating || _text.length < 3 ? null : _estimateByText,
         )
       else
-        _textEstimate(_estimate!),
+        TextEstimateCard(
+          estimate: estimate,
+          controllers: _estimateGramControllers,
+          mealTime: _mealTime,
+          onMealTimeChanged: _changeMealTime,
+          onGramsChanged: _repaint,
+          onSave: _saveEstimate,
+          saving: _saving,
+        ),
       const SizedBox(height: 10),
       if (_searched && _results.isEmpty) const Text('No hay ningún alimento con ese nombre'),
       for (var i = 0; i < _results.length; i++)
@@ -402,68 +461,5 @@ class _AddMealScreenState extends State<AddMealScreen> {
     ];
   }
 
-  // El alimento elegido: los gramos, sus calorías y el botón para añadirlo
-  Widget _selectedFood() {
-    final food = _selected!;
-    final error = gramsError(_gramsController.text);
-    final grams = parseGrams(_gramsController.text);
-    final kcal = error == null && grams != null ? mealCalories(food.caloriesPer100g, grams) : null;
-
-    return MetalSurface(
-      metal: Metal.plain,
-      padding: const EdgeInsets.all(14),
-      margin: const EdgeInsets.only(bottom: 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(food.name, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-          const SizedBox(height: 10),
-          GramsStepper(controller: _gramsController, label: 'Gramos', errorText: error, onChanged: _repaint),
-          const SizedBox(height: 12),
-          MetalButton(
-            label: _saving ? 'Guardando…' : (kcal == null ? 'Añadir' : 'Añadir $kcal kcal'),
-            kind: MetalButtonKind.gold,
-            onPressed: _saving || kcal == null ? null : _saveSelected,
-          ),
-        ],
-      ),
-    );
-  }
-
-  // Lo que la IA ha entendido del texto, con sus gramos para corregirlos
-  Widget _textEstimate(MealEstimate estimate) {
-    final theme = Theme.of(context);
-    final calories = [
-      for (var i = 0; i < estimate.items.length; i++)
-        mealCalories(estimate.items[i].food.caloriesPer100g, parseGrams(_estimateGramControllers[i].text) ?? estimate.items[i].grams),
-    ];
-    final total = calories.fold<int>(0, (sum, kcal) => sum + kcal);
-
-    return MetalSurface(
-      metal: Metal.plain,
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (var i = 0; i < estimate.items.length; i++) ...[
-            Text(estimate.items[i].food.name, style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
-            Text('${calories[i]} kcal', style: theme.textTheme.bodySmall),
-            const SizedBox(height: 8),
-            GramsStepper(fieldKey: Key('ai-grams-$i'), controller: _estimateGramControllers[i], label: 'Gramos', onChanged: _repaint),
-            const SizedBox(height: 12),
-          ],
-          Text(
-            'Estimación aproximada. Referencias: USDA FoodData Central. Corrige los gramos si no cuadran.',
-            style: theme.textTheme.bodySmall?.copyWith(color: context.palette.inkMuted),
-          ),
-          const SizedBox(height: 12),
-          MetalButton(
-            label: _saving ? 'Guardando…' : 'Añadir $total kcal',
-            kind: MetalButtonKind.gold,
-            onPressed: _saving || estimate.items.isEmpty ? null : _saveEstimate,
-          ),
-        ],
-      ),
-    );
-  }
+  void _changeMealTime(String time) => setState(() => _mealTime = time);
 }

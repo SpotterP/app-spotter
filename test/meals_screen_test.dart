@@ -3,6 +3,7 @@
 import 'package:app_spotter/models/user.dart';
 import 'package:app_spotter/providers/auth_provider.dart';
 import 'package:app_spotter/screens/meals_screen.dart';
+import 'package:app_spotter/services/http_client.dart';
 import 'package:app_spotter/theme/app_theme.dart';
 import 'package:app_spotter/utils/meal_math.dart';
 import 'package:flutter/material.dart';
@@ -106,5 +107,49 @@ void main() {
       expect(tester.takeException(), isNull);
     }
     expect(find.text('Las kcal son aproximadas.'), findsOneWidget);
+  });
+
+  testWidgets('los suplementos salen al final del día de hoy y abren su pantalla', (tester) async {
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    var fail = false;
+    final auth = AuthProvider(httpRequest: (path, {method = 'GET', body, token}) async {
+      if (path == '/users/me/supplements') {
+        if (fail) throw ApiException('caído', 500);
+        return {
+          'supplements': [
+            {'_id': 's1', 'name': 'Creatina', 'dose': '5 g', 'reminderTime': '14:00'},
+          ],
+        };
+      }
+      return {'date': dayKey(DateTime.now()), 'meals': [], 'totalCalories': 0};
+    });
+    auth.token = 't';
+    auth.refreshToken = 'r';
+    Future<void> pump() async {
+      await tester.pumpWidget(ChangeNotifierProvider<AuthProvider>.value(
+        value: auth,
+        child: MaterialApp(theme: AppTheme.light(), home: MealsScreen(key: UniqueKey(), now: quietHour)),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    await pump();
+    expect(find.text('Suplementos'), findsOneWidget);
+    expect(find.text('Creatina'), findsOneWidget);
+    expect(find.text('5 g, a las 14:00'), findsOneWidget);
+    expect(find.byType(Checkbox), findsNothing);
+
+    // Otro día no salen
+    await tester.tap(find.byTooltip('Día anterior'));
+    await tester.pumpAndSettle();
+    expect(find.text('Suplementos'), findsNothing);
+
+    // Si no cargan, Comidas sigue igual
+    fail = true;
+    await pump();
+    expect(find.text('Suplementos'), findsNothing);
+    expect(find.text('Sin apuntar'), findsNWidgets(4));
   });
 }

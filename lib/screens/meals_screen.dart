@@ -4,10 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/meal.dart';
+import '../models/supplement.dart';
 import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
 import '../services/meal_photo_picker.dart';
 import '../services/meal_service.dart';
+import '../services/supplement_service.dart';
 import '../theme/app_palette.dart';
 import '../utils/meal_math.dart';
 import '../widgets/chrome_scaffold.dart';
@@ -17,8 +19,10 @@ import '../widgets/meal_slot_card.dart';
 import '../widgets/meals/calorie_balance.dart';
 import '../widgets/meals/meals_header.dart';
 import '../widgets/meals/next_meal_card.dart';
+import '../widgets/meals/supplements_section.dart';
 import '../widgets/state_view.dart';
 import 'add_meal_screen.dart';
+import 'supplements_screen.dart';
 
 // Comidas: lo que queda del día, los macros y las comidas por franja.
 class MealsScreen extends StatefulWidget {
@@ -45,6 +49,8 @@ class _MealsScreenState extends State<MealsScreen> {
   DayMeals? _data;
   // Las comidas del día anterior al que se ve, para repetirlas por franja
   List<Meal> _previous = [];
+  // Los suplementos de la persona, o null si no se han podido cargar
+  List<Supplement>? _supplements;
   bool _loadingDay = true;
   bool _repeating = false;
   String? _error;
@@ -68,6 +74,7 @@ class _MealsScreenState extends State<MealsScreen> {
     // Si la app se va al fondo, lo quitado se borra ya
     _lifecycle = AppLifecycleListener(onPause: _commitDelete);
     _loadDay();
+    _loadSupplements();
   }
 
   @override
@@ -130,17 +137,33 @@ class _MealsScreenState extends State<MealsScreen> {
     _loadDay();
   }
 
-  // Abre Apuntar comida (con la franja del + si viene de una) y recarga el día si guardó algo
+  // Sin suplementos la sección no sale y Comidas sigue igual
+  Future<void> _loadSupplements() async {
+    try {
+      final list = await SupplementService.list(_auth);
+      if (mounted) setState(() => _supplements = list);
+    } catch (_) {
+      if (mounted) setState(() => _supplements = null);
+    }
+  }
+
+  Future<void> _openSupplements() async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SupplementsScreen()));
+    if (mounted) await _loadSupplements();
+  }
+
+  // Abre la hoja de apuntar (con la franja del + si viene de una) y refresca el día al guardar
   Future<void> _openAdd(String time) async {
     await _commitDelete();
     if (!mounted) return;
-    final saved = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => AddMealScreen(date: _date, initialMealTime: time, pick: widget.pick)),
-    );
-    if (saved == true && mounted) {
-      await _loadDay(silent: true);
-      widget.onMealsChanged?.call();
-    }
+    await showAddMealSheet(context, date: _date, mealTime: time, pick: widget.pick, onSaved: _onSaved);
+  }
+
+  void _onSaved(String time, int calories) {
+    if (!mounted) return;
+    showNotice(context, '${slotLabel(time)}: ${formatKcal(calories)} kcal');
+    _loadDay(silent: true);
+    widget.onMealsChanged?.call();
   }
 
   // Hace una copia al día que se ve y lo refresca. copy devuelve cuántas comidas ha apuntado
@@ -306,6 +329,7 @@ class _MealsScreenState extends State<MealsScreen> {
             onAdd: () => _openAdd(time),
             onDelete: _remove,
           ),
+      if (isToday && _supplements != null) SupplementsSection(supplements: _supplements!, onOpen: _openSupplements),
     ];
   }
 

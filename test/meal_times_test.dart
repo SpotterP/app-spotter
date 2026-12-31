@@ -110,7 +110,7 @@ void main() {
     Future<void> apuntar(WidgetTester tester, String busca, String gramos, {String franja = 'Snack'}) async {
       await tester.tap(find.byTooltip('Apuntar en $franja'));
       await tester.pumpAndSettle();
-      await tester.enterText(find.widgetWithText(TextField, 'Qué has comido'), busca);
+      await tester.enterText(find.byKey(const Key('meal-text')), busca);
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pumpAndSettle();
       await tester.tap(find.byType(FoodRow));

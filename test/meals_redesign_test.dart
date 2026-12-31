@@ -135,7 +135,7 @@ void main() {
       await tester.tap(find.byTooltip('Apuntar en Cena'));
       await tester.pumpAndSettle();
 
-      expect(tester.widget<AddMealScreen>(find.byType(AddMealScreen)).initialMealTime, 'cena');
+      expect(tester.widget<AddMealSheet>(find.byType(AddMealSheet)).initialMealTime, 'cena');
     });
 
     testWidgets('por la tarde la tarjeta dorada pide la cena y deja repetir la de ayer', (tester) async {

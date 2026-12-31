@@ -397,7 +397,7 @@ void main() {
       expect(find.text('Foto del plato'), findsNothing);
       expect(savedBodies, isEmpty);
       // Se puede seguir apuntando a mano
-      expect(find.widgetWithText(TextField, 'Qué has comido'), findsOneWidget);
+      expect(find.byKey(const Key('meal-text')), findsOneWidget);
     });
 
     testWidgets('hago la foto con la cámara: el picker se usa con la cámara y la estimación sale', (tester) async {
@@ -437,7 +437,7 @@ void main() {
       expect(find.text('No se reconoce ninguna comida en la foto. Prueba con otra foto o apunta la comida a mano.'), findsOneWidget);
       // Las dos opciones están: probar con otra foto y apuntar la comida a mano
       expect(find.byTooltip('Hacer una foto'), findsOneWidget);
-      expect(find.widgetWithText(TextField, 'Qué has comido'), findsOneWidget);
+      expect(find.byKey(const Key('meal-text')), findsOneWidget);
       // La foto sigue elegida, así que se puede reintentar con la misma
       expect(find.text('Estimar con foto'), findsOneWidget);
       expect(savedBodies, isEmpty);
@@ -449,7 +449,7 @@ void main() {
       await estimateFromPhoto(tester);
 
       expect(find.text('El servicio de estimación no está disponible. Prueba con otra foto o apunta la comida a mano.'), findsOneWidget);
-      expect(find.widgetWithText(TextField, 'Qué has comido'), findsOneWidget);
+      expect(find.byKey(const Key('meal-text')), findsOneWidget);
       expect(savedBodies, isEmpty);
     });
   });

@@ -1,6 +1,7 @@
 import 'package:app_spotter/models/meal.dart';
 import 'package:app_spotter/providers/auth_provider.dart';
 import 'package:app_spotter/screens/add_meal_screen.dart';
+import 'package:app_spotter/widgets/meals/food_row.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -63,16 +64,12 @@ void main() {
 
     await tester.pumpWidget(ChangeNotifierProvider<AuthProvider>.value(
       value: auth,
-      child: MaterialApp(
-        home: AddMealScreen(
-          date: '2026-12-10',
-          initialMealTime: 'cena',
-          habituals: [Food(id: 'f1', name: 'Pollo a la plancha', caloriesPer100g: 165)],
-        ),
+      child: const MaterialApp(
+        home: Scaffold(body: SingleChildScrollView(child: AddMealSheet(date: '2026-12-10', initialMealTime: 'cena'))),
       ),
     ));
 
-    await tester.enterText(find.widgetWithText(TextField, 'Qué has comido'), 'Un plato de macarrones');
+    await tester.enterText(find.byKey(const Key('meal-text')), 'Un plato de macarrones');
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Estimar con IA'));
@@ -87,6 +84,7 @@ void main() {
     expect(find.text('157 kcal'), findsOneWidget);
 
     // Cambiar franja a Comida y guardar
+    await tester.ensureVisible(find.byKey(const Key('slot-comida')));
     await tester.tap(find.byKey(const Key('slot-comida')));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Añadir 157 kcal'));
@@ -98,21 +96,15 @@ void main() {
     expect(savedSingle, isNull);
   });
 
-  testWidgets('de lo que suelo comer elijo un alimento, ajusto los gramos y lo guardo', (tester) async {
+  testWidgets('lo que suelo comer se apunta de un toque con la misma cantidad', (tester) async {
     Map<String, dynamic>? savedSingle;
+    (String, int)? saved;
 
     final auth = AuthProvider(httpRequest: (path, {method = 'GET', body, token}) async {
       if (path == '/users/me/meals' && method == 'POST') {
         savedSingle = body;
         return {
-          'meal': {
-            '_id': 'm1',
-            'food': {'_id': 'f1', 'name': 'Avena', 'caloriesPer100g': 389},
-            'grams': 80,
-            'date': '2026-12-10',
-            'calories': 311,
-            'mealTime': 'desayuno',
-          }
+          'meal': {'_id': 'm2', 'grams': 80, 'date': '2026-12-10', 'calories': 311},
         };
       }
       return {'date': '2026-12-10', 'meals': [], 'totalCalories': 0};
@@ -123,16 +115,64 @@ void main() {
     await tester.pumpWidget(ChangeNotifierProvider<AuthProvider>.value(
       value: auth,
       child: MaterialApp(
-        home: AddMealScreen(
-          date: '2026-12-10',
-          initialMealTime: 'desayuno',
-          habituals: [Food(id: 'f1', name: 'Avena', caloriesPer100g: 389)],
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: AddMealSheet(
+              date: '2026-12-10',
+              initialMealTime: 'desayuno',
+              habituals: [
+                Meal(id: 'm1', food: Food(id: 'f1', name: 'Avena', caloriesPer100g: 389), grams: 80, date: '2026-12-09', calories: 311, protein: 13.5),
+              ],
+              onSaved: (time, calories) => saved = (time, calories),
+            ),
+          ),
         ),
       ),
     ));
 
+    expect(find.text('311 kcal, 13,5 g de proteína'), findsOneWidget);
     await tester.tap(find.text('Avena'));
     await tester.pumpAndSettle();
+
+    expect(savedSingle?['food'], 'f1');
+    expect(savedSingle?['grams'], 80);
+    expect(savedSingle?['mealTime'], 'desayuno');
+    expect(saved, ('desayuno', 311));
+  });
+
+  testWidgets('un alimento del catálogo se ajusta con − y + antes de guardarlo', (tester) async {
+    Map<String, dynamic>? savedSingle;
+
+    final auth = AuthProvider(httpRequest: (path, {method = 'GET', body, token}) async {
+      if (path.startsWith('/foods?')) {
+        return {
+          'foods': [
+            {'_id': 'f1', 'name': 'Avena', 'caloriesPer100g': 389},
+          ]
+        };
+      }
+      if (path == '/users/me/meals' && method == 'POST') {
+        savedSingle = body;
+        return {
+          'meal': {'_id': 'm1', 'grams': 80, 'date': '2026-12-10', 'calories': 311},
+        };
+      }
+      return {'date': '2026-12-10', 'meals': [], 'totalCalories': 0};
+    });
+    auth.token = 't';
+    auth.refreshToken = 'r';
+
+    await tester.pumpWidget(ChangeNotifierProvider<AuthProvider>.value(
+      value: auth,
+      child: const MaterialApp(home: Scaffold(body: SingleChildScrollView(child: AddMealSheet(date: '2026-12-10')))),
+    ));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('meal-text')), 'avena');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(FoodRow));
+    await tester.pumpAndSettle();
+
     // − y + cambian de diez en diez
     await tester.tap(find.byTooltip('Diez gramos más'));
     await tester.pump();
@@ -143,12 +183,13 @@ void main() {
     await tester.enterText(find.widgetWithText(TextField, 'Gramos'), '80');
     await tester.pump();
 
+    await tester.ensureVisible(find.text('Añadir 311 kcal'));
     await tester.tap(find.text('Añadir 311 kcal'));
     await tester.pumpAndSettle();
 
     expect(savedSingle?['food'], 'f1');
     expect(savedSingle?['grams'], 80);
-    expect(savedSingle?['mealTime'], 'desayuno');
+    expect(savedSingle?['mealTime'], 'snack');
   });
 
   testWidgets('sin habituales salen ejemplos, y sin permiso de micrófono lo explica', (tester) async {
@@ -166,7 +207,7 @@ void main() {
 
     await tester.pumpWidget(ChangeNotifierProvider<AuthProvider>.value(
       value: auth,
-      child: const MaterialApp(home: AddMealScreen(date: '2026-12-10')),
+      child: const MaterialApp(home: Scaffold(body: SingleChildScrollView(child: AddMealSheet(date: '2026-12-10')))),
     ));
     await tester.pumpAndSettle();
 
