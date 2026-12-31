@@ -84,6 +84,9 @@ class RestTimer extends ChangeNotifier {
   Duration _pausedRemaining = Duration.zero;
   Timer? _ticker;
 
+  // La hora en la que acaba el descanso en marcha (null si no está en marcha)
+  DateTime? get endsAt => state == RestTimerState.running ? _endsAt : null;
+
   // Lo que queda: la cuenta atrás en marcha, lo que había al pausar, o el tiempo elegido
   Duration get remaining {
     switch (state) {
