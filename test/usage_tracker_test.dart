@@ -2,13 +2,19 @@ import 'dart:convert';
 
 import 'package:app_spotter/config/environment.dart';
 import 'package:app_spotter/models/user.dart';
+import 'package:app_spotter/models/workout.dart';
 import 'package:app_spotter/providers/auth_provider.dart';
 import 'package:app_spotter/providers/theme_provider.dart';
 import 'package:app_spotter/providers/usage_provider.dart';
 import 'package:app_spotter/screens/exercise_picker_screen.dart';
 import 'package:app_spotter/screens/home_screen.dart';
+import 'package:app_spotter/screens/plan_screen.dart';
+import 'package:app_spotter/screens/training_screen.dart';
+import 'package:app_spotter/screens/training_session_screen.dart';
 import 'package:app_spotter/services/http_client.dart' show ApiException;
+import 'package:app_spotter/services/training_draft_store.dart';
 import 'package:app_spotter/services/usage_tracker.dart';
+import 'package:app_spotter/widgets/training_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -19,9 +25,13 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'nav_bar_helpers.dart';
+import 'set_helpers.dart';
 
-// Las pantallas y las búsquedas sin resultados que se mandan a Matomo, con el paquete de verdad y un servidor falso
+// Las pantallas, las búsquedas sin resultados y los entrenamientos que se mandan a Matomo, con el paquete de
+// verdad y un servidor falso
 void main() {
+  useAvailableRestAlert();
+
   late MatomoTracker matomo;
   // Lo que ha llegado al Matomo falso, un mapa por pantalla
   late List<Map<String, String>> received;
@@ -315,6 +325,150 @@ void main() {
       await send(tester);
 
       expect(searches().map((s) => s['search']), ['hip thrust']);
+    });
+  });
+
+  group('entrenamientos', () {
+    // Lo que contesta la API al guardar el entreno: null si va bien, o el código del error (0 = sin red)
+    int? saveError;
+
+    setUp(() {
+      saveError = null;
+      TrainingDraftStore.current.value = null;
+    });
+
+    final squat = {'_id': 'e1', 'name': 'Sentadilla', 'category': 'LEGS'};
+    final leg = {'_id': 'w1', 'name': 'Pierna', 'days': <String>[], 'exercises': [{'exercise': squat, 'sets': 3, 'reps': 10}]};
+
+    // Abre una pantalla con la API falsa. routines: si Marta tiene su rutina Pierna o ninguna
+    Future<void> open(WidgetTester tester, Widget screen, {bool share = true, bool routines = false}) async {
+      tester.view.physicalSize = const Size(800, 3000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      final auth = AuthProvider(
+        httpRequest: (path, {method = 'GET', body, token}) async {
+          if (method == 'POST' && saveError != null) throw ApiException('no se ha guardado', saveError!);
+          return {'sessions': <dynamic>[], 'workouts': routines ? [leg] : <dynamic>[], 'days': <String>[]};
+        },
+      );
+      addTearDown(auth.dispose);
+      auth.user = User(id: 'u1', name: 'Marta', email: 'marta@example.com', role: 'USER');
+      await UsageTracker.instance.setSharing(share);
+
+      await tester.pumpWidget(ChangeNotifierProvider<AuthProvider>.value(value: auth, child: MaterialApp(home: screen)));
+      await tester.pumpAndSettle();
+    }
+
+    Widget legSession() => TrainingSessionScreen(workout: Workout.fromJson(leg));
+    // Entrenar con la barra del entreno minimizado debajo, como en la app
+    Widget training() => const Scaffold(body: TrainingScreen(), bottomNavigationBar: TrainingBar());
+
+    Future<void> tap(WidgetTester tester, Finder finder) async {
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> finish(WidgetTester tester) async {
+      await tap(tester, find.text('Finalizar'));
+      await tap(tester, find.text('Guardar entreno'));
+    }
+
+    List<Map<String, String>> events() => received.where((r) => r.containsKey('e_c')).toList();
+    List<String?> actions() => events().map((e) => e['e_a']).toList();
+
+    testWidgets('empezar y terminar se apuntan una vez, aunque el primer guardado falle', (tester) async {
+      await open(tester, legSession());
+      await tickSet(tester, weight: '60');
+      saveError = 422;
+      await finish(tester);
+      saveError = null;
+      await finish(tester);
+      await send(tester);
+
+      expect(actions(), ['Empezado', 'Terminado']);
+    });
+
+    testWidgets('no se manda la rutina, los ejercicios ni los pesos', (tester) async {
+      await open(tester, legSession());
+      await tickSet(tester, weight: '61.5');
+      await finish(tester);
+      await send(tester);
+
+      expect(events(), hasLength(2));
+      expect(events().every((e) => e['e_c'] == 'Entrenamiento' && !e.containsKey('e_n') && !e.containsKey('e_v')), isTrue);
+      final sent = received.toString().toLowerCase();
+      for (final private in ['pierna', 'sentadilla', '61.5', 'marta']) {
+        expect(sent, isNot(contains(private)));
+      }
+    });
+
+    testWidgets('si se termina sin red, cuenta como terminado', (tester) async {
+      await open(tester, legSession());
+      await tickSet(tester, weight: '60');
+      saveError = 0;
+      await finish(tester);
+      await send(tester);
+
+      expect(actions(), ['Empezado', 'Terminado']);
+    });
+
+    testWidgets('descartar solo cuenta si se confirma', (tester) async {
+      await open(tester, legSession());
+      await tap(tester, find.text('Descartar entrenamiento'));
+      await tap(tester, find.text('Seguir entrenando'));
+      await tap(tester, find.text('Descartar entrenamiento'));
+      await tap(tester, find.text('Descartar'));
+      await send(tester);
+
+      expect(actions(), ['Empezado', 'Descartado']);
+    });
+
+    testWidgets('minimizar y continuar no apunta nada, y descartar desde la barra sí', (tester) async {
+      await open(tester, training());
+      await tap(tester, find.text('Empezar entrenamiento vacío'));
+      await tap(tester, find.byTooltip('Minimizar'));
+      await tap(tester, find.widgetWithText(FilledButton, 'Volver'));
+      await tap(tester, find.byTooltip('Minimizar'));
+      await tester.pump(const Duration(seconds: 11));
+      expect(actions(), ['Empezado']);
+
+      await tap(tester, find.byTooltip('Descartar entrenamiento'));
+      await tap(tester, find.text('Descartar'));
+      await send(tester);
+
+      expect(actions(), ['Empezado', 'Descartado']);
+    });
+
+    testWidgets('descartar y empezar otro desde Entrenar apunta las dos cosas', (tester) async {
+      await open(tester, training());
+      await tap(tester, find.text('Empezar entrenamiento vacío'));
+      await tap(tester, find.byTooltip('Minimizar'));
+      await tap(tester, find.text('Empezar entrenamiento vacío'));
+      await tap(tester, find.text('Descartar y empezar otro'));
+      await send(tester);
+
+      expect(actions(), ['Empezado', 'Descartado', 'Empezado']);
+    });
+
+    testWidgets('descartar y empezar otro desde Plan apunta las dos cosas', (tester) async {
+      await open(tester, const Scaffold(body: PlanScreen()), routines: true);
+      await tap(tester, find.byTooltip('Empezar rutina'));
+      await tap(tester, find.byTooltip('Minimizar'));
+      await tap(tester, find.byTooltip('Empezar rutina'));
+      await tap(tester, find.text('Descartar y empezar otro'));
+      await send(tester);
+
+      expect(actions(), ['Empezado', 'Descartado', 'Empezado']);
+    });
+
+    testWidgets('sin permiso no se manda nada', (tester) async {
+      await open(tester, legSession(), share: false);
+      await tickSet(tester, weight: '60');
+      await finish(tester);
+      await send(tester);
+
+      expect(received, isEmpty);
     });
   });
 }

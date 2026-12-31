@@ -8,6 +8,7 @@ import '../models/training_draft.dart';
 import '../providers/auth_provider.dart';
 import '../screens/training_session_screen.dart';
 import '../services/training_draft_store.dart';
+import '../services/usage_tracker.dart';
 import '../theme/app_palette.dart';
 import 'elapsed_time.dart';
 
@@ -47,7 +48,10 @@ class _TrainingBarState extends State<TrainingBar> {
       ),
     );
 
-    if (confirmed == true) await TrainingDraftStore.clear();
+    if (confirmed == true) {
+      UsageTracker.instance.workoutDiscarded();
+      await TrainingDraftStore.clear();
+    }
   }
 
   @override
