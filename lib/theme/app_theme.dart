@@ -120,6 +120,8 @@ class AppTheme {
     const button = TextStyle(fontFamily: 'Hanken Grotesk', fontWeight: FontWeight.w700, fontSize: 16, letterSpacing: 0);
     OutlineInputBorder field(Color color, [double width = 1]) =>
         OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide(color: color, width: width));
+    // En claro el borde de los campos va más marcado: vacíos casi no se veían
+    final fieldEdge = dark ? palette.border : Color.lerp(palette.border, palette.borderStrong, 0.45)!;
     final t = base.textTheme;
 
     return base.copyWith(
@@ -159,8 +161,8 @@ class AppTheme {
         fillColor: dark ? Color.lerp(palette.surface, palette.bg, 0.5) : Color.lerp(palette.surfaceRaised, palette.border, 0.6),
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         hintStyle: TextStyle(color: palette.inkMuted),
-        border: field(palette.border),
-        enabledBorder: field(palette.border),
+        border: field(fieldEdge),
+        enabledBorder: field(fieldEdge),
         disabledBorder: field(palette.border),
         focusedBorder: field(palette.accentText, 2),
         errorBorder: field(palette.danger),
