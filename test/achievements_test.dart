@@ -204,6 +204,8 @@ void main() {
 
       await tester.tap(find.text('Finalizar'));
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Ver el resumen'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Guardar entreno'));
       await tester.pumpAndSettle();
       // Al venir de una rutina se pregunta qué hacer con ella: estos tests la mantienen

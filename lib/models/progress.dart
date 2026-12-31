@@ -154,8 +154,11 @@ class SessionExercise {
   final int? supersetGroup;
   // Altura a la que se dejó la máquina en este ejercicio. Es null si no se anotó
   final double? height;
+  // Grupo y músculo del catálogo: solo para dibujarlo, nunca se envían al guardar. Null si no llegan
+  final String? category;
+  final String? muscle;
 
-  SessionExercise({this.id = '', required this.name, this.nameEn, this.nameCa, required this.sets, this.caloriesBurned, this.supersetGroup, this.height});
+  SessionExercise({this.id = '', required this.name, this.nameEn, this.nameCa, required this.sets, this.caloriesBurned, this.supersetGroup, this.height, this.category, this.muscle});
 
   String displayName([Locale? locale]) => localizedName(name, nameEn, nameCa, locale);
 }
@@ -239,6 +242,8 @@ class TrainingSession {
                 name: item['exercise']['name'] ?? '',
                 nameEn: item['exercise']['nameEn'] as String?,
                 nameCa: item['exercise']['nameCa'] as String?,
+                category: item['exercise']['category'] is String ? item['exercise']['category'] as String : null,
+                muscle: item['exercise']['muscle'] is String ? item['exercise']['muscle'] as String : null,
                 supersetGroup: item['supersetGroup'] as int?,
                 height: item['height'] is num ? (item['height'] as num).toDouble() : null,
                 caloriesBurned: item['caloriesBurned'] is num ? (item['caloriesBurned'] as num).round() : null,

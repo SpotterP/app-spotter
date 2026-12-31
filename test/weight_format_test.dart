@@ -12,10 +12,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
 import 'set_helpers.dart';
+import 'session_detail_rows.dart';
 
 // Los pesos se tienen que leer igual en las dos pantallas donde salen: al apuntar una serie durante
 // el entrenamiento y en el detalle de un entrenamiento ya guardado. Un peso entero se ve "60 kg",
-// nunca "60.0 kg", y uno con decimales se ve tal cual ("12.5 kg").
+// nunca "60.0 kg". En el detalle los decimales van con coma ("12,5 kg").
 void main() {
   // En los tests no hay plugin de avisos: se simula uno disponible
   useAvailableRestAlert();
@@ -40,9 +41,10 @@ void main() {
 
   testWidgets('el detalle de un entrenamiento enseña el peso sin ".0" cuando es entero', (tester) async {
     await tester.pumpWidget(detail());
+    await openExerciseRows(tester);
 
     expect(find.text('60 kg × 10', findRichText: true), findsOneWidget);
-    expect(find.text('12.5 kg × 8', findRichText: true), findsOneWidget);
+    expect(find.text('12,5 kg × 8', findRichText: true), findsOneWidget);
     expect(find.text('0 kg × 5', findRichText: true), findsOneWidget);
     expect(find.textContaining('60.0', findRichText: true), findsNothing);
   });

@@ -14,6 +14,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'set_helpers.dart';
+import 'session_detail_rows.dart';
 
 // Tests de la tarjeta #331: guardar la altura de la máquina en cada ejercicio,
 // mostrar la última altura de la rutina, conservarla en el borrador y verla en el detalle.
@@ -154,6 +155,8 @@ void main() {
     await tickSet(tester, weight: '80');
     await tester.tap(find.text('Finalizar'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Ver el resumen'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Guardar entreno'));
     await tester.pumpAndSettle();
 
@@ -193,6 +196,7 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text('Altura de la máquina: 7.5'), findsOneWidget);
+    await openExerciseRows(tester);
+    expect(find.text('Altura de la máquina: 7,5'), findsOneWidget);
   });
 }
