@@ -5,7 +5,6 @@ import 'package:app_spotter/models/user.dart';
 import 'package:app_spotter/providers/auth_provider.dart';
 import 'package:app_spotter/providers/theme_provider.dart';
 import 'package:app_spotter/providers/usage_provider.dart';
-import 'package:app_spotter/screens/my_sessions_screen.dart';
 import 'package:app_spotter/screens/profile_screen.dart';
 import 'package:app_spotter/services/http_client.dart';
 import 'package:app_spotter/widgets/recent_sessions_card.dart';
@@ -61,7 +60,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  const headers = ['CUENTA', 'PREFERENCIAS', 'CONEXIONES', 'TUS DATOS', 'ZONA PELIGROSA'];
+  const headers = ['Amigos', 'Tus objetivos', 'Aspecto', 'Conexiones', 'Tu cuenta'];
 
   testWidgets('cada grupo tiene una cabecera accesible y van en orden', (tester) async {
     final handle = tester.ensureSemantics();
@@ -77,31 +76,27 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('Cerrar sesión está en Cuenta y borrar la cuenta queda aparte al final', (tester) async {
+  testWidgets('Cerrar sesión está en Tu cuenta y borrar la cuenta es lo último', (tester) async {
     await open(tester);
 
     final logout = tester.getTopLeft(find.text('Cerrar sesión')).dy;
-    expect(logout, greaterThan(tester.getTopLeft(find.text('CUENTA')).dy));
-    expect(logout, lessThan(tester.getTopLeft(find.text('PREFERENCIAS')).dy));
-    expect(tester.getTopLeft(find.text('Borrar mi cuenta')).dy, greaterThan(tester.getTopLeft(find.text('ZONA PELIGROSA')).dy));
+    expect(logout, greaterThan(tester.getTopLeft(find.text('Tu cuenta')).dy));
+    expect(tester.getTopLeft(find.text('Borrar la cuenta')).dy, greaterThan(logout));
   });
 
-  testWidgets('no repite gráficas ni historial: un acceso a Mis entrenos abre la lista', (tester) async {
+  testWidgets('no repite lo que está en otro sitio: ni cifras, ni historial, ni suplementos', (tester) async {
     await open(tester);
 
     expect(find.byType(WeeklyBarsCard), findsNothing);
     expect(find.byType(RecentSessionsCard), findsNothing);
-
-    await tester.tap(find.text('Mis entrenos'));
-    await tester.pumpAndSettle();
-
-    expect(find.byType(MySessionsScreen), findsOneWidget);
+    expect(find.text('Mis entrenos'), findsNothing);
+    expect(find.text('Suplementos'), findsNothing);
   });
 
   testWidgets('el botón de la foto mide al menos 48x48', (tester) async {
     await open(tester);
 
-    final size = tester.getSize(find.widgetWithIcon(IconButton, Icons.photo_camera_outlined));
+    final size = tester.getSize(find.byTooltip('Cambiar foto'));
     expect(size.width, greaterThanOrEqualTo(48));
     expect(size.height, greaterThanOrEqualTo(48));
   });
@@ -110,6 +105,12 @@ void main() {
     await open(tester, size: const Size(360, 6000), textScale: 1.5);
 
     expect(tester.takeException(), isNull);
-    expect(find.text('Borrar mi cuenta'), findsOneWidget);
+    expect(find.text('Borrar la cuenta'), findsOneWidget);
+  });
+
+  testWidgets('a 320 de ancho y letra a 1,3x no se desborda nada', (tester) async {
+    await open(tester, size: const Size(320, 6000), textScale: 1.3);
+
+    expect(tester.takeException(), isNull);
   });
 }

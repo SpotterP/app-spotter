@@ -98,17 +98,30 @@ void main() {
     });
     await open(tester, auth, const RoutineEditScreen(workoutId: 'w1'));
 
-    await tester.tap(find.text('Superserie con el siguiente'));
-    await tester.pumpAndSettle();
-    expect(find.text('Superserie 1'), findsNWidgets(2));
+    Future<void> tapText(String text) async {
+      await tester.ensureVisible(find.text(text));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(text));
+      await tester.pumpAndSettle();
+    }
+
+    await tapText('Press banca');
+    await tapText('Superserie con Remo con barra');
+    await tapText('Listo');
+    expect(find.byKey(const Key('superset-e1')), findsOneWidget);
+    expect(find.text('4 × 10, superserie'), findsNWidgets(2));
 
     await tester.tap(find.text('Guardar cambios'));
     await tester.pumpAndSettle();
     expect((saved!['exercises'] as List).map((e) => e['supersetGroup']), [1, 1]);
 
-    await tester.tap(find.text('Separar del siguiente'));
+    await tester.pump(const Duration(seconds: 7));
     await tester.pumpAndSettle();
-    expect(find.text('Superserie 1'), findsNothing);
+    await tapText('Press banca');
+    await tapText('Superserie con Remo con barra');
+    await tapText('Listo');
+    expect(find.byKey(const Key('superset-e1')), findsNothing);
+    expect(find.text('4 × 10'), findsNWidgets(2));
   });
 
   testWidgets('al entrenar, el descanso solo salta al acabar el segundo ejercicio', (tester) async {

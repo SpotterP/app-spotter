@@ -1,7 +1,7 @@
 import 'dart:ui' show Tristate;
 
-import 'package:app_spotter/theme/app_colors.dart';
 import 'package:app_spotter/theme/app_theme.dart';
+import 'package:app_spotter/widgets/kit/pressable.dart';
 import 'package:app_spotter/widgets/theme_mode_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -24,15 +24,15 @@ void main() {
   }
 
   group('ThemeModePicker', () {
-    testWidgets('renders Sistema, Claro, and Oscuro options with >=48dp touch targets', (tester) async {
+    testWidgets('renders Automático, Claro, and Oscuro options with >=48dp touch targets', (tester) async {
       await tester.pumpWidget(
         wrap(ThemeModePicker(selected: ThemeMode.system, onChanged: (_) {})),
       );
 
-      for (final label in ['Sistema', 'Claro', 'Oscuro']) {
+      for (final label in ['Automático', 'Claro', 'Oscuro']) {
         final labelFinder = find.text(label);
         expect(labelFinder, findsOneWidget);
-        final inkWellFinder = find.ancestor(of: labelFinder, matching: find.byType(InkWell));
+        final inkWellFinder = find.ancestor(of: labelFinder, matching: find.byType(Pressable));
         expect(inkWellFinder, findsOneWidget);
         final size = tester.getSize(inkWellFinder);
         expect(size.width, greaterThanOrEqualTo(48));
@@ -50,7 +50,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Oscuro'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Sistema'));
+      await tester.tap(find.text('Automático'));
       await tester.pumpAndSettle();
 
       expect(changes, [ThemeMode.light, ThemeMode.dark, ThemeMode.system]);
@@ -66,7 +66,7 @@ void main() {
         return tester.getSemantics(find.bySemanticsLabel(label));
       }
 
-      final systemNode = nodeFor('Sistema');
+      final systemNode = nodeFor('Automático');
       final lightNode = nodeFor('Claro');
       final darkNode = nodeFor('Oscuro');
 
@@ -80,29 +80,13 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('highlights active option with AppColors.spot border', (tester) async {
+    testWidgets('the pill sits under the active option', (tester) async {
       await tester.pumpWidget(
         wrap(ThemeModePicker(selected: ThemeMode.light, onChanged: (_) {})),
       );
 
-      final containers = tester.widgetList<AnimatedContainer>(find.descendant(
-        of: find.byType(ThemeModePicker),
-        matching: find.byType(AnimatedContainer),
-      )).toList();
-
-      expect(containers, hasLength(3));
-
-      bool hasSpotBorder(AnimatedContainer c) {
-        final decoration = c.decoration;
-        if (decoration is BoxDecoration && decoration.border is Border) {
-          final border = decoration.border! as Border;
-          return border.top.color == AppColors.spot;
-        }
-        return false;
-      }
-
-      expect(containers.where(hasSpotBorder), hasLength(1));
-      expect(hasSpotBorder(containers[1]), isTrue);
+      final pill = tester.widget<AnimatedAlign>(find.byType(AnimatedAlign));
+      expect(pill.alignment, Alignment.center);
     });
 
     testWidgets('uses Duration.zero when disableAnimations is true', (tester) async {
@@ -113,14 +97,7 @@ void main() {
         ),
       );
 
-      final containers = tester.widgetList<AnimatedContainer>(find.descendant(
-        of: find.byType(ThemeModePicker),
-        matching: find.byType(AnimatedContainer),
-      ));
-
-      for (final container in containers) {
-        expect(container.duration, Duration.zero);
-      }
+      expect(tester.widget<AnimatedAlign>(find.byType(AnimatedAlign)).duration, Duration.zero);
     });
   });
 }

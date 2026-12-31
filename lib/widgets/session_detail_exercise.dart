@@ -9,7 +9,7 @@ import 'kit/kit.dart';
 import 'session_detail_stats.dart';
 import 'superset_mark.dart';
 
-// Los ejercicios del detalle de mi entrenamiento: una fila por ejercicio y, al tocarla, sus series.
+// Los ejercicios de un entrenamiento, mío o de un amigo: una fila por ejercicio y, al tocarla, sus series.
 // Cada serie lleva a la izquierda su número, o una letra si es especial: C calentamiento, F al fallo, D dropset
 class SessionDetailExercises extends StatefulWidget {
   final TrainingSession session;

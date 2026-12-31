@@ -157,7 +157,7 @@ void main() {
     await open(tester);
 
     expect(find.textContaining('pendiente'), findsNothing);
-    expect(find.text('Empezar entrenamiento vacío'), findsOneWidget);
+    expect(find.text('Tu semana', skipOffstage: false), findsOneWidget);
     await close(tester);
   });
 }

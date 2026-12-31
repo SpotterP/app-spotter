@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
+import '../models/progress.dart';
 import '../models/workout.dart';
 import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
@@ -11,24 +12,27 @@ import '../services/reminder_service.dart';
 import '../services/training_draft_store.dart';
 import '../services/usage_tracker.dart';
 import '../services/workout_service.dart';
-import '../widgets/plan_day_panel.dart';
-import '../widgets/plan_routine_card.dart';
-import '../widgets/plan_week_strip.dart';
+import '../widgets/kit/kit.dart';
+import '../widgets/plan/day_sheet.dart';
+import '../widgets/plan/routine_grid.dart';
+import '../widgets/plan/routine_info.dart';
+import '../widgets/plan/week_list.dart';
+import '../widgets/trained_month.dart' show monthKey;
 import '../widgets/routine_dialogs.dart';
 import '../widgets/state_view.dart';
-import '../widgets/trained_month.dart';
 import 'routine_edit_screen.dart';
+import 'session_detail_screen.dart';
 import 'template_picker_screen.dart';
 import 'training_session_screen.dart';
 
 // Rutinas de mentira para dibujar el esqueleto mientras llegan las de verdad
-final _fakeWorkouts = List.filled(2, Workout(id: '', name: 'Nombre de la rutina', days: [], exercises: []));
+final _fakeWorkouts = List.generate(2, (i) => Workout(id: 'fake-$i', name: 'Rutina', days: [weekDays[i * 2].$1], exercises: []));
 
-// Pestaña "Plan": el calendario y las rutinas. Con el selector en Semana: arriba los siete días con la rutina de cada uno (los hechos marcados
-// y hoy destacado) y debajo cada rutina en su tarjeta, donde se asignan o quitan los días. Se guarda en el campo
-// days de la rutina. Con Mes enseña el calendario del mes (entrenados, planificados y hoy) y, al tocar un día,
-// la rutina de ese día con sus botones. Aquí también se crean, editan, borran las rutinas
-// y se copian de una plantilla.
+enum _PlanView { week, routines }
+
+// Pestaña "Plan". Semana: los siete días con su rutina (los hechos marcados y hoy destacado); tocar un
+// día abre su hoja para ponerla, cambiarla, quitarla, empezarla o verla. Rutinas: la rejilla de las
+// rutinas, desde donde se abren y se crean. Los días se guardan en el campo days de cada rutina.
 class PlanScreen extends StatefulWidget {
   // El recordatorio de entreno, para que siga los días que cambien aquí. Por defecto usa los avisos del móvil
   final ReminderService? reminders;
@@ -38,8 +42,10 @@ class PlanScreen extends StatefulWidget {
   final VoidCallback? onWorkoutsChanged;
   // Se avisa cuando se termina un entrenamiento: cambian los días entrenados y las cifras
   final VoidCallback? onSessionCompleted;
+  // "Ver semanas anteriores": el historial vive en Progreso
+  final VoidCallback? onOpenHistory;
 
-  const PlanScreen({super.key, this.reminders, this.reload = 0, this.onWorkoutsChanged, this.onSessionCompleted});
+  const PlanScreen({super.key, this.reminders, this.reload = 0, this.onWorkoutsChanged, this.onSessionCompleted, this.onOpenHistory});
 
   @override
   State<PlanScreen> createState() => _PlanScreenState();
@@ -48,18 +54,11 @@ class PlanScreen extends StatefulWidget {
 class _PlanScreenState extends State<PlanScreen> {
   List<Workout>? _workouts;
   String? _error;
-  // Los días entrenados de esta semana (AAAA-MM-DD)
+  // Los días entrenados de esta semana (AAAA-MM-DD) y los últimos entrenos, para saber qué se hizo
   Set<String> _trainedDays = {};
-  bool _monthView = false;
+  List<TrainingSession> _sessions = [];
+  _PlanView _view = _PlanView.week;
   bool _creating = false;
-  final _routinesKey = GlobalKey();
-
-  // El mes que se enseña (el primer día), sus días entrenados y el día elegido. Si no se pueden cargar, _monthError lleva el mensaje
-  late DateTime _month = DateTime(_today.year, _today.month);
-  Set<String> _monthTrained = {};
-  String? _monthError;
-  int _weeklyStreak = 0;
-  late DateTime _selected = DateTime(_today.year, _today.month, _today.day);
 
   // El lunes de la semana de hoy
   late final DateTime _today = DateTime.now();
@@ -69,8 +68,7 @@ class _PlanScreenState extends State<PlanScreen> {
   void initState() {
     super.initState();
     _load();
-    _loadTrained();
-    _loadMonth();
+    _loadDone();
   }
 
   @override
@@ -78,8 +76,7 @@ class _PlanScreenState extends State<PlanScreen> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.reload != widget.reload) {
       _load();
-      _loadTrained();
-      _loadMonth();
+      _loadDone();
     }
   }
 
@@ -101,118 +98,117 @@ class _PlanScreenState extends State<PlanScreen> {
     }
   }
 
-  // Pide los días entrenados de la semana. Si empieza en un mes y acaba en otro, son dos peticiones.
-  // Si fallan, la tira sale sin marcas (el calendario del Mes sí enseña el error)
-  Future<void> _loadTrained() async {
+  // Los días entrenados de la semana (si empieza en un mes y acaba en otro son dos peticiones) y los
+  // entrenos. Si fallan, la semana se ve igual, sin marcas o sin los minutos
+  Future<void> _loadDone() async {
     final auth = context.read<AuthProvider>();
     final sunday = DateTime(_monday.year, _monday.month, _monday.day + 6);
-    final months = {monthKey(_monday), monthKey(sunday)};
 
     try {
       final days = <String>{};
-      for (final month in months) {
+      for (final month in {monthKey(_monday), monthKey(sunday)}) {
         days.addAll(await ProgressService.trainedDays(auth, month));
       }
       if (!mounted) return;
       setState(() => _trainedDays = days);
     } on ApiException {
-      // Sin los días entrenados la semana se ve igual, solo que sin los checks
+      // Sin los días entrenados no hay marcas
     }
 
     try {
-      final summary = await ProgressService.summary(auth);
-      if (mounted) setState(() => _weeklyStreak = summary.weeklyStreak);
-    } catch (_) {}
-  }
-
-  // Pide los días entrenados del mes que se ve (GET /users/me/sessions/days)
-  Future<void> _loadMonth() async {
-    final auth = context.read<AuthProvider>();
-    final month = _month;
-
-    try {
-      final days = await ProgressService.trainedDays(auth, monthKey(month));
-      // Si mientras tanto se cambió de mes, esta respuesta ya no sirve
-      if (!mounted || month != _month) return;
-      setState(() {
-        _monthTrained = days;
-        _monthError = null;
-      });
-    } on ApiException catch (e) {
-      if (!mounted || month != _month) return;
-      setState(() => _monthError = e.message);
+      final page = await ProgressService.sessionsPage(auth);
+      if (mounted) setState(() => _sessions = page.sessions);
+    } catch (_) {
+      // Sin los entrenos el día hecho dice solo "Hecho"
     }
-  }
-
-  // Pasa al mes anterior (-1) o al siguiente (1). El día elegido pasa a hoy si es de ese mes, o al día 1
-  void _changeMonth(int step) {
-    final month = DateTime(_month.year, _month.month + step);
-    setState(() {
-      _month = month;
-      _monthTrained = {};
-      _monthError = null;
-      _selected = month.year == _today.year && month.month == _today.month ? DateTime(_today.year, _today.month, _today.day) : month;
-    });
-    _loadMonth();
-  }
-
-  // Abre un selector con las rutinas que todavía no están en ese día y, al elegir una, se la asigna
-  Future<void> _assign(String day) async {
-    final available = (_workouts ?? []).where((w) => !w.days.contains(day)).toList();
-
-    final chosen = await showModalBottomSheet<Workout>(
-      context: context,
-      builder: (context) => available.isEmpty
-          ? const Center(child: Text('No quedan rutinas por asignar'))
-          : ListView(
-              children: [
-                for (final workout in available) ListTile(title: Text(workout.name), onTap: () => Navigator.of(context).pop(workout)),
-              ],
-            ),
-    );
-
-    if (chosen != null) await _toggleDay(chosen, day);
   }
 
   void _showError(String message) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
 
-  // Asigna o quita un día de la rutina (PUT /users/me/workouts/:id). El día se marca en el estado
-  // local en el acto (actualización optimista) y el PUT sale en segundo plano: la selección no
-  // espera a la API. Si el PUT falla se revierte el cambio y se enseña el error; si va bien, se
-  // recargan las rutinas para confirmar (la selección ya se ve en pantalla).
-  Future<void> _toggleDay(Workout workout, String day) async {
-    final auth = context.read<AuthProvider>();
-    final days = workout.days.contains(day) ? workout.days.where((d) => d != day).toList() : [...workout.days, day];
+  void _setWorkouts(Map<String, List<String>> days) {
+    setState(() {
+      _workouts = [
+        for (final w in _workouts!)
+          if (days.containsKey(w.id)) Workout(id: w.id, name: w.name, days: days[w.id]!, exercises: w.exercises) else w,
+      ];
+    });
+  }
 
-    // Actualización optimista: en el mismo fotograma del toque el círculo queda marcado (o se quita)
-    if (_workouts != null) {
-      setState(() {
-        _workouts = [
-          for (final w in _workouts!)
-            if (w.id == workout.id) Workout(id: w.id, name: w.name, days: days, exercises: w.exercises) else w,
-        ];
-      });
-    }
+  // Cambia las rutinas de un día de la semana (PUT /users/me/workouts/:id con sus days). La pantalla
+  // cambia en el acto (actualización optimista); si la API falla vuelve a como estaba y se avisa.
+  // Para cambiar una rutina por otra primero se pone la nueva y después se quita la vieja
+  Future<void> _setDay(PlanDay day, {Workout? add, List<Workout> remove = const []}) async {
+    final auth = context.read<AuthProvider>();
+    final before = {for (final w in [if (add != null) add, ...remove]) w.id: w.days};
+    final after = {
+      if (add != null) add.id: [...add.days, day.key],
+      for (final w in remove) w.id: w.days.where((d) => d != day.key).toList(),
+    };
+    _setWorkouts(after);
 
     try {
-      await WorkoutService.updateMyWorkoutDays(auth, workout, days);
+      for (final w in [if (add != null) add, ...remove]) {
+        await WorkoutService.updateMyWorkoutDays(auth, w, after[w.id]!);
+      }
       if (!mounted) return;
-      // Confirmación silenciosa: la selección ya está en pantalla
-      await _load();
-      widget.onWorkoutsChanged?.call();
+      showNotice(context, '${day.name}: ${add?.name ?? (remove.length < day.planned.length ? 'quitas ${remove.first.name}' : 'descanso')}', bottom: 96);
     } on ApiException catch (e) {
       if (!mounted) return;
-      // El PUT falló: se revierte el cambio optimista y se enseña el error
-      if (_workouts != null) {
-        setState(() {
-          _workouts = [
-            for (final w in _workouts!)
-              if (w.id == workout.id) workout else w,
-          ];
-        });
-      }
+      _setWorkouts(before);
       _showError(e.message);
     }
+    if (!mounted) return;
+    // Lo que ha quedado de verdad (y el recordatorio al día)
+    await _load();
+    widget.onWorkoutsChanged?.call();
+  }
+
+  // La hoja del día y lo que se haya elegido en ella
+  Future<void> _openDay(PlanDay day) async {
+    final workouts = _workouts;
+    if (workouts == null) return;
+    final action = await showDaySheet(context, day: day, workouts: workouts);
+    if (action == null || !mounted) return;
+    final workout = action.workout;
+
+    switch (action.kind) {
+      case DayActionKind.pick:
+        final on = day.planned.any((w) => w.id == workout!.id);
+        if (on) {
+          await _setDay(day, remove: [workout!]);
+        } else {
+          await _setDay(day, add: workout, remove: day.planned.length == 1 ? day.planned : const []);
+        }
+      case DayActionKind.rest:
+        await _setDay(day, remove: day.planned);
+      case DayActionKind.start:
+        await _start(workout!);
+      case DayActionKind.view:
+        await _edit(workout!);
+      case DayActionKind.session:
+        final session = day.session!;
+        final name = planDayTitle(day, workouts);
+        await Navigator.of(context).push(MaterialPageRoute(builder: (_) => SessionDetailScreen(session: session, routineName: name, allSessions: _sessions)));
+      case DayActionKind.templates:
+        await _fromTemplate();
+    }
+  }
+
+  // "Nueva rutina": partir de una plantilla o crear una vacía
+  Future<void> _newRoutine() async {
+    final template = await showKitSheet<bool>(
+      context,
+      title: 'Nueva rutina',
+      builder: (sheet) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          KitRow(leading: const Icon(Icons.list), title: 'Partir de una plantilla', subtitle: 'Una rutina hecha que luego cambias', trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.of(sheet).pop(true)),
+          KitRow(leading: const Icon(Icons.add), title: 'Empezar de cero', subtitle: 'Eliges los ejercicios uno a uno', trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.of(sheet).pop(false), last: true),
+        ],
+      ),
+    );
+    if (template == null || !mounted) return;
+    template ? await _fromTemplate() : await _create();
   }
 
   // Pide el nombre, crea la rutina (POST /users/me/workouts) y recarga
@@ -246,26 +242,13 @@ class _PlanScreenState extends State<PlanScreen> {
     widget.onWorkoutsChanged?.call();
   }
 
-  // Abre la pantalla de edición y, al volver, recarga por si se ha cambiado algo
+  // Abre la rutina; al volver se recarga, y si allí se ha pulsado "Empezar" se empieza
   Future<void> _edit(Workout workout) async {
-    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => RoutineEditScreen(workoutId: workout.id)));
+    final start = await Navigator.of(context).push<Workout>(MaterialPageRoute(builder: (_) => RoutineEditScreen(workoutId: workout.id)));
+    if (!mounted) return;
     _load();
     widget.onWorkoutsChanged?.call();
-  }
-
-  Future<void> _delete(Workout workout) async {
-    if (!await confirmDeleteRoutine(context, workout) || !mounted) return;
-
-    final auth = context.read<AuthProvider>();
-
-    try {
-      await WorkoutService.deleteMyWorkout(auth, workout.id);
-      await _load();
-      widget.onWorkoutsChanged?.call();
-    } on ApiException catch (e) {
-      if (!mounted) return;
-      _showError(e.message);
-    }
+    if (start != null) await _start(start);
   }
 
   // Empieza la rutina. Con un entreno a medias no se empieza otro sin decidir qué hacer con él
@@ -291,7 +274,7 @@ class _PlanScreenState extends State<PlanScreen> {
         await Navigator.of(context).push(MaterialPageRoute(builder: (_) => TrainingSessionScreen(draft: draft)));
         // El entreno puede haber terminado: cambian los días entrenados y las cifras
         if (mounted) {
-          await _loadTrained();
+          await _loadDone();
           widget.onSessionCompleted?.call();
         }
       }
@@ -304,222 +287,81 @@ class _PlanScreenState extends State<PlanScreen> {
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => TrainingSessionScreen(workout: workout)));
     // El entreno puede haber terminado: cambian los días entrenados y las cifras
     if (mounted) {
-      await _loadTrained();
+      await _loadDone();
       widget.onSessionCompleted?.call();
     }
   }
 
-  void _jumpToRoutines() {
-    Scrollable.ensureVisible(
-      _routinesKey.currentContext!,
-      duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 300),
-    );
+  String get _weekRange {
+    final sunday = DateTime(_monday.year, _monday.month, _monday.day + 6);
+    final from = _monday.month == sunday.month ? '${_monday.day}' : '${_monday.day} de ${monthName(_monday.month)}';
+    return 'Del $from al ${sunday.day} de ${monthName(sunday.month)}';
   }
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final workouts = _workouts;
+    final subtitle = _view == _PlanView.week ? _weekRange : countLabel(workouts?.length ?? 0, 'rutina', 'rutinas');
 
-    // Sin SafeArea exterior: en los iPhone con notch (padding.top 59) dejaba una
-    // banda muerta arriba. El inset superior va al padding del encabezado, y el
-    // borde inferior ya lo gestiona la barra de navegación de HomeScreen.
-    final topInset = MediaQuery.paddingOf(context).top;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    // Sin SafeArea exterior: en los iPhone con notch dejaba una banda muerta arriba. El inset superior
+    // va al padding de la lista
+    return ListView(
+      padding: EdgeInsets.fromLTRB(16, MediaQuery.paddingOf(context).top + 12, 16, 24),
       children: [
-        Padding(
-          padding: EdgeInsets.fromLTRB(16, topInset + 12, 16, 0),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Semantics(header: true, child: const Text('PLAN', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800))),
-                      Text('Calendario y rutinas', style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant)),
-                    ],
-                  ),
-                ),
-                IconButton.filledTonal(tooltip: 'Plantillas', onPressed: _fromTemplate, icon: const Icon(Icons.description_outlined)),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: SegmentedButton<bool>(
-              showSelectedIcon: false,
-              segments: const [
-                ButtonSegment(value: false, icon: Icon(Icons.view_list_outlined), label: Text('Semana')),
-                ButtonSegment(value: true, icon: Icon(Icons.calendar_month_outlined), label: Text('Mes')),
-              ],
-              selected: {_monthView},
-              onSelectionChanged: (s) => setState(() => _monthView = s.first),
-            ),
-          ),
-          // Semana ↔ Mes se cruza con fundido y un deslizamiento horizontal sutil (260 ms)
-          Expanded(
-            child: AnimatedSwitcher(
-              duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 260),
-              switchInCurve: Curves.easeOutCubic,
-              switchOutCurve: Curves.easeOutCubic,
-              transitionBuilder: (child, animation) => FadeTransition(
-                opacity: animation,
-                child: SlideTransition(
-                  position: Tween<Offset>(begin: Offset(_monthView ? 0.08 : -0.08, 0), end: Offset.zero).animate(animation),
-                  child: child,
-                ),
-              ),
-              child: KeyedSubtree(
-                key: ValueKey<bool>(_monthView),
-                child: _monthView ? _monthBody() : _week(),
-              ),
-            ),
-          ),
+        Text(subtitle, style: TextStyle(fontSize: 15, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+        const SizedBox(height: 4),
+        Semantics(header: true, child: Text('TU PLAN', semanticsLabel: 'Tu plan', style: displayStyle(context, size: 31))),
+        const SizedBox(height: 16),
+        PillSelector<_PlanView>(
+          semanticLabel: 'Vista del plan',
+          value: _view,
+          onChanged: (view) => setState(() => _view = view),
+          options: const [
+            PillOption(_PlanView.week, 'Semana', key: Key('plan-week')),
+            PillOption(_PlanView.routines, 'Rutinas', key: Key('plan-routines')),
+          ],
+        ),
+        const SizedBox(height: 14),
+        if (_error != null)
+          StateView.error(message: _error, onRetry: _load)
+        else
+          Skeletonizer(enabled: workouts == null, child: _view == _PlanView.week ? _week(workouts ?? _fakeWorkouts) : _routines(workouts ?? _fakeWorkouts)),
       ],
     );
   }
 
-  Widget _errorView() {
-    return Center(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: StateView.error(message: _error, onRetry: _load)));
-  }
-
-  // La vista Mes: el calendario y debajo el panel del día elegido
-  Widget _monthBody() {
-    if (_error != null) return _errorView();
-
-    final workouts = _workouts;
-    final dayKeyOfWeek = weekDays[_selected.weekday - 1].$1;
-
-    return Skeletonizer(
-      enabled: workouts == null,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-        children: [
-          // Las fichas de los días son cuadradas y en un móvil estrecho ya van justas: al ampliar el texto el número
-          // y la rutina no caben. El resto de Plan sí crece
-          MediaQuery.withClampedTextScaling(
-            maxScaleFactor: 1,
-            child: TrainedMonth(
-              month: _month,
-              trainedDays: _monthTrained,
-              workouts: workouts ?? [],
-              today: _today,
-              weeklyStreak: _weeklyStreak,
-              selected: dayKey(_selected),
-              error: _monthError,
-              onSelect: (date) => setState(() => _selected = date),
-              onPrevious: () => _changeMonth(-1),
-              onNext: () => _changeMonth(1),
-            ),
-          ),
-          const SizedBox(height: 12),
-          PlanDayPanel(
-            date: _selected,
-            today: _today,
-            workouts: [for (final w in workouts ?? <Workout>[]) if (w.days.contains(dayKeyOfWeek)) w],
-            trained: _monthTrained.contains(dayKey(_selected)),
-            onStart: _start,
-            onView: _edit,
-            onRemove: (w) => _toggleDay(w, dayKeyOfWeek),
-            onAssign: () => _assign(dayKeyOfWeek),
-          ),
+  Widget _week(List<Workout> workouts) {
+    final muted = TextStyle(fontSize: 14, color: Theme.of(context).colorScheme.onSurfaceVariant);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        PlanWeekList(
+          days: planWeek(monday: _monday, today: _today, workouts: workouts, trained: _trainedDays, sessions: _sessions),
+          workouts: workouts,
+          onTap: _openDay,
+        ),
+        const SizedBox(height: 8),
+        Text('Toca un día para poner, cambiar o quitar una rutina.', textAlign: TextAlign.center, style: muted),
+        if (widget.onOpenHistory != null) ...[
+          const SizedBox(height: 8),
+          MetalButton(label: 'Ver semanas anteriores', kind: MetalButtonKind.text, onPressed: widget.onOpenHistory),
         ],
-      ),
+      ],
     );
   }
 
-  Widget _week() {
-    if (_error != null) return _errorView();
-
-    final workouts = _workouts;
-    final scheme = Theme.of(context).colorScheme;
-    final sunday = DateTime(_monday.year, _monday.month, _monday.day + 6);
-    // Hechos: los días de esta semana entrenados, sobre los que tocaban más los entrenados sin estar asignados
-    final planned = {
-      for (var i = 0; i < 7; i++)
-        if ((workouts ?? []).any((w) => w.days.contains(weekDays[i].$1))) dayKey(DateTime(_monday.year, _monday.month, _monday.day + i))
-    };
-    final trainedThisWeek = _trainedDays.where((d) => d.compareTo(dayKey(_monday)) >= 0 && d.compareTo(dayKey(sunday)) <= 0).toSet();
-    final total = {...planned, ...trainedThisWeek}.length;
-
-    return Skeletonizer(
-      enabled: workouts == null,
-      // Sin lista perezosa: el atajo necesita que la sección de rutinas ya esté construida
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-        child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 8,
-            children: [
-              Semantics(header: true, child: Text('Semana del ${_monday.day} al ${sunday.day}', style: const TextStyle(fontWeight: FontWeight.bold))),
-              Text('${trainedThisWeek.length} de $total hechos', style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant)),
-            ],
-          ),
-          const SizedBox(height: 10),
-          PlanWeekStrip(monday: _monday, workouts: workouts ?? [], trainedDays: _trainedDays, today: _today),
-          if (workouts != null && workouts.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: ActionChip(
-                avatar: const Icon(Icons.arrow_downward, size: 16),
-                label: Text('Ir a mis rutinas (${workouts.length})'),
-                materialTapTargetSize: MaterialTapTargetSize.padded,
-                onPressed: _jumpToRoutines,
-              ),
-            ),
-          ],
-          const SizedBox(height: 24),
-          Wrap(
-            key: _routinesKey,
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 8,
-            runSpacing: 4,
-            children: [
-              Semantics(header: true, child: const Text('TUS RUTINAS', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
-              // Sin rutinas el estado vacío ya trae su botón Nueva rutina
-              if (workouts == null || workouts.isNotEmpty)
-                OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
-                  onPressed: _creating ? null : _create,
-                  icon: const Icon(Icons.add),
-                  label: Text(_creating ? 'Creando…' : 'Nueva rutina'),
-                ),
-            ],
-          ),
-          Text('Toca un día para asignarla', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
-          const SizedBox(height: 12),
-          // Sin rutinas enseñamos un mensaje en vez de una lista vacía
-          if (workouts != null && workouts.isEmpty)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: StateView.empty(
-                icon: Icons.fitness_center,
-                title: 'Aún no tienes rutinas',
-                message: 'Crea la primera o copia una plantilla.',
-                actionLabel: 'Nueva rutina',
-                onAction: _creating ? null : _create,
-                secondaryLabel: 'Desde plantilla',
-                onSecondary: _fromTemplate,
-              ),
-            ),
-          for (final workout in workouts ?? _fakeWorkouts)
-            PlanRoutineCard(
-              workout: workout,
-              onStart: () => _start(workout),
-              onEdit: () => _edit(workout),
-              onDelete: () => _delete(workout),
-              onToggleDay: (day) => _toggleDay(workout, day),
-            ),
+  Widget _routines(List<Workout> workouts) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (workouts.isEmpty) ...[
+          Semantics(header: true, child: const Text('Aún no tienes rutinas', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700))),
+          const SizedBox(height: 4),
+          const Text('Crea la primera o copia una plantilla.'),
+          const SizedBox(height: 14),
         ],
-        ),
-      ),
+        RoutineGrid(workouts: workouts, onOpen: _edit, onNew: _creating ? null : _newRoutine),
+      ],
     );
   }
 }

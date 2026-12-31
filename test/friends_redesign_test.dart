@@ -2,7 +2,7 @@
 
 import 'package:app_spotter/models/user.dart';
 import 'package:app_spotter/providers/auth_provider.dart';
-import 'package:app_spotter/screens/compare_screen.dart';
+import 'package:app_spotter/screens/friend_profile_screen.dart';
 import 'package:app_spotter/screens/friends_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -10,7 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-// Amigos rediseñado (pantalla 09 del mockup): buscador, solicitudes con contador y lista con Comparar.
+// Amigos rediseñado: «Añadir a alguien», solicitudes y la lista que abre la ficha de cada amigo.
 void main() {
   late List<String> called;
   late List<Map<String, dynamic>> friends;
@@ -47,6 +47,8 @@ void main() {
             'comparison': {'friend': {'_id': 'u3', 'name': 'Carla Núñez'}, 'days': 30, 'muscles': []},
           };
         }
+        if (path.contains('/workouts')) return {'workouts': []};
+        if (path.contains('/sessions')) return {'sessions': [], 'pagination': {'hasNextPage': false}};
         return null;
       },
     );
@@ -58,14 +60,13 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('enseña el buscador, la solicitud con su contador y las iniciales', (tester) async {
+  testWidgets('enseña «Añadir a alguien», la solicitud y las iniciales', (tester) async {
     await open(tester);
 
-    expect(find.text('Añadir por @usuario'), findsOneWidget);
+    expect(find.text('Añadir a alguien'), findsOneWidget);
     expect(find.text('Solicitudes recibidas'), findsOneWidget);
-    expect(find.text('1'), findsOneWidget);
     expect(find.text('Lucía Gómez'), findsOneWidget);
-    expect(find.text('@lucia.gym'), findsOneWidget);
+    expect(find.text('@lucia.gym quiere añadirte'), findsOneWidget);
     expect(find.text('LG'), findsOneWidget);
   });
 
@@ -78,13 +79,13 @@ void main() {
     expect(called, contains('POST /users/me/friends/r1/accept'));
     expect(find.text('Solicitudes recibidas'), findsNothing);
     expect(find.text('Tus amigos'), findsOneWidget);
-    expect(find.text('Comparar'), findsOneWidget);
+    expect(find.text('@lucia.gym'), findsOneWidget);
   });
 
-  testWidgets('Rechazar llama a la API y la solicitud desaparece', (tester) async {
+  testWidgets('Ahora no llama a la API y la solicitud desaparece', (tester) async {
     await open(tester);
 
-    await tester.tap(find.text('Rechazar'));
+    await tester.tap(find.text('Ahora no'));
     await tester.pumpAndSettle();
 
     expect(called, contains('DELETE /users/me/friends/requests/r1'));
@@ -92,16 +93,15 @@ void main() {
     expect(find.text('Solicitudes recibidas'), findsNothing);
   });
 
-  testWidgets('Comparar abre la pantalla de comparar con esa amiga', (tester) async {
+  testWidgets('tocar a una amiga abre su ficha', (tester) async {
     requests.clear();
     friends.add({'_id': 'u3', 'name': 'Carla Núñez', 'username': 'carla.lifts'});
     await open(tester);
 
     expect(find.text('CN'), findsOneWidget);
-    await tester.tap(find.text('Comparar'));
+    await tester.tap(find.text('Carla Núñez'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(CompareScreen), findsOneWidget);
-    expect(find.text('frente a'), findsOneWidget);
+    expect(find.byType(FriendProfileScreen), findsOneWidget);
   });
 }

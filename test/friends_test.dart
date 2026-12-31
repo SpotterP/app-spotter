@@ -89,13 +89,32 @@ void main() {
             friends.clear();
             return null;
           }
-          return null;
+          if (path.contains('/workouts')) return {'workouts': []};
+          return <String, dynamic>{};
         },
       );
       auth.user = User(id: 'u1', name: 'Marta', email: 'marta@example.com', role: 'USER');
       auth.token = 't';
       auth.refreshToken = 'r';
       return auth;
+    }
+
+    Future<void> send(WidgetTester tester, String username) async {
+      await tester.tap(find.text('Añadir a alguien'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), username);
+      await tester.tap(find.text('Enviar solicitud'));
+      await tester.pumpAndSettle();
+    }
+
+    // Abre la ficha de Ana y pide dejar de ser amigos desde su menú
+    Future<void> askToRemove(WidgetTester tester) async {
+      await tester.tap(find.text('Ana'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Opciones'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Dejar de ser amigos'));
+      await tester.pumpAndSettle();
     }
 
     Future<void> open(WidgetTester tester) async {
@@ -115,24 +134,21 @@ void main() {
     testWidgets('Marta escribe el usuario de Ana, pulsa Añadir y ve la solicitud pendiente', (tester) async {
       await open(tester);
 
-      await tester.enterText(find.widgetWithText(TextField, 'Añadir por @usuario'), '@Ana');
-      await tester.tap(find.byTooltip('Añadir'));
-      await tester.pumpAndSettle();
+      await send(tester, '@Ana');
 
       expect(called, contains('POST /users/me/friends'));
       expect(find.text('Solicitudes enviadas'), findsOneWidget);
       expect(find.text('Ana'), findsOneWidget);
       expect(find.text('Pendiente'), findsOneWidget);
-      // El campo se queda vacío
-      expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, isEmpty);
+      // La hoja se cierra
+      expect(find.byType(TextField), findsNothing);
+      await tester.pump(const Duration(seconds: 10));
     });
 
     testWidgets('un usuario que no existe enseña el aviso', (tester) async {
       await open(tester);
 
-      await tester.enterText(find.widgetWithText(TextField, 'Añadir por @usuario'), 'nadie');
-      await tester.tap(find.byTooltip('Añadir'));
-      await tester.pumpAndSettle();
+      await send(tester, 'nadie');
 
       expect(find.text('No hay nadie con el nombre de usuario @nadie'), findsOneWidget);
     });
@@ -158,13 +174,12 @@ void main() {
       friends.add({'_id': 'u2', 'name': 'Ana'});
       await open(tester);
 
-      await tester.tap(find.byTooltip('Más opciones'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Quitar'));
-      await tester.pumpAndSettle();
-      expect(find.text('¿Quieres quitar a Ana de tus amigos?'), findsOneWidget);
+      await askToRemove(tester);
+      expect(find.text('Si dejáis de ser amigos, ninguno verá los entrenos del otro.'), findsOneWidget);
 
-      await tester.tap(find.text('Quitar').last);
+      await tester.tap(find.text('Quitar de amigos'));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 10));
       await tester.pumpAndSettle();
 
       expect(called, contains('DELETE /users/me/friends/u2'));
@@ -195,7 +210,7 @@ void main() {
       });
       await open(tester);
 
-      await tester.tap(find.text('Rechazar'));
+      await tester.tap(find.text('Ahora no'));
       await tester.pumpAndSettle();
 
       expect(called, contains('DELETE /users/me/friends/requests/r3'));
@@ -223,14 +238,12 @@ void main() {
       friends.add({'_id': 'u2', 'name': 'Ana'});
       await open(tester);
 
-      await tester.tap(find.byTooltip('Más opciones'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Quitar'));
-      await tester.pumpAndSettle();
+      await askToRemove(tester);
       await tester.tap(find.text('Cancelar'));
       await tester.pumpAndSettle();
 
       expect(called.any((c) => c.startsWith('DELETE')), isFalse);
+      expect(find.text('ANA'), findsNothing);
       expect(find.text('Ana'), findsOneWidget);
     });
   });

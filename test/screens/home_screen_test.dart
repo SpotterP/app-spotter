@@ -9,7 +9,7 @@ import 'package:app_spotter/screens/progress_screen.dart';
 import 'package:app_spotter/screens/training_screen.dart';
 import 'package:app_spotter/services/training_draft_store.dart';
 import 'package:app_spotter/theme/app_theme.dart';
-import 'package:app_spotter/widgets/plan_routine_card.dart';
+import 'package:app_spotter/widgets/home/history_request.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -47,6 +47,7 @@ class _Api {
 
     return switch (base) {
       '/users/me/workouts' => {'workouts': _deleted ? <dynamic>[] : [_pierna]},
+      '/users/me/workouts/w1' => {'workout': _pierna},
       '/users/me/sessions/days' => {'days': <String>[]},
       '/users/me/progress/summary' => {'summary': <String, dynamic>{}},
       '/users/me/progress' => {'progress': <String, dynamic>{}},
@@ -92,6 +93,13 @@ Future<_Api> _pumpHome(WidgetTester tester) async {
 // Toca una pestaña de la barra de abajo por la clave de su hueco (el icono outlined solo existe
 // en las pestañas que no están elegidas) y espera a que el árbol quede en reposo.
 Future<void> tapTab(WidgetTester tester, IconData icon) => tapNavTab(tester, navTabIds[icon]!);
+
+// Las rutinas están en la vista Rutinas de Plan
+Future<void> openRoutines(WidgetTester tester) async {
+  await tapTab(tester, Icons.calendar_month_outlined);
+  await tester.tap(find.byKey(const Key('plan-routines')));
+  await tester.pumpAndSettle();
+}
 
 void main() {
   testWidgets('cambiar de pestaña no desmonta ninguna pestaña: el IndexedStack y los States sobreviven', (tester) async {
@@ -150,7 +158,7 @@ void main() {
   testWidgets('la rutina cargada se conserva al cambiar de pestaña y volver, sin volver a pedirla', (tester) async {
     final api = await _pumpHome(tester);
 
-    await tapTab(tester, Icons.calendar_month_outlined); // Plan
+    await openRoutines(tester);
     expect(find.text('PIERNA'), findsWidgets);
     final workouts = api.countOf('GET /users/me/workouts');
 
@@ -166,13 +174,11 @@ void main() {
     final api = await _pumpHome(tester);
     final before = api.countOf('GET /users/me/workouts');
 
-    await tapTab(tester, Icons.calendar_month_outlined); // Plan
+    await openRoutines(tester);
 
-    final menu = find.descendant(of: find.byType(PlanRoutineCard), matching: find.byType(PopupMenuButton<String>));
-    await tester.ensureVisible(menu);
-    await tester.tap(menu);
+    await tester.tap(find.byKey(const Key('routine-Pierna')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Borrar'));
+    await tester.tap(find.byTooltip('Borrar la rutina'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(TextButton, 'Borrar'));
     await tester.pumpAndSettle();
@@ -183,6 +189,20 @@ void main() {
     // Plan se recarga sola y, además, Entrenar se refresca en silencio (cambio real
     // de datos, no un simple cambio de pestaña): dos peticiones nuevas de rutinas
     expect(api.countOf('GET /users/me/workouts'), before + 2);
+  });
+
+  testWidgets('Ver semanas anteriores lleva a Progreso y pide su historial', (tester) async {
+    await _pumpHome(tester);
+    final before = historyRequests.value;
+    await tapTab(tester, Icons.calendar_month_outlined);
+
+    await tester.ensureVisible(find.text('Ver semanas anteriores'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ver semanas anteriores'));
+    await tester.pumpAndSettle();
+
+    expect(isNavSelected(tester, 'progreso'), isTrue);
+    expect(historyRequests.value, before + 1);
   });
 
   testWidgets('la barra de abajo mantiene las cinco pestañas en español y marca la elegida', (tester) async {

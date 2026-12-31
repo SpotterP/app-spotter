@@ -100,6 +100,8 @@ Future<String> spotifyDenies(String url, String scheme) async {
   return 'spotter://callback?error=access_denied&state=$state';
 }
 
+Finder musicSwitch() => find.descendant(of: find.byType(MusicCard), matching: find.byType(Switch));
+
 void main() {
   useAvailableRestAlert();
 
@@ -169,29 +171,29 @@ void main() {
       ));
       await tester.pumpAndSettle();
 
-      expect(find.text('Música'), findsOneWidget);
-      expect(find.text('Conectar con Spotify'), findsOneWidget);
+      expect(find.text('Spotify'), findsOneWidget);
+      expect(tester.widget<Switch>(musicSwitch()).value, isFalse);
 
-      await tester.tap(find.text('Conectar con Spotify'));
+      await tester.tap(musicSwitch());
       await tester.pumpAndSettle();
 
       // Manda el código a la API y enseña la cuenta de música como conectada
       expect(api.calls, contains('POST /users/me/music/spotify'));
       expect(api.bodies.last, {'code': 'codigo-marta', 'redirectUri': 'spotter://callback'});
       expect(find.text('Conectado como Marta'), findsOneWidget);
-      expect(find.text('Desconectar'), findsOneWidget);
-      expect(find.text('Conectar con Spotify'), findsNothing);
+      expect(tester.widget<Switch>(musicSwitch()).value, isTrue);
+      expect(tester.widget<Switch>(musicSwitch()).value, isTrue);
     });
 
     testWidgets('cancelar el permiso en Spotify deja la cuenta sin conectar y sin error', (tester) async {
       final api = FakeMusicApi();
       await openCard(tester, api, browser: spotifyDenies);
 
-      await tester.tap(find.text('Conectar con Spotify'));
+      await tester.tap(musicSwitch());
       await tester.pumpAndSettle();
 
       expect(api.calls, isNot(contains('POST /users/me/music/spotify')));
-      expect(find.text('Conectar con Spotify'), findsOneWidget);
+      expect(tester.widget<Switch>(musicSwitch()).value, isFalse);
       expect(find.textContaining('No se ha podido'), findsNothing);
       expect(find.text('Reintentar'), findsNothing);
     });
@@ -202,7 +204,7 @@ void main() {
       await openCard(tester, FakeMusicApi());
 
       expect(find.textContaining('Falta configurar Spotify'), findsOneWidget);
-      expect(find.text('Conectar con Spotify'), findsNothing);
+      expect(musicSwitch(), findsNothing);
     });
 
     testWidgets('desconectar pide confirmación; cancelar no borra, confirmar desconecta', (tester) async {
@@ -211,7 +213,7 @@ void main() {
 
       expect(find.text('Conectado como Marta'), findsOneWidget);
 
-      await tester.tap(find.text('Desconectar'));
+      await tester.tap(musicSwitch());
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsOneWidget);
       await tester.tap(find.widgetWithText(TextButton, 'Cancelar'));
@@ -219,13 +221,13 @@ void main() {
       expect(api.calls, isNot(contains('DELETE /users/me/music')));
       expect(find.text('Conectado como Marta'), findsOneWidget);
 
-      await tester.tap(find.text('Desconectar'));
+      await tester.tap(musicSwitch());
       await tester.pumpAndSettle();
       await tester.tap(find.descendant(of: find.byType(AlertDialog), matching: find.text('Desconectar')));
       await tester.pumpAndSettle();
 
       expect(api.calls, contains('DELETE /users/me/music'));
-      expect(find.text('Conectar con Spotify'), findsOneWidget);
+      expect(tester.widget<Switch>(musicSwitch()).value, isFalse);
       expect(find.text('Conectado como Marta'), findsNothing);
     });
   });

@@ -26,6 +26,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'nav_bar_helpers.dart';
 import 'set_helpers.dart';
+import 'home_helpers.dart';
 
 // Las pantallas, las búsquedas sin resultados y los entrenamientos que se mandan a Matomo, con el paquete de
 // verdad y un servidor falso
@@ -308,7 +309,8 @@ void main() {
       await tester.pump(const Duration(seconds: 3));
       await type(tester, 'hip thrust');
       await tester.pump(const Duration(seconds: 3));
-      for (final chip in ['Todos', 'Espalda', 'Todos']) {
+      // Pulsar la que está elegida quita el filtro
+      for (final chip in ['Espalda', 'Espalda', 'Espalda']) {
         await tester.tap(find.text(chip));
         await tester.pumpAndSettle();
         await tester.pump(const Duration(seconds: 3));
@@ -349,7 +351,7 @@ void main() {
       final auth = AuthProvider(
         httpRequest: (path, {method = 'GET', body, token}) async {
           if (method == 'POST' && saveError != null) throw ApiException('no se ha guardado', saveError!);
-          return {'sessions': <dynamic>[], 'workouts': routines ? [leg] : <dynamic>[], 'days': <String>[]};
+          return {'sessions': <dynamic>[], 'workouts': routines ? [leg] : <dynamic>[], 'workout': leg, 'days': <String>[]};
         },
       );
       addTearDown(auth.dispose);
@@ -427,7 +429,8 @@ void main() {
 
     testWidgets('minimizar y continuar no apunta nada, y descartar desde la barra sí', (tester) async {
       await open(tester, training());
-      await tap(tester, find.text('Empezar entrenamiento vacío'));
+      await startEmptyWorkout(tester);
+      await tester.pumpAndSettle();
       await tap(tester, find.byTooltip('Minimizar'));
       await tap(tester, find.widgetWithText(FilledButton, 'Volver'));
       await tap(tester, find.byTooltip('Minimizar'));
@@ -443,9 +446,11 @@ void main() {
 
     testWidgets('descartar y empezar otro desde Entrenar apunta las dos cosas', (tester) async {
       await open(tester, training());
-      await tap(tester, find.text('Empezar entrenamiento vacío'));
+      await startEmptyWorkout(tester);
+      await tester.pumpAndSettle();
       await tap(tester, find.byTooltip('Minimizar'));
-      await tap(tester, find.text('Empezar entrenamiento vacío'));
+      await startEmptyWorkout(tester);
+      await tester.pumpAndSettle();
       await tap(tester, find.text('Descartar y empezar otro'));
       await send(tester);
 
@@ -454,9 +459,16 @@ void main() {
 
     testWidgets('descartar y empezar otro desde Plan apunta las dos cosas', (tester) async {
       await open(tester, const Scaffold(body: PlanScreen()), routines: true);
-      await tap(tester, find.byTooltip('Empezar rutina'));
+      // Desde la rejilla se entra en la rutina y de ahí se empieza
+      Future<void> startFromPlan() async {
+        await tap(tester, find.byKey(const Key('routine-Pierna')));
+        await tap(tester, find.text('Empezar'));
+      }
+
+      await tap(tester, find.byKey(const Key('plan-routines')));
+      await startFromPlan();
       await tap(tester, find.byTooltip('Minimizar'));
-      await tap(tester, find.byTooltip('Empezar rutina'));
+      await startFromPlan();
       await tap(tester, find.text('Descartar y empezar otro'));
       await send(tester);
 
