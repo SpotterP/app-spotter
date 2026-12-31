@@ -155,6 +155,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     return ChromeScaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
+        titleSpacing: 20,
         title: Text('Paso ${_step + 1} de $_totalSteps'),
         actions: [
           TextButton(
