@@ -6,6 +6,7 @@ import 'package:app_spotter/screens/training_screen.dart';
 import 'package:app_spotter/services/http_client.dart';
 import 'package:app_spotter/services/training_draft_store.dart';
 import 'package:app_spotter/theme/app_theme.dart';
+import 'package:app_spotter/widgets/access_field.dart';
 import 'package:app_spotter/widgets/plan_week_strip.dart';
 import 'package:app_spotter/widgets/home/mood_card.dart';
 import 'dart:async';
@@ -188,7 +189,7 @@ void main() {
     await tester.tap(find.text('0 de 3 entrenos'));
     await tester.pumpAndSettle();
 
-    expect(find.widgetWithText(TextFormField, 'Entrenos por semana'), findsOneWidget);
+    expect(find.widgetWithText(AccessField, 'Entrenos por semana'), findsOneWidget);
   });
 
   testWidgets('sin rutinas invita a la primera: plantillas, crearla o entrenar sin ella', (tester) async {

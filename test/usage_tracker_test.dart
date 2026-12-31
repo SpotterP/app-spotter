@@ -377,6 +377,7 @@ void main() {
     Future<void> finish(WidgetTester tester) async {
       await tap(tester, find.text('Acabar'));
       if (find.text('Sí, acabar').evaluate().isNotEmpty) await tap(tester, find.text('Sí, acabar'));
+      if (find.text('Ver el resumen').evaluate().isNotEmpty) await tap(tester, find.text('Ver el resumen'));
       await tap(tester, find.text('Guardar entreno'));
     }
 

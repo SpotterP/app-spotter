@@ -244,12 +244,12 @@ void main() {
   }
 
   Future<void> logIn(WidgetTester tester, String password) async {
-    await waitFor(tester, find.widgetWithText(FilledButton, 'Entrar'));
+    await waitFor(tester, find.widgetWithText(MetalButton, 'Entrar'));
     // La etiqueta va encima del cuadro (AccessField): se busca el campo que va debajo de ella
     Finder field(String label) => find.descendant(of: find.widgetWithText(AccessField, label), matching: find.byType(TextField));
     await tester.enterText(field('Email'), 'user@example.com');
     await tester.enterText(field('Contraseña'), password);
-    await tester.tap(find.widgetWithText(FilledButton, 'Entrar'));
+    await tester.tap(find.widgetWithText(MetalButton, 'Entrar'));
     await tester.pump();
   }
 
@@ -289,6 +289,8 @@ void main() {
     await waitFor(tester, find.text('Sí, acabar'));
     await tester.pump(const Duration(seconds: 1));
     await tester.tap(find.text('Sí, acabar'));
+    await waitFor(tester, find.text('Ver el resumen'));
+    await tester.tap(find.text('Ver el resumen'));
     await waitFor(tester, find.text('Guardar entreno'));
     await tester.tap(find.text('Guardar entreno'));
     // Al venir de una rutina se pregunta qué hacer con ella: se mantiene la original
@@ -376,7 +378,7 @@ void main() {
     await logIn(tester, 'contraseña-mala');
     await waitFor(tester, find.text('Email o contraseña incorrectos'));
 
-    expect(find.widgetWithText(FilledButton, 'Entrar'), findsOneWidget);
+    expect(find.widgetWithText(MetalButton, 'Entrar'), findsOneWidget);
     expect(find.text('Tu semana', skipOffstage: false), findsNothing);
 
     await closeApp(tester);
