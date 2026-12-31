@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../services/usage_tracker.dart';
 import '../widgets/chrome_scaffold.dart';
+import '../widgets/home/history_request.dart';
 import '../widgets/home/metal_nav_bar.dart';
 import '../widgets/training_bar.dart';
 import 'meals_screen.dart';
@@ -52,6 +53,7 @@ class _HomeScreenState extends State<HomeScreen> {
   // contadores de recarga llegan a las pestañas (didUpdateWidget) en cuanto suben.
   List<Widget> get _tabs => [
     TrainingScreen(
+      visible: _index == 0,
       reload: _trainingReload,
       // "Ver plan" de Entrenar: lo mismo que tocar Plan en la barra de abajo
       onOpenPlan: () => _openTab(1),
@@ -65,6 +67,11 @@ class _HomeScreenState extends State<HomeScreen> {
     ),
     PlanScreen(
       reload: _planReload,
+      // "Ver semanas anteriores": a Progreso, pidiendo su Historial
+      onOpenHistory: () {
+        _openTab(2);
+        historyRequests.value++;
+      },
       onWorkoutsChanged: () => setState(() => _trainingReload++),
       onSessionCompleted: () => setState(() {
         _trainingReload++;
