@@ -5,7 +5,36 @@ import 'app_colors.dart';
 // Tema de la app con la identidad de Spotter, el mismo para claro y oscuro: solo cambian los colores.
 // Las pantallas no ponen colores a mano: cogen los del tema (Theme.of(context).colorScheme), así
 // cambian solas al pasar de claro a oscuro.
+//
+// Aquí viven también los dos textos que se repiten en toda la app y que, puestos igual en cada pantalla,
+// son los que le dan el aire del diseño: las cifras (figure) y las etiquetas (label).
 class AppTheme {
+  // Las cifras: Spotter Display con el tracking apretado (0.03em negativo por punto de tamaño).
+  // Es lo que hace que un número grande pese como en el diseño en vez de quedar abierto
+  static TextStyle figure(BuildContext context, {double size = 30, FontWeight weight = FontWeight.w700, Color? color}) {
+    return TextStyle(
+      fontFamily: 'Spotter Display',
+      fontSize: size,
+      fontWeight: weight,
+      letterSpacing: -size * 0.03,
+      height: 1.05,
+      color: color ?? Theme.of(context).colorScheme.onSurface,
+    );
+  }
+
+  // Las etiquetas de encima de las cifras: en MAYÚSCULAS, peso 800, 0.18em de aire entre letras y el
+  // gris del tema, que es el que no compite con las cifras
+  static TextStyle label(BuildContext context, {double size = 10.5, Color? color}) {
+    return TextStyle(
+      fontFamily: 'Hanken Grotesk',
+      fontSize: size,
+      fontWeight: FontWeight.w800,
+      letterSpacing: size * 0.18,
+      height: 1.2,
+      color: color ?? Theme.of(context).colorScheme.onSurfaceVariant,
+    );
+  }
+
   static ThemeData light() => _build(
         const ColorScheme(
           brightness: Brightness.light,
@@ -76,7 +105,9 @@ class AppTheme {
   static ThemeData _build(ColorScheme scheme) {
     // Hanken Grotesk para el texto y Spotter Display para los títulos, como en la web
     final base = ThemeData(useMaterial3: true, colorScheme: scheme, fontFamily: 'Hanken Grotesk');
-    const display = TextStyle(fontFamily: 'Spotter Display', fontWeight: FontWeight.w700);
+    // Los títulos van en Spotter Display y con el tracking apretado: así las cifras y los nombres
+    // grandes pesan como en el diseño, en vez de quedar abiertos
+    const display = TextStyle(fontFamily: 'Spotter Display', fontWeight: FontWeight.w700, letterSpacing: -0.4);
     // La web no separa las letras; Material sí, y con Hanken Grotesk el texto queda demasiado abierto
     // (en Perfil, "Sistema" ya no cabía en su botón). Se deja sin separación, como en la web
     const text = TextStyle(letterSpacing: 0);
@@ -108,20 +139,34 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         titleTextStyle: display.copyWith(fontSize: 20, color: scheme.onSurface),
       ),
-      // Los botones principales, amarillos con el texto oscuro y redondos, como en la web
+      // Los botones principales: el amarillo de Spotter, texto oscuro, radio 18 y las letras pesadas
+      // con aire. El degradado del primario lo pone ChromeButton; aquí queda el amarillo plano, que es
+      // el mismo tono, para los FilledButton que se usan sueltos (diálogos, menús)
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           backgroundColor: AppColors.spot,
-          foregroundColor: AppColors.onSpot,
-          textStyle: const TextStyle(fontFamily: 'Hanken Grotesk', fontWeight: FontWeight.w700),
-          shape: const StadiumBorder(),
+          foregroundColor: AppColors.onSpotMetal,
+          minimumSize: const Size(0, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          textStyle: const TextStyle(fontFamily: 'Hanken Grotesk', fontWeight: FontWeight.w800, fontSize: 12.5, letterSpacing: 1.75),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         ),
       ),
+      // El secundario: la chapa del tema con su borde fino, mismo radio y mismo peso de letra
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: scheme.onSurface,
-          side: BorderSide(color: scheme.outline),
-          shape: const StadiumBorder(),
+          minimumSize: const Size(0, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          side: BorderSide(color: scheme.outlineVariant),
+          textStyle: const TextStyle(fontFamily: 'Hanken Grotesk', fontWeight: FontWeight.w800, fontSize: 12.5, letterSpacing: 1.75),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: scheme.primary,
+          textStyle: const TextStyle(fontFamily: 'Hanken Grotesk', fontWeight: FontWeight.w700),
         ),
       ),
       floatingActionButtonTheme: const FloatingActionButtonThemeData(
@@ -142,7 +187,7 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(20),
           side: BorderSide(color: scheme.outlineVariant),
         ),
       ),
