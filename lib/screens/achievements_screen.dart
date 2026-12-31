@@ -6,6 +6,7 @@ import '../models/progress.dart';
 import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
 import '../services/progress_service.dart';
+import '../services/usage_tracker.dart';
 import '../theme/app_colors.dart';
 import '../widgets/medal_badge.dart';
 
@@ -25,6 +26,7 @@ class _AchievementsScreenState extends State<AchievementsScreen> {
   @override
   void initState() {
     super.initState();
+    UsageTracker.instance.screen('Logros');
     _load();
   }
 

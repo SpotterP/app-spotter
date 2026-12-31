@@ -7,6 +7,7 @@ import '../models/progress.dart';
 import '../providers/auth_provider.dart';
 import '../services/friend_service.dart';
 import '../services/http_client.dart';
+import '../services/usage_tracker.dart';
 import '../widgets/friend_tile.dart';
 import 'compare_screen.dart';
 import 'friend_session_screen.dart';
@@ -37,6 +38,7 @@ class _FriendProfileScreenState extends State<FriendProfileScreen> {
   @override
   void initState() {
     super.initState();
+    UsageTracker.instance.screen('Perfil de un amigo');
     _scroll.addListener(_onScroll);
     _loadMore();
   }

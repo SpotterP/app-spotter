@@ -112,6 +112,20 @@ En Perfil hay un interruptor "Recordatorio de entreno": al activarlo, el móvil 
 - Los tests (`reminder_*_test.dart`) usan un móvil falso: comprueban qué avisos se programan, no que el sistema los enseñe. Eso solo se ve en un móvil o emulador.
 - Android lleva el desugaring y los permisos que pide el plugin (`android/app`). iOS no está configurado ni probado.
 
+## Estadísticas de uso (Matomo)
+
+Si el usuario acepta compartir sus datos de uso, la app avisa a Matomo de cada pantalla que abre (paquete `matomo_tracker`, en `services/usage_tracker.dart`). Solo se manda el nombre fijo de la pantalla, como "Plan" o "Amigos". Sin permiso, o sin `MATOMO_URL`, no se manda nada.
+
+Con el Matomo en Docker de `backend-spotter` (rama `minim2-Nikita`, carpeta `matomo`), desde el emulador de Android:
+
+```bash
+flutter run --dart-define=MATOMO_URL=http://10.0.2.2:8080 --dart-define=MATOMO_SITE_ID=1
+```
+
+Las pantallas salen en Visitantes > Tiempo real, unos 10 segundos después de abrirlas.
+
+Una pantalla nueva se apunta con `UsageTracker.instance.screen('Nombre')` en su `initState`, siempre con un nombre fijo: nunca el de una persona o una rutina.
+
 ## Linter y hook de Git
 
 El linter es el de Dart: `flutter analyze` (con las reglas de `flutter_lints`, en `analysis_options.yaml`).

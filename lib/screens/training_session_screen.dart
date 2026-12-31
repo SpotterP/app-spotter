@@ -18,6 +18,7 @@ import '../services/http_client.dart';
 import '../services/pending_session_store.dart';
 import '../services/rest_timer.dart';
 import '../services/training_draft_store.dart';
+import '../services/usage_tracker.dart';
 import '../services/workout_service.dart';
 import '../theme/app_colors.dart';
 import '../widgets/elapsed_time.dart';
@@ -109,6 +110,7 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
   @override
   void initState() {
     super.initState();
+    UsageTracker.instance.screen('Entrenamiento');
     final kept = widget.draft == null ? null : TrainingDraftStore.takeRestTimer();
     _restTimer = kept ?? (RestTimer()..load());
     // Con borrador, partimos de lo que había apuntado. Con rutina, de sus ejercicios y de lo que tenía previsto en cada uno

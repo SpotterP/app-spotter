@@ -9,6 +9,7 @@ import '../models/period_muscles.dart';
 import '../providers/auth_provider.dart';
 import '../services/friend_service.dart';
 import '../services/http_client.dart';
+import '../services/usage_tracker.dart';
 import '../theme/app_colors.dart';
 import '../widgets/friend_tile.dart';
 import 'friend_profile_screen.dart';
@@ -36,6 +37,7 @@ class _CompareScreenState extends State<CompareScreen> {
   @override
   void initState() {
     super.initState();
+    UsageTracker.instance.screen('Comparar');
     _load();
   }
 

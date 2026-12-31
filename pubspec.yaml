@@ -55,6 +55,8 @@ dependencies:
   health: 14.0.0
   # camera: medir las pulsaciones con el dedo puesto en la cámara y el flash
   camera: ^0.12.2
+  # matomo_tracker: avisar a Matomo de qué pantallas se abren, si el usuario ha dado permiso
+  matomo_tracker: ^6.1.1
 
 dev_dependencies:
   flutter_test:

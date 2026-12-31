@@ -6,6 +6,7 @@ import '../models/workout.dart';
 import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
 import '../services/share_service.dart';
+import '../services/usage_tracker.dart';
 import '../utils/session_stats.dart';
 import '../widgets/session_detail_exercise.dart';
 import '../widgets/session_detail_stats.dart';
@@ -46,6 +47,12 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
   // Dejar de compartir aunque se haya reiniciado la app. Luego cambia con lo que se hace en esta pantalla
   late bool _shared = widget.session.shared;
   bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    UsageTracker.instance.screen('Detalle del entreno');
+  }
 
   void _say(String message) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
 

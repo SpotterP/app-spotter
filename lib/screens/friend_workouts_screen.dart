@@ -9,6 +9,7 @@ import '../models/workout.dart';
 import '../providers/auth_provider.dart';
 import '../services/friend_service.dart';
 import '../services/http_client.dart';
+import '../services/usage_tracker.dart';
 import '../widgets/state_view.dart';
 import '../widgets/superset_mark.dart';
 
@@ -41,6 +42,7 @@ class _FriendWorkoutsScreenState extends State<FriendWorkoutsScreen> {
   @override
   void initState() {
     super.initState();
+    UsageTracker.instance.screen('Rutinas de un amigo');
     _load();
   }
 

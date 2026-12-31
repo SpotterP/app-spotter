@@ -9,6 +9,7 @@ import '../models/progress.dart';
 import '../providers/auth_provider.dart';
 import '../services/friend_service.dart';
 import '../services/http_client.dart';
+import '../services/usage_tracker.dart';
 import '../utils/session_stats.dart';
 import '../widgets/session_exercises.dart';
 
@@ -33,6 +34,7 @@ class _FriendSessionScreenState extends State<FriendSessionScreen> {
   @override
   void initState() {
     super.initState();
+    UsageTracker.instance.screen('Entreno de un amigo');
     _load();
   }
 
