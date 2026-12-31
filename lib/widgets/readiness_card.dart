@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -11,6 +10,7 @@ import '../theme/app_palette.dart';
 import '../utils/meal_math.dart';
 import 'tick_ring_gauge.dart';
 import 'chrome_card.dart';
+import 'home/rest_import.dart';
 
 // La tarjeta de "Readiness" al empezar a entrenar: una señal verde, amarilla o roja con una explicación
 // breve, los datos que la han provocado y una propuesta de intensidad que Marta acepta o no.
@@ -46,9 +46,6 @@ class _ReadinessCardState extends State<ReadinessCard> {
   String? _importNotice;
   final _sleep = TextEditingController();
 
-  bool get _ios => defaultTargetPlatform == TargetPlatform.iOS;
-  String get _appName => _ios ? 'Apple Salud' : 'Health Connect';
-
   String get _today => localDay(DateTime.now());
 
   @override
@@ -83,30 +80,10 @@ class _ReadinessCardState extends State<ReadinessCard> {
   // lo que Marta haya apuntado a mano
   Future<void> _import() async {
     if (!_needsSleep && !_needsHrv) return;
-    final auth = context.read<AuthProvider>();
-
-    try {
-      final night = await _health.lastNight(DateTime.now());
-      final sleep = _needsSleep ? night.sleepHours : null;
-      final hrv = _needsHrv ? night.hrvMs : null;
-      final found = [if (sleep != null) '${formatGrams(sleep)} h de sueño', if (hrv != null) 'HRV de $hrv ms'];
-      final notFound = [if (_needsSleep && sleep == null) 'sueño', if (_needsHrv && hrv == null) 'HRV'];
-
-      if (found.isNotEmpty) await ReadinessService.saveSignals(auth, _today, sleepHours: sleep, hrvMs: hrv, source: _ios ? 'APPLE_HEALTH' : 'HEALTH_CONNECT');
-      if (!mounted) return;
-      setState(() {
-        _importNotice = [
-          if (found.isNotEmpty) 'Importado de $_appName: ${found.join(' y ')}.',
-          if (notFound.isNotEmpty) '$_appName no tiene ${notFound.join(' ni ')} de anoche.',
-          // Apple no dice si el permiso está quitado: solo se ve que no llega el dato
-          if (notFound.isNotEmpty && _ios) 'Si no has dado permiso a Spotter, puedes cambiarlo en la app Salud.',
-        ].join(' ');
-      });
-      if (found.isNotEmpty) await _load();
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _importNotice = 'No se ha podido importar tu descanso de $_appName. Puedes apuntar tus horas a mano.');
-    }
+    final result = await importLastNight(context.read<AuthProvider>(), _health, _today, needsSleep: _needsSleep, needsHrv: _needsHrv);
+    if (!mounted) return;
+    setState(() => _importNotice = result.notice);
+    if (result.found) await _load();
   }
 
   @override
@@ -362,7 +339,7 @@ class _ReadinessCardState extends State<ReadinessCard> {
         TextButton.icon(
           onPressed: _askPermission,
           icon: const Icon(Icons.bedtime_outlined),
-          label: Text('Importar sueño y HRV de $_appName'),
+          label: Text('Importar sueño y HRV de $healthAppName'),
         ),
       if (_importNotice != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(_importNotice!, style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant))),
       if (_saveError != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(_saveError!, style: TextStyle(color: scheme.error, fontSize: 13))),
