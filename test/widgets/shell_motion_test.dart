@@ -234,6 +234,9 @@ void main() {
     testWidgets('el TrainingBar entra y sale con AnimatedSize + AnimatedSwitcher, y se apila bajo la barra', (tester) async {
       await pumpHome(tester, withDraft: true);
       await tester.pumpAndSettle();
+      // En Entrenar la píldora no sale (ya está "Seguir"): se mira desde Plan
+      await tester.tap(find.byIcon(Icons.calendar_month_outlined));
+      await tester.pumpAndSettle();
 
       // Con entreno a medias: el TrainingBar existe y su envoltorio tiene las duraciones pedidas
       expect(find.byType(TrainingBar), findsOneWidget);
