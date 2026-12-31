@@ -7,9 +7,11 @@ import '../services/http_client.dart';
 import '../services/workout_service.dart';
 import '../theme/app_palette.dart';
 import '../utils/streak_pet.dart';
-import '../widgets/chrome_card.dart';
+import '../widgets/access_field.dart';
 import '../widgets/chrome_scaffold.dart';
+import '../widgets/kit/kit.dart';
 import '../widgets/mascot_art.dart';
+import '../widgets/pet/pet_grid.dart';
 
 // Tutorial dinámico de bienvenida al entrar por primera vez:
 // 1) Explica cómo funciona Spotter, 2) deja elegir la mascota, 3) deja crear la primera rutina
@@ -29,6 +31,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   int _step = 0;
   PetSpecies _species = PetSpecies.osi;
   bool _speciesLoaded = false;
+  // La familia que se está mirando; sin tocar el selector, la de la elegida
+  PetFamily? _family;
 
   // Estado del paso de primera rutina
   final _routineController = TextEditingController();
@@ -76,7 +80,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   Future<void> _selectSpecies(PetSpecies species) async {
-    setState(() => _species = species);
+    setState(() {
+      _species = species;
+      _family = petFamily(species);
+    });
     final userId = context.read<AuthProvider>().user?.id;
     if (userId != null) {
       await savePetSpecies(userId, species);
@@ -147,16 +154,28 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     if (mounted) widget.onFinish();
   }
 
+  // El título de cada paso
+  Widget _heading(String text) => Semantics(header: true, child: Text(text, style: displayStyle(context, size: 28, height: 1.1)));
+
+  Widget _explanation(String text) => Padding(
+        padding: const EdgeInsets.only(top: 8, bottom: 16),
+        child: Text(text, style: TextStyle(color: context.palette.inkMuted, height: 1.4)),
+      );
+
+  Widget _page(List<Widget> children) => ListView(padding: const EdgeInsets.fromLTRB(20, 20, 20, 16), children: children);
+
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final reduced = MediaQuery.disableAnimationsOf(context);
+    final last = _step == _totalSteps - 1;
 
     return ChromeScaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
         titleSpacing: 20,
-        title: Text('Paso ${_step + 1} de $_totalSteps'),
+        // En letra normal: el título grande es el de cada paso
+        title: Text('Paso ${_step + 1} de $_totalSteps',
+            style: TextStyle(fontFamily: 'Hanken Grotesk', fontSize: 16, fontWeight: FontWeight.w600, color: context.palette.inkMuted)),
         actions: [
           TextButton(
             key: const ValueKey('onboarding-skip'),
@@ -167,14 +186,20 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       ),
       body: Column(
         children: [
+          // La barra de avance: lo hecho en cromo
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(999),
-              child: LinearProgressIndicator(
-                value: (_step + 1) / _totalSteps,
-                minHeight: 6,
-                backgroundColor: scheme.surfaceContainerHighest,
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: MetalSurface(
+              metal: Metal.well,
+              radius: 99,
+              child: SizedBox(
+                height: 8,
+                width: double.infinity,
+                child: FractionallySizedBox(
+                  alignment: Alignment.centerLeft,
+                  widthFactor: (_step + 1) / _totalSteps,
+                  child: DecoratedBox(decoration: metalDecoration(context, Metal.chrome, radius: 99).copyWith(boxShadow: const [])),
+                ),
               ),
             ),
           ),
@@ -185,10 +210,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               child: KeyedSubtree(
                 key: ValueKey('onboarding-step-$_step'),
                 child: switch (_step) {
-                  0 => _buildWelcomeStep(context),
-                  1 => _buildPetStep(context),
-                  2 => _buildRoutineStep(context),
-                  _ => _buildDoneStep(context),
+                  0 => _buildWelcomeStep(),
+                  1 => _buildPetStep(),
+                  2 => _buildRoutineStep(),
+                  _ => _buildDoneStep(),
                 },
               ),
             ),
@@ -197,32 +222,24 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       ),
       bottomNavigationBar: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-          child: Row(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              if (_step > 0) ...[
-                TextButton(
-                  key: const ValueKey('onboarding-back'),
-                  onPressed: () => _goToStep(_step - 1),
-                  child: const Text('Atrás', maxLines: 1, overflow: TextOverflow.ellipsis),
-                ),
-                const SizedBox(width: 8),
-              ],
-              Expanded(
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  heightFactor: 1,
-                  child: FilledButton(
-                    key: const ValueKey('onboarding-next'),
-                    onPressed: _step == _totalSteps - 1 ? _finish : () => _goToStep(_step + 1),
-                    child: Text(
-                      _step == _totalSteps - 1 ? 'Empezar' : 'Siguiente',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ),
+              MetalButton(
+                key: const ValueKey('onboarding-next'),
+                label: last ? 'Empezar' : 'Siguiente',
+                kind: MetalButtonKind.gold,
+                onPressed: last ? _finish : () => _goToStep(_step + 1),
               ),
+              if (_step > 0)
+                MetalButton(
+                  key: const ValueKey('onboarding-back'),
+                  label: 'Atrás',
+                  kind: MetalButtonKind.text,
+                  height: 44,
+                  onPressed: () => _goToStep(_step - 1),
+                ),
             ],
           ),
         ),
@@ -231,253 +248,141 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   // Paso 1: explicación rápida de cómo funciona Spotter
-  Widget _buildWelcomeStep(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final accent = context.palette.accent;
-
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        Text('Bienvenido a Spotter', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
-        const SizedBox(height: 8),
-        Text(
-          'Te enseñamos en un minuto cómo sacar partido a la app. Puedes omitir este recorrido cuando quieras.',
-          style: TextStyle(color: scheme.onSurfaceVariant),
-        ),
-        const SizedBox(height: 16),
-        _guideTile(
-          icon: Icons.fitness_center,
-          color: accent,
-          title: 'Entrenar',
-          subtitle: 'Empieza lo que toca hoy o un entreno libre, apunta tus series y controla el descanso.',
-        ),
-        const SizedBox(height: 10),
-        _guideTile(
-          icon: Icons.calendar_month,
-          color: accent,
-          title: 'Plan',
-          subtitle: 'Organiza tus rutinas por días de la semana para saber siempre qué toca.',
-        ),
-        const SizedBox(height: 10),
-        _guideTile(
-          icon: Icons.bar_chart,
-          color: accent,
-          title: 'Progreso y logros',
-          subtitle: 'Sigue tu evolución, récords personales, historial y haz crecer a tu mascota con tu racha.',
-        ),
-        const SizedBox(height: 10),
-        _guideTile(
-          icon: Icons.restaurant,
-          color: accent,
-          title: 'Comidas',
-          subtitle: 'Registra tus comidas, calorías y macros del día desde un mismo sitio.',
-        ),
-      ],
-    );
-  }
-
-  Widget _guideTile({required IconData icon, required Color color, required String title, required String subtitle}) {
-    return ChromeCard(
-      margin: EdgeInsets.zero,
-      child: ListTile(
-        leading: Icon(icon, color: color),
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
-        subtitle: Text(subtitle),
+  Widget _buildWelcomeStep() {
+    return _page([
+      _heading('Bienvenido a Spotter'),
+      _explanation('Te enseñamos en un minuto cómo sacar partido a la app. Puedes omitir este recorrido cuando quieras.'),
+      const KitRow(
+        leading: Icon(Icons.fitness_center),
+        title: 'Entrenar',
+        subtitle: 'Empieza lo que toca hoy o un entreno libre, apunta tus series y controla el descanso.',
       ),
-    );
+      const KitRow(
+        leading: Icon(Icons.calendar_month),
+        title: 'Plan',
+        subtitle: 'Organiza tus rutinas por días de la semana para saber siempre qué toca.',
+      ),
+      const KitRow(
+        leading: Icon(Icons.bar_chart),
+        title: 'Progreso y logros',
+        subtitle: 'Sigue tu evolución, récords personales, historial y haz crecer a tu mascota con tu racha.',
+      ),
+      const KitRow(
+        leading: Icon(Icons.restaurant),
+        title: 'Comidas',
+        subtitle: 'Registra tus comidas, calorías y macros del día desde un mismo sitio.',
+        last: true,
+      ),
+    ]);
   }
 
   // Paso 2: elegir la mascota compañera de racha dentro del propio tutorial
-  Widget _buildPetStep(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        Text('Elige tu mascota', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
-        const SizedBox(height: 6),
-        Text(
-          'Te acompañará en tus entrenos y evolucionará conforme mantengas tu racha semanal. Podrás cambiarla cuando quieras.',
-          style: TextStyle(color: scheme.onSurfaceVariant),
+  Widget _buildPetStep() {
+    return _page([
+      _heading('Elige tu mascota'),
+      _explanation('Te acompañará en tus entrenos y evolucionará conforme mantengas tu racha semanal. Podrás cambiarla cuando quieras.'),
+      // La elegida, en grande
+      ExcludeSemantics(
+        child: Center(child: MascotIllustration(species: _species, stage: PetStage.baby, size: 140, animate: false)),
+      ),
+      MergeSemantics(
+        child: Column(
+          children: [
+            Text(petSpeciesNames[_species]!, textAlign: TextAlign.center, style: displayStyle(context, size: 26)),
+            const SizedBox(height: 4),
+            Text(petSpeciesDescriptions[_species]!, textAlign: TextAlign.center, style: TextStyle(color: context.palette.inkMuted)),
+          ],
         ),
-        const SizedBox(height: 14),
-        ChromeCard(
-          margin: EdgeInsets.zero,
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                ExcludeSemantics(
-                  child: MascotIllustration(species: _species, stage: PetStage.baby, size: 76, animate: false),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(petSpeciesNames[_species]!, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-                      const SizedBox(height: 4),
-                      Text(petSpeciesDescriptions[_species]!, style: TextStyle(color: scheme.onSurfaceVariant)),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        for (final species in PetSpecies.values)
-          Card(
-            margin: const EdgeInsets.only(bottom: 6),
-            color: species == _species ? scheme.primaryContainer.withValues(alpha: 0.45) : null,
-            child: ListTile(
-              key: ValueKey('onboarding-pet-${species.name}'),
-              selected: species == _species,
-              leading: ExcludeSemantics(
-                child: MascotIllustration(species: species, stage: PetStage.baby, size: 44, animate: false),
-              ),
-              title: Text(petSpeciesNames[species]!, style: const TextStyle(fontWeight: FontWeight.bold)),
-              subtitle: Text(petSpeciesDescriptions[species]!),
-              trailing: species == _species ? const Icon(Icons.check_circle) : null,
-              onTap: () => _selectSpecies(species),
-            ),
-          ),
-      ],
-    );
+      ),
+      const SizedBox(height: 18),
+      PillSelector<PetFamily>(
+        semanticLabel: 'Tipo de mascota',
+        options: [
+          for (final family in PetFamily.values) PillOption(family, petFamilyNames[family]!, key: ValueKey('family-${family.name}')),
+        ],
+        value: _family ?? petFamily(_species),
+        onChanged: (family) => setState(() => _family = family),
+      ),
+      const SizedBox(height: 14),
+      PetGrid(family: _family ?? petFamily(_species), selected: _species, onSelected: _selectSpecies),
+    ]);
   }
 
   // Paso 3: crear la primera rutina (propia o copiando una plantilla) dentro del tutorial
-  Widget _buildRoutineStep(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        Text('Crea tu primera rutina', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
-        const SizedBox(height: 6),
-        Text(
-          'Ponle un nombre a tu primera rutina o parte de una plantilla. Luego podrás añadir ejercicios y elegir los días en Plan.',
-          style: TextStyle(color: scheme.onSurfaceVariant),
-        ),
-        const SizedBox(height: 14),
-        TextField(
-          key: const ValueKey('onboarding-routine-name'),
-          controller: _routineController,
-          enabled: !_creatingRoutine,
-          textInputAction: TextInputAction.done,
-          onSubmitted: (_) => _createRoutine(),
-          decoration: InputDecoration(
-            labelText: 'Nombre de la rutina',
-            hintText: 'Ej. Full Body, Pierna, Empuje...',
-            errorText: _routineError,
-            border: const OutlineInputBorder(),
+  Widget _buildRoutineStep() {
+    return _page([
+      _heading('Crea tu primera rutina'),
+      _explanation('Ponle un nombre a tu primera rutina o parte de una plantilla. Luego podrás añadir ejercicios y elegir los días en Plan.'),
+      AccessField(
+        key: const ValueKey('onboarding-routine-name'),
+        label: 'Nombre de la rutina',
+        hintText: 'Ej. Full Body, Pierna, Empuje...',
+        controller: _routineController,
+        enabled: !_creatingRoutine,
+        textInputAction: TextInputAction.done,
+        onSubmitted: (_) => _createRoutine(),
+        errorText: _routineError,
+      ),
+      const SizedBox(height: 12),
+      MetalButton(
+        key: const ValueKey('onboarding-create-routine'),
+        label: _creatingRoutine ? 'Creando...' : 'Crear rutina',
+        icon: Icons.add,
+        busy: _creatingRoutine,
+        onPressed: _createRoutine,
+      ),
+      if (_createdRoutines.isNotEmpty) ...[
+        const SectionTitle('Rutinas creadas'),
+        for (var i = 0; i < _createdRoutines.length; i++)
+          KitRow(
+            leading: const Icon(Icons.check_circle),
+            title: _createdRoutines[i],
+            last: i == _createdRoutines.length - 1,
           ),
-        ),
-        const SizedBox(height: 10),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: FilledButton.tonalIcon(
-            key: const ValueKey('onboarding-create-routine'),
-            onPressed: _creatingRoutine ? null : _createRoutine,
-            icon: const Icon(Icons.add),
-            label: Text(_creatingRoutine ? 'Creando...' : 'Crear rutina'),
-          ),
-        ),
-        if (_createdRoutines.isNotEmpty) ...[
-          const SizedBox(height: 14),
-          ChromeCard(
-            margin: EdgeInsets.zero,
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('Rutinas creadas', style: TextStyle(fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 6),
-                  for (final name in _createdRoutines)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 2),
-                      child: Row(
-                        children: [
-                          Icon(Icons.check_circle, size: 18, color: scheme.primary),
-                          const SizedBox(width: 8),
-                          Expanded(child: Text(name)),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-        ],
-        if (_loadingTemplates) ...[
-          const SizedBox(height: 16),
-          const Center(child: CircularProgressIndicator()),
-        ] else if (_templates.isNotEmpty) ...[
-          const SizedBox(height: 18),
-          const Text('O empieza desde una plantilla', style: TextStyle(fontWeight: FontWeight.bold)),
-          const SizedBox(height: 8),
-          for (final template in _templates)
-            ChromeCard(
-              margin: const EdgeInsets.only(bottom: 8),
-              child: ListTile(
-                title: Text(template.name, style: const TextStyle(fontWeight: FontWeight.bold)),
-                subtitle: Text(template.description, maxLines: 2, overflow: TextOverflow.ellipsis),
-                trailing: TextButton(
-                  onPressed: _creatingRoutine ? null : () => _copyTemplate(template),
-                  child: const Text('Añadir'),
-                ),
-              ),
-            ),
-        ],
       ],
-    );
+      if (_loadingTemplates) ...[
+        const SizedBox(height: 16),
+        const Center(child: CircularProgressIndicator()),
+      ] else if (_templates.isNotEmpty) ...[
+        const SectionTitle('O empieza desde una plantilla'),
+        for (var i = 0; i < _templates.length; i++)
+          KitRow(
+            title: _templates[i].name,
+            subtitle: _templates[i].description,
+            last: i == _templates.length - 1,
+            trailing: TextButton(
+              onPressed: _creatingRoutine ? null : () => _copyTemplate(_templates[i]),
+              child: const Text('Añadir'),
+            ),
+          ),
+      ],
+    ]);
   }
 
   // Paso 4: resumen de lo elegido y entrada a la app
-  Widget _buildDoneStep(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        Text('¡Todo listo para entrenar!', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
-        const SizedBox(height: 8),
-        Text(
-          'Ya conoces lo básico de Spotter. Puedes repetir este tutorial cuando quieras desde tu Perfil.',
-          style: TextStyle(color: scheme.onSurfaceVariant),
+  Widget _buildDoneStep() {
+    return _page([
+      _heading('¡Todo listo para entrenar!'),
+      _explanation('Ya conoces lo básico de Spotter. Puedes repetir este tutorial cuando quieras desde tu Perfil.'),
+      KitRow(
+        leading: ExcludeSemantics(
+          child: MascotIllustration(species: _species, stage: PetStage.baby, size: 56, animate: false),
         ),
-        const SizedBox(height: 18),
-        ChromeCard(
-          margin: EdgeInsets.zero,
-          child: ListTile(
-            leading: ExcludeSemantics(
-              child: MascotIllustration(species: _species, stage: PetStage.baby, size: 48, animate: false),
-            ),
-            title: Text('Tu mascota: ${petSpeciesNames[_species]}'),
-            subtitle: Text(petSpeciesDescriptions[_species]!),
-          ),
-        ),
-        const SizedBox(height: 10),
-        ChromeCard(
-          margin: EdgeInsets.zero,
-          child: ListTile(
-            leading: Icon(Icons.fitness_center, color: context.palette.accent),
-            title: Text(
-              _createdRoutines.isEmpty
-                  ? 'Sin rutina todavía'
-                  : _createdRoutines.length == 1
-                      ? 'Primera rutina: ${_createdRoutines.first}'
-                      : '${_createdRoutines.length} rutinas creadas',
-            ),
-            subtitle: Text(
-              _createdRoutines.isEmpty
-                  ? 'Podrás crear tu primera rutina en cualquier momento desde Entrenar o Plan.'
-                  : 'Ya la tienes lista en Entrenar y Plan para añadir ejercicios o empezar hoy.',
-            ),
-          ),
-        ),
-      ],
-    );
+        title: 'Tu mascota: ${petSpeciesNames[_species]}',
+        subtitle: petSpeciesDescriptions[_species],
+      ),
+      KitRow(
+        leading: const SizedBox(width: 56, child: Icon(Icons.fitness_center)),
+        title: _createdRoutines.isEmpty
+            ? 'Sin rutina todavía'
+            : _createdRoutines.length == 1
+                ? 'Primera rutina: ${_createdRoutines.first}'
+                : '${_createdRoutines.length} rutinas creadas',
+        subtitle: _createdRoutines.isEmpty
+            ? 'Podrás crear tu primera rutina en cualquier momento desde Entrenar o Plan.'
+            : 'Ya la tienes lista en Entrenar y Plan para añadir ejercicios o empezar hoy.',
+        last: true,
+      ),
+    ]);
   }
 }
