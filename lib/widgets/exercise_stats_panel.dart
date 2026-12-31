@@ -5,6 +5,7 @@ import '../models/progress.dart';
 import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
 import '../services/progress_service.dart';
+import 'chrome_card.dart';
 import 'line_chart.dart';
 
 // Qué enseña la gráfica. Son escalas distintas (kg y kg de volumen), así que se ve una a la vez, nunca las dos en un eje
@@ -99,9 +100,9 @@ class _ExerciseStatsPanelState extends State<ExerciseStatsPanel> {
     final loading = stats != null && _error == null && (stats.id != _selectedId || !identical(_fetchedFor, widget.refreshKey));
     final name = stats?.displayName() ?? widget.exercises.firstWhere((e) => e.id == _selectedId, orElse: () => widget.exercises.first).displayName();
 
-    return Card(
+    return ChromeCard(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

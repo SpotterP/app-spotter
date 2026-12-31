@@ -39,11 +39,15 @@ class NumericKeypad extends StatefulWidget {
   State<NumericKeypad> createState() => _NumericKeypadState();
 }
 
-class _NumericKeypadState extends State<NumericKeypad> with SingleTickerProviderStateMixin {
+class _NumericKeypadState extends State<NumericKeypad>
+    with SingleTickerProviderStateMixin {
   // Una sola pasada al montarse el teclado: no se repite al cambiar de casilla
-  late final AnimationController _entrance = AnimationController(vsync: this, duration: const Duration(milliseconds: 220));
-  late final Animation<double> _slide = CurvedAnimation(parent: _entrance, curve: Curves.easeOutCubic);
-  late final Animation<double> _fade = CurvedAnimation(parent: _entrance, curve: const Interval(0, 0.8, curve: Curves.easeOut));
+  late final AnimationController _entrance = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 220));
+  late final Animation<double> _slide =
+      CurvedAnimation(parent: _entrance, curve: Curves.easeOutCubic);
+  late final Animation<double> _fade = CurvedAnimation(
+      parent: _entrance, curve: const Interval(0, 0.8, curve: Curves.easeOut));
   bool _started = false;
 
   @override
@@ -98,7 +102,9 @@ class _NumericKeypadState extends State<NumericKeypad> with SingleTickerProvider
     // Las reps, en cambio, siguen saltando desde 0 como siempre
     current ??= 0;
     final next = (current + delta).clamp(0.0, 9999.0);
-    target.controller.text = target.decimal ? formatWeight(next).replaceAll('.', ',') : next.round().toString();
+    target.controller.text = target.decimal
+        ? formatWeight(next).replaceAll('.', ',')
+        : next.round().toString();
     target.onChanged();
   }
 
@@ -110,50 +116,69 @@ class _NumericKeypadState extends State<NumericKeypad> with SingleTickerProvider
     final plusLabel = target.decimal ? '+2,5' : '+1';
     final reduce = MediaQuery.disableAnimationsOf(context);
 
-    final keypad = Material(
-      color: scheme.surfaceContainerHigh,
-      elevation: 4,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              target.label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
-            ),
-            const SizedBox(height: 8),
-            _row([
-              _key(context, '1', () => _appendDigit('1')),
-              _key(context, '2', () => _appendDigit('2')),
-              _key(context, '3', () => _appendDigit('3')),
-              _key(context, 'Borrar', _backspace, secondary: true),
-            ]),
-            const SizedBox(height: 6),
-            _row([
-              _key(context, '4', () => _appendDigit('4')),
-              _key(context, '5', () => _appendDigit('5')),
-              _key(context, '6', () => _appendDigit('6')),
-              _key(context, minusLabel, () => _step(-step), secondary: true),
-            ]),
-            const SizedBox(height: 6),
-            _row([
-              _key(context, '7', () => _appendDigit('7')),
-              _key(context, '8', () => _appendDigit('8')),
-              _key(context, '9', () => _appendDigit('9')),
-              _key(context, plusLabel, () => _step(step), secondary: true),
-            ]),
-            const SizedBox(height: 6),
-            _row([
-              _key(context, ',', target.decimal ? _appendComma : null),
-              _key(context, '0', () => _appendDigit('0')),
-              _iconKey(context, Icons.keyboard_arrow_down, 'Ocultar teclado', widget.onHide, secondary: true),
-              _key(context, 'Siguiente', target.onNext, accent: true),
-            ]),
-          ],
+    final keypad = DecoratedBox(
+      // El teclado sale como una chapa más: radio arriba, degradado y borde, en vez de un plano gris
+      decoration: BoxDecoration(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: Theme.of(context).brightness == Brightness.dark
+              ? const [AppColors.chromeButtonTop, AppColors.chromeButtonBottom]
+              : const [AppColors.chromeLightTop, AppColors.chromeLightEnd],
+        ),
+        border: Border(
+            top: BorderSide(
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? AppColors.chromeEdge
+                    : AppColors.chromeLightEdge)),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                target.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+              ),
+              const SizedBox(height: 8),
+              _row([
+                _key(context, '1', () => _appendDigit('1')),
+                _key(context, '2', () => _appendDigit('2')),
+                _key(context, '3', () => _appendDigit('3')),
+                _key(context, 'Borrar', _backspace, secondary: true),
+              ]),
+              const SizedBox(height: 6),
+              _row([
+                _key(context, '4', () => _appendDigit('4')),
+                _key(context, '5', () => _appendDigit('5')),
+                _key(context, '6', () => _appendDigit('6')),
+                _key(context, minusLabel, () => _step(-step), secondary: true),
+              ]),
+              const SizedBox(height: 6),
+              _row([
+                _key(context, '7', () => _appendDigit('7')),
+                _key(context, '8', () => _appendDigit('8')),
+                _key(context, '9', () => _appendDigit('9')),
+                _key(context, plusLabel, () => _step(step), secondary: true),
+              ]),
+              const SizedBox(height: 6),
+              _row([
+                _key(context, ',', target.decimal ? _appendComma : null),
+                _key(context, '0', () => _appendDigit('0')),
+                _iconKey(context, Icons.keyboard_arrow_down, 'Ocultar teclado',
+                    widget.onHide,
+                    secondary: true),
+                _key(context, 'Siguiente', target.onNext, accent: true),
+              ]),
+            ],
+          ),
         ),
       ),
     );
@@ -161,7 +186,8 @@ class _NumericKeypadState extends State<NumericKeypad> with SingleTickerProvider
     if (reduce) return keypad;
 
     return SlideTransition(
-      position: Tween<Offset>(begin: const Offset(0, 0.25), end: Offset.zero).animate(_slide),
+      position: Tween<Offset>(begin: const Offset(0, 0.25), end: Offset.zero)
+          .animate(_slide),
       child: FadeTransition(opacity: _fade, child: keypad),
     );
   }
@@ -177,7 +203,8 @@ class _NumericKeypadState extends State<NumericKeypad> with SingleTickerProvider
     );
   }
 
-  Widget _key(BuildContext context, String label, VoidCallback? onPressed, {bool secondary = false, bool accent = false}) {
+  Widget _key(BuildContext context, String label, VoidCallback? onPressed,
+      {bool secondary = false, bool accent = false}) {
     return _buildKey(
       context,
       onPressed: onPressed,
@@ -185,12 +212,15 @@ class _NumericKeypadState extends State<NumericKeypad> with SingleTickerProvider
       accent: accent,
       child: FittedBox(
         fit: BoxFit.scaleDown,
-        child: Text(label, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+        child: Text(label,
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
       ),
     );
   }
 
-  Widget _iconKey(BuildContext context, IconData icon, String tooltip, VoidCallback? onPressed, {bool secondary = false, bool accent = false}) {
+  Widget _iconKey(BuildContext context, IconData icon, String tooltip,
+      VoidCallback? onPressed,
+      {bool secondary = false, bool accent = false}) {
     return Tooltip(
       message: tooltip,
       child: _buildKey(
@@ -203,9 +233,15 @@ class _NumericKeypadState extends State<NumericKeypad> with SingleTickerProvider
     );
   }
 
-  Widget _buildKey(BuildContext context, {required VoidCallback? onPressed, required Widget child, bool secondary = false, bool accent = false}) {
+  Widget _buildKey(BuildContext context,
+      {required VoidCallback? onPressed,
+      required Widget child,
+      bool secondary = false,
+      bool accent = false}) {
     final scheme = Theme.of(context).colorScheme;
-    final bg = accent ? AppColors.spot : (secondary ? scheme.surfaceContainerHighest : scheme.surface);
+    final bg = accent
+        ? AppColors.spot
+        : (secondary ? scheme.surfaceContainerHighest : scheme.surface);
     final fg = accent ? AppColors.onSpot : scheme.onSurface;
 
     return TactilePress(
@@ -221,7 +257,8 @@ class _NumericKeypadState extends State<NumericKeypad> with SingleTickerProvider
             backgroundColor: bg,
             foregroundColor: fg,
             padding: const EdgeInsets.symmetric(horizontal: 4),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           ),
           child: child,
         ),

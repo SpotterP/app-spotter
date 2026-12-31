@@ -35,6 +35,19 @@ class AppTheme {
     );
   }
 
+  // Los títulos pequeños que van en minúsculas (los que ya existían): mismo peso y color que label,
+  // pero sin el aire de las mayúsculas, que con minúsculas separa demasiado
+  static TextStyle section(BuildContext context, {double size = 12, Color? color}) {
+    return TextStyle(
+      fontFamily: 'Hanken Grotesk',
+      fontSize: size,
+      fontWeight: FontWeight.w800,
+      letterSpacing: 0.4,
+      height: 1.2,
+      color: color ?? Theme.of(context).colorScheme.onSurfaceVariant,
+    );
+  }
+
   static ThemeData light() => _build(
         const ColorScheme(
           brightness: Brightness.light,
@@ -148,7 +161,7 @@ class AppTheme {
           foregroundColor: AppColors.onSpotMetal,
           minimumSize: const Size(0, 48),
           padding: const EdgeInsets.symmetric(horizontal: 20),
-          textStyle: const TextStyle(fontFamily: 'Hanken Grotesk', fontWeight: FontWeight.w800, fontSize: 12.5, letterSpacing: 1.75),
+          textStyle: const TextStyle(fontFamily: 'Hanken Grotesk', fontWeight: FontWeight.w800, fontSize: 12.5, letterSpacing: 0.8),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         ),
       ),
@@ -159,7 +172,7 @@ class AppTheme {
           minimumSize: const Size(0, 48),
           padding: const EdgeInsets.symmetric(horizontal: 20),
           side: BorderSide(color: scheme.outlineVariant),
-          textStyle: const TextStyle(fontFamily: 'Hanken Grotesk', fontWeight: FontWeight.w800, fontSize: 12.5, letterSpacing: 1.75),
+          textStyle: const TextStyle(fontFamily: 'Hanken Grotesk', fontWeight: FontWeight.w800, fontSize: 12.5, letterSpacing: 0.8),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         ),
       ),

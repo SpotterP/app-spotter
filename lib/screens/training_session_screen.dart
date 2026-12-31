@@ -23,6 +23,7 @@ import '../services/workout_service.dart';
 import '../theme/app_colors.dart';
 import '../widgets/elapsed_time.dart';
 import '../widgets/current_exercise_card.dart';
+import '../widgets/chrome_scaffold.dart';
 import '../widgets/focus_body.dart';
 import '../widgets/numeric_keypad.dart';
 import '../widgets/readiness_card.dart';
@@ -467,7 +468,7 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _minimize();
       },
-      child: Scaffold(
+      child: ChromeScaffold(
         // Arriba: minimizar, el nombre con el tiempo que lleva y Finalizar
         appBar: AppBar(
           leading: IconButton(icon: const Icon(Icons.keyboard_arrow_down), tooltip: 'Minimizar', onPressed: _minimize),

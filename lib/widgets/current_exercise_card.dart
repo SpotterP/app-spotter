@@ -6,6 +6,8 @@ import '../models/progress.dart';
 import '../models/training.dart';
 import '../services/rest_timer.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
+import 'chrome_card.dart';
 import 'exercise_media.dart';
 import 'numeric_keypad.dart';
 import 'rest_timer_panel.dart';
@@ -41,14 +43,13 @@ class CurrentExerciseCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // La tarjeta activa se destaca con un borde que sube de grosor y de color al aparecer
-    Widget card(double lit) => Card(
+    // La tarjeta activa se destaca con el borde amarillo, que sube de color al aparecer. Va sobre la
+    // chapa Cromo, con un tinte muy suave del mismo amarillo
+    Widget card(double lit) => ChromeCard(
           margin: const EdgeInsets.only(bottom: 12),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: BorderSide(color: AppColors.spot.withValues(alpha: 0.55 + 0.45 * lit), width: 1 + 0.8 * lit),
-          ),
-          child: Padding(padding: const EdgeInsets.all(12), child: CurrentExerciseBody(exercise: exercise, data: data)),
+          tint: AppColors.spot.withValues(alpha: 0.06),
+          borderColor: AppColors.spot.withValues(alpha: 0.55 + 0.45 * lit),
+          child: Padding(padding: const EdgeInsets.all(14), child: CurrentExerciseBody(exercise: exercise, data: data)),
         );
 
     if (MediaQuery.disableAnimationsOf(context)) return card(1);
@@ -80,9 +81,9 @@ class CurrentExerciseBody extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               decoration: BoxDecoration(color: AppColors.spot.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(999)),
-              child: const Text('Toca ahora', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.spot)),
+              child: Text('Toca ahora', style: AppTheme.section(context, size: 11, color: AppColors.spot)),
             ),
             if (data.onRemove != null)
               IconButton(
@@ -94,7 +95,8 @@ class CurrentExerciseBody extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 8),
-        Text(exercise.exercise.displayName(), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+        // El nombre del ejercicio, como cifra: Spotter Display y tracking apretado
+        Text(exercise.exercise.displayName(), style: AppTheme.figure(context, size: 21)),
         if (exercise.plannedSets != null)
           Text('Te toca: ${exercise.plannedSets} series de ${exercise.plannedReps}', style: TextStyle(color: scheme.onSurfaceVariant)),
         const SizedBox(height: 10),
@@ -260,9 +262,9 @@ class SessionExerciseItem extends StatelessWidget {
   Widget build(BuildContext context) {
     if (isCurrent) return CurrentExerciseCard(exercise: exercise, data: data);
 
-    return Card(
+    return ChromeCard(
       margin: const EdgeInsets.only(bottom: 12),
-      child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: ExerciseRow(exercise: exercise, data: data)),
+      child: Padding(padding: const EdgeInsets.symmetric(horizontal: 14), child: ExerciseRow(exercise: exercise, data: data)),
     );
   }
 }
@@ -281,10 +283,10 @@ class SupersetGroupCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
 
-    return Card(
+    return ChromeCard(
       margin: const EdgeInsets.only(bottom: 12),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
