@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 
 import '../models/progress.dart';
 import '../models/soreness.dart';
-import '../models/workout.dart';
 import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
 import '../services/share_service.dart';
@@ -20,8 +19,6 @@ import '../widgets/session_detail_exercise.dart';
 import '../widgets/session_detail_stats.dart';
 import '../widgets/session_photos.dart';
 import '../widgets/session_tracks.dart';
-
-const _months = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 
 // Detalle de un entrenamiento: sus ejercicios con las series que se hicieron.
 // Recibe el entrenamiento ya cargado, porque la lista de la API ya trae los ejercicios y las series.
@@ -209,11 +206,6 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final minutes = sessionMinutes(session);
-    final start = session.startedAt;
-    // "Miércoles 9 de diciembre", y la duración al lado si se conoce
-    final dateText = '${weekDays[start.weekday - 1].$2} ${start.day} de ${_months[start.month - 1]}';
-    final dateLine = minutes == null ? dateText : '$dateText, $minutes minutos';
     // Sin la lista de entrenos no se sabe si es la primera vez
     final comparison = widget.allSessions.isEmpty ? null : comparisonText(session, widget.allSessions);
     final muted = TextStyle(fontSize: 14, color: context.palette.inkMuted);
@@ -240,7 +232,7 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
             runSpacing: 4,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Text(dateLine, style: muted),
+              Text(sessionDateLine(session), style: muted),
               if (session.location != null)
                 Row(
                   mainAxisSize: MainAxisSize.min,

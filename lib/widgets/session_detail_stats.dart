@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/progress.dart';
+import '../models/workout.dart';
 import '../utils/dumbbell_load.dart';
 import '../utils/session_stats.dart';
 import 'finish/dumbbell_painter.dart';
@@ -11,6 +12,16 @@ String formatThousands(num value) {
   final parts = formatWeight(value).split('.');
   final whole = parts.first.replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => '.');
   return parts.length > 1 ? '$whole,${parts[1]}' : whole;
+}
+
+const _months = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+
+// El día y lo que duró: "Miércoles 9 de diciembre, 52 minutos". Sin la duración si no se conoce
+String sessionDateLine(TrainingSession session) {
+  final start = session.startedAt;
+  final minutes = sessionMinutes(session);
+  final day = '${weekDays[start.weekday - 1].$2} ${start.day} de ${_months[start.month - 1]}';
+  return minutes == null ? day : '$day, $minutes minutos';
 }
 
 // Las series hechas: las de calentamiento no cuentan, igual que no suman al volumen
