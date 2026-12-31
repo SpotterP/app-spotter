@@ -4,6 +4,8 @@ import 'package:app_spotter/models/progress.dart';
 import 'package:app_spotter/screens/session_detail_screen.dart';
 import 'package:app_spotter/utils/session_stats.dart';
 
+import 'session_detail_rows.dart';
+
 TrainingSession session(String id, DateTime start, {String? workout, List<SessionSet>? sets, DateTime? end}) {
   return TrainingSession(
     id: id,
@@ -94,14 +96,14 @@ void main() {
 
       await tester.pumpWidget(MaterialApp(home: SessionDetailScreen(session: actual, routineName: 'Pierna', allSessions: [anterior, actual])));
 
-      expect(find.textContaining('3 de diciembre · 65 min'), findsOneWidget);
-      expect(find.text('SERIES'), findsOneWidget);
-      expect(find.text('VOLUMEN'), findsOneWidget);
-      expect(find.text('VALORACIÓN'), findsOneWidget);
-      // Sin valoración (entreno antiguo) muestra un guion
-      expect(find.text('—'), findsOneWidget);
+      expect(find.textContaining('3 de diciembre, 65 minutos'), findsOneWidget);
+      // Sin valoración ni nota (entreno antiguo) no hay "Cómo te fue"
+      expect(find.text('Cómo te fue'), findsNothing);
+      expect(find.text('480 kg más que la última vez'), findsNothing);
+      expect(find.text('580 kg más que la última vez'), findsOneWidget);
       // El volumen no cuenta el calentamiento: 60×10 + 80×6 = 1.080
-      expect(find.textContaining('1.080'), findsOneWidget);
+      expect(find.textContaining('1.080 kg en 2 series'), findsOneWidget);
+      await openExerciseRows(tester);
       expect(find.text('60 kg × 10'), findsOneWidget);
       expect(find.text('80 kg × 6'), findsOneWidget);
     });
@@ -115,6 +117,7 @@ void main() {
 
       await tester.pumpWidget(MaterialApp(home: SessionDetailScreen(session: entreno, routineName: 'Pecho', allSessions: [entreno])));
 
+      await openExerciseRows(tester);
       expect(find.text('C'), findsOneWidget);
       expect(find.text('F'), findsOneWidget);
       expect(find.text('40 kg × 10'), findsOneWidget);
@@ -122,7 +125,7 @@ void main() {
       expect(find.text('85 kg × 8 al fallo'), findsOneWidget);
       expect(find.text('Normal'), findsNothing);
       // El calentamiento no entra en el total: 5 × 80 + 8 × 85 = 1.080
-      expect(find.textContaining('1.080'), findsOneWidget);
+      expect(find.textContaining('1.080 kg en 2 series'), findsOneWidget);
     });
 
     testWidgets('un entreno sin rutina se ve sin comparación', (tester) async {

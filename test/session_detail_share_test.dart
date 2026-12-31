@@ -55,24 +55,43 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  // Compartir vive en el menú «⋯» del detalle
+  Future<void> openOptions(WidgetTester tester) async {
+    await tester.tap(find.byTooltip('Opciones del entreno'));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> choose(WidgetTester tester, String option) async {
+    await openOptions(tester);
+    await tester.tap(find.text(option));
+  }
+
+  // Abre el menú, mira qué ofrece y lo cierra
+  Future<void> expectShared(WidgetTester tester, bool shared) async {
+    await openOptions(tester);
+    expect(find.text('Dejar de compartir'), shared ? findsOneWidget : findsNothing);
+    expect(find.text('Compartir con un enlace'), shared ? findsNothing : findsOneWidget);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+  }
+
   testWidgets('comparto un entrenamiento: se abre el menú con el enlace', (tester) async {
     await open(tester);
 
-    await tester.tap(find.byTooltip('Compartir'));
+    await choose(tester, 'Compartir con un enlace');
     await tester.pumpAndSettle();
 
     expect(calls, ['POST /users/me/sessions/s1/share']);
     expect(opened.single, endsWith('/shared/sessions/abc123'));
-    expect(find.byTooltip('Dejar de compartir'), findsOneWidget);
-    expect(find.byTooltip('Compartir'), findsNothing);
+    await expectShared(tester, true);
   });
 
   testWidgets('dejo de compartir: confirmo, el enlace se quita y veo que ya no está compartido', (tester) async {
     await open(tester);
-    await tester.tap(find.byTooltip('Compartir'));
+    await choose(tester, 'Compartir con un enlace');
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Dejar de compartir'));
+    await choose(tester, 'Dejar de compartir');
     await tester.pumpAndSettle();
     // Sin confirmar todavía no se ha quitado nada
     expect(calls, ['POST /users/me/sessions/s1/share']);
@@ -81,57 +100,56 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(calls, ['POST /users/me/sessions/s1/share', 'DELETE /users/me/sessions/s1/share']);
-    expect(find.byTooltip('Compartir'), findsOneWidget);
-    expect(find.byTooltip('Dejar de compartir'), findsNothing);
+    await expectShared(tester, false);
     expect(find.text('Has dejado de compartir este entrenamiento'), findsOneWidget);
   });
 
   testWidgets('si cancelo la confirmación el enlace sigue funcionando', (tester) async {
     await open(tester);
-    await tester.tap(find.byTooltip('Compartir'));
+    await choose(tester, 'Compartir con un enlace');
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Dejar de compartir'));
+    await choose(tester, 'Dejar de compartir');
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cancelar'));
     await tester.pumpAndSettle();
 
     expect(calls, ['POST /users/me/sessions/s1/share']);
-    expect(find.byTooltip('Dejar de compartir'), findsOneWidget);
+    await expectShared(tester, true);
   });
 
   testWidgets('sin conexión veo un error y no se abre el menú', (tester) async {
     await open(tester);
     shareFails = ApiException('No se puede conectar con la API', 0);
 
-    await tester.tap(find.byTooltip('Compartir'));
+    await choose(tester, 'Compartir con un enlace');
     await tester.pumpAndSettle();
 
     expect(find.textContaining('No se puede conectar'), findsOneWidget);
     expect(opened, isEmpty);
-    expect(find.byTooltip('Compartir'), findsOneWidget);
+    await expectShared(tester, false);
   });
 
   testWidgets('avisa a quien abrió el detalle al compartir y al dejar de compartir, no si falla ni si cancelo',
       (tester) async {
     await open(tester);
     shareFails = ApiException('No se puede conectar con la API', 0);
-    await tester.tap(find.byTooltip('Compartir'));
+    await choose(tester, 'Compartir con un enlace');
     await tester.pumpAndSettle();
     expect(sharedChanges, isEmpty);
 
     shareFails = null;
-    await tester.tap(find.byTooltip('Compartir'));
+    await choose(tester, 'Compartir con un enlace');
     await tester.pumpAndSettle();
     expect(sharedChanges, [true]);
 
-    await tester.tap(find.byTooltip('Dejar de compartir'));
+    await choose(tester, 'Dejar de compartir');
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cancelar'));
     await tester.pumpAndSettle();
     expect(sharedChanges, [true]);
 
-    await tester.tap(find.byTooltip('Dejar de compartir'));
+    await choose(tester, 'Dejar de compartir');
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(TextButton, 'Dejar de compartir'));
     await tester.pumpAndSettle();
@@ -141,28 +159,25 @@ void main() {
   testWidgets('un entrenamiento que ya compartí se abre con Dejar de compartir', (tester) async {
     await open(tester, shared: true);
 
-    expect(find.byTooltip('Dejar de compartir'), findsOneWidget);
-    expect(find.byTooltip('Compartir'), findsNothing);
+    await expectShared(tester, true);
   });
 
   testWidgets('dejo de compartir un entrenamiento que ya venía compartido y vuelve a Compartir', (tester) async {
     await open(tester, shared: true);
 
-    await tester.tap(find.byTooltip('Dejar de compartir'));
+    await choose(tester, 'Dejar de compartir');
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(TextButton, 'Dejar de compartir'));
     await tester.pumpAndSettle();
 
     expect(calls, ['DELETE /users/me/sessions/s1/share']);
-    expect(find.byTooltip('Compartir'), findsOneWidget);
-    expect(find.byTooltip('Dejar de compartir'), findsNothing);
+    await expectShared(tester, false);
   });
 
   testWidgets('un entrenamiento sin el dato de compartido se abre con Compartir', (tester) async {
     await open(tester);
 
-    expect(find.byTooltip('Compartir'), findsOneWidget);
-    expect(find.byTooltip('Dejar de compartir'), findsNothing);
+    await expectShared(tester, false);
   });
 
   testWidgets('el detalle sin sesión (pintado suelto) sigue funcionando y no enseña el botón', (tester) async {
@@ -174,6 +189,6 @@ void main() {
     ));
 
     expect(find.text('PIERNA'), findsOneWidget);
-    expect(find.byTooltip('Compartir'), findsNothing);
+    expect(find.byTooltip('Opciones del entreno'), findsNothing);
   });
 }
