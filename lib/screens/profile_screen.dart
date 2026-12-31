@@ -30,6 +30,7 @@ import 'change_password_screen.dart';
 import 'delete_account_screen.dart';
 import 'friends_screen.dart';
 import 'my_sessions_screen.dart';
+import 'onboarding_screen.dart';
 import 'profile_edit_screen.dart';
 import '../widgets/chrome_card.dart';
 import '../widgets/chrome_scaffold.dart';
@@ -402,6 +403,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
               subtitle: const Text('Nos ayuda a mejorar la app. No incluye tu nombre ni tus datos de salud'),
               value: context.watch<UsageProvider>().canShare,
               onChanged: (share) => context.read<UsageProvider>().setShare(share),
+            ),
+          ),
+          const SizedBox(height: 8),
+          // Volver a ver el tutorial de bienvenida en cualquier momento
+          ChromeCard(
+            child: ListTile(
+              leading: const Icon(Icons.explore_outlined),
+              title: const Text('Tutorial de bienvenida', style: TextStyle(fontWeight: FontWeight.bold)),
+              subtitle: const Text('Repasa cómo funciona la app, tu mascota y rutinas'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (routeContext) => OnboardingScreen(onFinish: () => Navigator.of(routeContext).pop()),
+                ),
+              ),
             ),
           ),
           const SizedBox(height: 20),
