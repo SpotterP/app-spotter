@@ -16,6 +16,20 @@ class Environment {
   static String get keycloakRealm => _envKeycloakRealm.isEmpty ? 'spotter' : _envKeycloakRealm;
   static String get keycloakClientId => _envKeycloakClientId.isEmpty ? 'spotter-app' : _envKeycloakClientId;
 
+  // Spotify para conectar la cuenta de música. No son secretos: el cliente y la vuelta a la app
+  // se pasan al compilar (--dart-define=SPOTIFY_CLIENT_ID=... --dart-define=SPOTIFY_REDIRECT_URI=spotter://callback).
+  // El secreto del cliente y los tokens viven solo en el servidor
+  static const String _envSpotifyClientId = String.fromEnvironment('SPOTIFY_CLIENT_ID');
+  static const String _envSpotifyRedirectUri = String.fromEnvironment('SPOTIFY_REDIRECT_URI');
+
+  @visibleForTesting
+  static String? spotifyClientIdOverride;
+  @visibleForTesting
+  static String? spotifyRedirectUriOverride;
+
+  static String get spotifyClientId => spotifyClientIdOverride ?? _envSpotifyClientId;
+  static String get spotifyRedirectUri => spotifyRedirectUriOverride ?? _envSpotifyRedirectUri;
+
   @visibleForTesting
   static bool? keycloakEnabledOverride;
 
