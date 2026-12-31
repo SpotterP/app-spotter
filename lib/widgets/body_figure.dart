@@ -6,7 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:path_drawing/path_drawing.dart';
 
 import '../models/body_muscles.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_palette.dart';
 
 // Los trazados de una vista de la figura (frente o espalda), ya leídos del SVG.
 // El SVG tiene su dibujo en coordenadas de 0 a 200 de ancho y 0 a 430 de alto.
@@ -116,18 +116,19 @@ class BodyFigureColors {
 
   factory BodyFigureColors.of(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final palette = context.palette;
 
     return BodyFigureColors(
-      body: dark ? AppColors.darkFigureBody : AppColors.lightFigureBody,
-      skin: dark ? AppColors.darkFigureSkin : AppColors.lightFigureSkin,
-      silhouette: dark ? AppColors.darkFigureSilhouette : AppColors.lightFigureSilhouette,
-      edge: dark ? AppColors.darkFigureEdge : AppColors.lightFigureEdge,
-      intensity: dark ? AppColors.darkFigureIntensity : AppColors.lightFigureIntensity,
-      recovery: dark ? AppColors.darkFigureRecovery : AppColors.lightFigureRecovery,
+      body: palette.figureBody,
+      skin: palette.figureSkin,
+      silhouette: palette.figureSilhouette,
+      edge: palette.figureEdge,
+      intensity: palette.figureIntensity,
+      recovery: palette.figureRecovery,
       // Brillo arriba a la izquierda y sombra abajo, para dar volumen
       highlight: Colors.white.withValues(alpha: dark ? 0.16 : 0.55),
       shadow: Colors.black.withValues(alpha: dark ? 0.45 : 0.16),
-      selection: dark ? AppColors.darkInk : AppColors.lightInk,
+      selection: palette.ink,
     );
   }
 

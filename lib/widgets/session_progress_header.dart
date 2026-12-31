@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../models/training.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_palette.dart';
 import 'odometer_text.dart';
 
 // Cómo va el entrenamiento: "6 de 18 series" con su barra y, a la derecha, el ejercicio de ahora y los que quedan
@@ -95,13 +95,14 @@ class _BandedProgressBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     final dark = Theme.of(context).brightness == Brightness.dark;
     final target = value.isNaN ? 0.0 : value.clamp(0.0, 1.0).toDouble();
     final reduce = MediaQuery.disableAnimationsOf(context);
-    final trackColor = (dark ? Colors.white : AppColors.lightInk).withValues(alpha: dark ? 0.10 : 0.08);
+    final trackColor = (dark ? Colors.white : palette.ink).withValues(alpha: dark ? 0.10 : 0.08);
     // La muesca tiene que leerse tanto encima del relleno como de la pista: tinta
-    // clara en oscuro y oscura en claro, con un halo del amarillo de Spotter.
-    final markerColor = dark ? AppColors.darkInk : AppColors.lightInk;
+    // clara en oscuro y oscura en claro, con un halo del acento del tema.
+    final markerColor = palette.ink;
 
     Widget bar(double fill) => SizedBox(
           key: const ValueKey('session_progress_bar'),
@@ -131,7 +132,7 @@ class _BandedProgressBar extends StatelessWidget {
                     child: LinearProgressIndicator(
                       value: target,
                       minHeight: _barHeight,
-                      color: AppColors.spot,
+                      color: palette.accent,
                       backgroundColor: Colors.transparent,
                       borderRadius: BorderRadius.circular(_barHeight / 2),
                     ),
@@ -146,7 +147,7 @@ class _BandedProgressBar extends StatelessWidget {
                       barHeight: _barHeight,
                       top: _overhang,
                       markerColor: markerColor,
-                      glowColor: AppColors.spot,
+                      glowColor: palette.accent,
                     ),
                   ),
                 ),

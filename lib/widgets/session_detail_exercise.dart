@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/progress.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_palette.dart';
 import 'superset_mark.dart';
 import 'chrome_card.dart';
 
@@ -64,7 +64,7 @@ class _ExerciseCard extends StatelessWidget {
 ({String letter, Color color, String? word}) _mark(BuildContext context, String type) {
   final scheme = Theme.of(context).colorScheme;
   return switch (type) {
-    'WARMUP' => (letter: 'C', color: AppColors.spot, word: null),
+    'WARMUP' => (letter: 'C', color: context.palette.accent, word: null),
     'FAILURE' => (letter: 'F', color: scheme.error, word: 'al fallo'),
     'DROPSET' => (letter: 'D', color: scheme.tertiary, word: 'dropset'),
     _ => (letter: '', color: scheme.onSurface, word: null),
@@ -100,9 +100,9 @@ class _SetRow extends StatelessWidget {
           // La insignia de récord, solo en las series que baten una marca
           if (set.isRecord) ...[
             const SizedBox(width: 8),
-            const Icon(Icons.emoji_events, size: 16, color: AppColors.spot),
+            Icon(Icons.emoji_events, size: 16, color: context.palette.accent),
             const SizedBox(width: 2),
-            const Text('Récord', style: TextStyle(color: AppColors.spot, fontWeight: FontWeight.bold)),
+            Text('Récord', style: TextStyle(color: context.palette.accent, fontWeight: FontWeight.bold)),
           ],
         ],
       ),

@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../theme/app_colors.dart';
+import '../theme/app_palette.dart';
 
 // Indicador de navegación inspirado en recent.design (u8fpnli-bending-nav-indicator): una pista
 // hairline nítida con una curva Bézier que se flexiona hacia fuera alrededor del elemento activo
@@ -19,7 +19,7 @@ class BendingNavIndicator extends StatefulWidget {
   /// Horizontal (la pista va a lo ancho, bajo los chips) o vertical (a lo alto, junto a la lista).
   final Axis axis;
 
-  /// Color de la curva activa y de su halo. Por defecto [AppColors.spot].
+  /// Color de la curva activa y de su halo. Por defecto el acento de la paleta.
   final Color? activeColor;
 
   /// Color del hairline de fondo. Por defecto el borde suave del tema.
@@ -119,7 +119,7 @@ class _BendingNavIndicatorState extends State<BendingNavIndicator> with SingleTi
                 toIndex: _toIndex,
                 t: Curves.easeOutCubic.transform(_controller.value),
                 axis: widget.axis,
-                activeColor: widget.activeColor ?? AppColors.spot,
+                activeColor: widget.activeColor ?? context.palette.accent,
                 trackColor: widget.trackColor ?? scheme.outlineVariant,
                 anchors: widget.anchors,
               ),

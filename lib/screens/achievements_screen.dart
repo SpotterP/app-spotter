@@ -7,7 +7,7 @@ import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
 import '../services/progress_service.dart';
 import '../services/usage_tracker.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_palette.dart';
 import '../widgets/chrome_card.dart';
 import '../widgets/chrome_scaffold.dart';
 import '../widgets/medal_badge.dart';
@@ -78,20 +78,20 @@ class _AchievementsScreenState extends State<AchievementsScreen> {
                     )
                   : ListView(
                       padding: EdgeInsets.fromLTRB(12, 10, 12, 24 + MediaQuery.paddingOf(context).bottom),
-                      children: [for (final item in achievements) _buildExercise(item, scheme)],
+                      children: [for (final item in achievements) _buildExercise(context, item, scheme)],
                     ),
     );
   }
 
   // Un ejercicio en formato compacto: nombre y mejor peso en la cabecera, y medallas + siguiente objetivo en chips horizontales
-  Widget _buildExercise(ExerciseAchievements item, ColorScheme scheme) {
+  Widget _buildExercise(BuildContext context, ExerciseAchievements item, ColorScheme scheme) {
     final hasMedals = item.unlocked.isNotEmpty;
 
     // La medalla conseguida se marca con el borde amarillo de lo destacado; las demás, con el de la chapa
     return ChromeCard(
       radius: 12,
       margin: const EdgeInsets.only(bottom: 8),
-      borderColor: hasMedals ? AppColors.spot.withValues(alpha: 0.45) : null,
+      borderColor: hasMedals ? context.palette.accent.withValues(alpha: 0.45) : null,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         child: Column(

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/rest_timer.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_palette.dart';
 import 'chrome_card.dart';
 
 // Los ajustes del descanso, arriba del entrenamiento: si está activado y cuánto dura en general.
@@ -128,7 +128,7 @@ class RestTimerPanel extends StatelessWidget {
               Icon(
                 Icons.circle,
                 size: 8,
-                color: paused ? scheme.onSurfaceVariant : AppColors.spot,
+                color: paused ? scheme.onSurfaceVariant : context.palette.accent,
               ),
               const SizedBox(width: 6),
               Text(
@@ -238,6 +238,7 @@ class RestTimerPanel extends StatelessWidget {
   // Se ha acabado el tiempo
   Widget _finished(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final palette = context.palette;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -247,11 +248,11 @@ class RestTimerPanel extends StatelessWidget {
           children: [
             Container(
               padding: const EdgeInsets.all(6),
-              decoration: const BoxDecoration(
-                color: AppColors.spot,
+              decoration: BoxDecoration(
+                color: palette.accent,
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.check, size: 18, color: AppColors.onSpot),
+              child: Icon(Icons.check, size: 18, color: palette.onAccent),
             ),
             const SizedBox(width: 10),
             Flexible(
@@ -275,8 +276,8 @@ class RestTimerPanel extends StatelessWidget {
           children: [
             FilledButton(
               style: FilledButton.styleFrom(
-                backgroundColor: AppColors.spot,
-                foregroundColor: AppColors.onSpot,
+                backgroundColor: palette.accent,
+                foregroundColor: palette.onAccent,
               ),
               onPressed: timer.reset,
               child: Text('Otra vez ${formatRest(timer.duration)}'),
@@ -303,15 +304,18 @@ class _RestTickBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // La escala va siempre sobre una pastilla oscura, como la barra del entreno minimizado
+    final palette = context.palette;
+    final darkPalette = palette.brightness == Brightness.dark ? palette : palette.oppositeBrightness;
     return ExcludeSemantics(
       child: Container(
         height: 36,
         width: double.infinity,
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          color: AppColors.darkSurface,
+          color: darkPalette.surface,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppColors.darkBorder),
+          border: Border.all(color: darkPalette.border),
         ),
         child: CustomPaint(
           key: const ValueKey('rest_timer_tick_bar'),
@@ -319,6 +323,8 @@ class _RestTickBar extends StatelessWidget {
             progress: progress,
             paused: paused,
             showGlow: !disableAnimations && !paused,
+            activeColor: darkPalette.accent,
+            inactiveColor: darkPalette.inkMuted.withValues(alpha: 0.28),
           ),
         ),
       ),
@@ -331,11 +337,15 @@ class _RestTickPainter extends CustomPainter {
   final double progress;
   final bool paused;
   final bool showGlow;
+  final Color activeColor;
+  final Color inactiveColor;
 
   const _RestTickPainter({
     required this.progress,
     required this.paused,
     required this.showGlow,
+    required this.activeColor,
+    required this.inactiveColor,
   });
 
   @override
@@ -345,8 +355,7 @@ class _RestTickPainter extends CustomPainter {
     final activeCount = (progress * _tickCount).ceil().clamp(0, _tickCount);
     final step = size.width / (_tickCount - 1);
     final centerY = size.height / 2;
-    final activeColor = paused ? AppColors.spot.withValues(alpha: 0.65) : AppColors.spot;
-    final inactiveColor = AppColors.darkInkMuted.withValues(alpha: 0.28);
+    final active = paused ? activeColor.withValues(alpha: 0.65) : activeColor;
 
     final paint = Paint()
       ..strokeCap = StrokeCap.round
@@ -367,14 +376,14 @@ class _RestTickPainter extends CustomPainter {
 
       if (isCurrent && showGlow) {
         final glowPaint = Paint()
-          ..color = AppColors.spot.withValues(alpha: 0.35)
+          ..color = activeColor.withValues(alpha: 0.35)
           ..strokeCap = StrokeCap.round
           ..strokeWidth = 7.0;
         canvas.drawLine(Offset(x, top), Offset(x, bottom), glowPaint);
       }
 
       paint
-        ..color = isActive ? activeColor : inactiveColor
+        ..color = isActive ? active : inactiveColor
         ..strokeWidth = isCurrent ? 3.2 : (isMajor ? 2.8 : 2.2);
       canvas.drawLine(Offset(x, top), Offset(x, bottom), paint);
     }
@@ -384,7 +393,9 @@ class _RestTickPainter extends CustomPainter {
   bool shouldRepaint(_RestTickPainter oldDelegate) =>
       oldDelegate.progress != progress ||
       oldDelegate.paused != paused ||
-      oldDelegate.showGlow != showGlow;
+      oldDelegate.showGlow != showGlow ||
+      oldDelegate.activeColor != activeColor ||
+      oldDelegate.inactiveColor != inactiveColor;
 }
 
 // Diálogo para escribir un tiempo propio. Tiene sus propios campos de texto, por eso es un StatefulWidget aparte

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../theme/app_colors.dart';
+import '../theme/app_palette.dart';
 
 // El fondo de pantalla de Spotter: en oscuro, un resplandor radial blanco muy suave arriba a la
 // izquierda sobre el negro; en claro, un degradado vertical de blanco azulado a gris.
@@ -9,32 +9,65 @@ class ChromeGlow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
+    final palette = context.palette;
 
-    if (!dark) {
-      return const DecoratedBox(
+    // Cromo en claro: el degradado vertical de siempre, de blanco azulado a gris
+    if (palette.backdrop == BackdropStyle.vertical) {
+      return DecoratedBox(
         decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [AppColors.screenLightTop, AppColors.screenLightBottom],
+            colors: [palette.backdropTop!, palette.backdropBottom!],
           ),
         ),
-        child: SizedBox.expand(),
+        child: const SizedBox.expand(),
       );
     }
 
-    // El resplandor cae fuera de la esquina para que solo se vea el borde del halo
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: RadialGradient(
-          center: const Alignment(-0.9, -1.05),
-          radius: 1.15,
-          colors: [AppColors.screenGlow, AppColors.screenGlow.withValues(alpha: 0)],
-          stops: const [0, 1],
+    // Cromo en oscuro: un solo resplandor radial blanco muy suave arriba a la izquierda
+    if (palette.backdrop == BackdropStyle.singleGlow) {
+      // El resplandor cae fuera de la esquina para que solo se vea el borde del halo
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: RadialGradient(
+            center: const Alignment(-0.9, -1.05),
+            radius: 1.15,
+            colors: [palette.glow1, palette.glow1.withValues(alpha: 0)],
+            stops: const [0, 1],
+          ),
         ),
-      ),
-      child: const SizedBox.expand(),
+        child: const SizedBox.expand(),
+      );
+    }
+
+    // Temas nuevos: dos resplandores radiales, arriba a la izquierda y abajo a la derecha, sobre el fondo
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: RadialGradient(
+              center: const Alignment(-0.76, -1.0),
+              radius: 1.2,
+              colors: [palette.glow1, palette.glow1.withValues(alpha: 0)],
+              stops: const [0, 0.62],
+            ),
+          ),
+          child: const SizedBox.expand(),
+        ),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: RadialGradient(
+              center: const Alignment(1.0, 1.0),
+              radius: 1.0,
+              colors: [palette.glow2, palette.glow2.withValues(alpha: 0)],
+              stops: const [0, 0.65],
+            ),
+          ),
+          child: const SizedBox.expand(),
+        ),
+      ],
     );
   }
 }
@@ -95,12 +128,10 @@ class ChromeHairline extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-
     return Container(
       height: 1,
       margin: EdgeInsets.only(left: indent, right: endIndent),
-      color: dark ? AppColors.hairlineDark : AppColors.hairlineLight,
+      color: context.palette.border,
     );
   }
 }

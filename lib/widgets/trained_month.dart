@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import '../models/workout.dart';
 import 'chrome_card.dart';
 import 'plan_week_strip.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_palette.dart';
 
 const _monthNames = [
   'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
@@ -228,6 +228,7 @@ class TrainedMonth extends StatelessWidget {
 
   Widget _cell(BuildContext context, DateTime date) {
     final scheme = Theme.of(context).colorScheme;
+    final accent = context.palette.accent;
     final inMonth = date.month == month.month;
 
     if (!inMonth) {
@@ -248,19 +249,19 @@ class TrainedMonth extends StatelessWidget {
     final Color fill;
     final List<BoxShadow> glow;
     if (isToday) {
-      // Hoy: el amarillo Spotter entero con su anillo de luz alrededor
-      fill = AppColors.spot;
+      // Hoy: el acento entero con su anillo de luz alrededor
+      fill = accent;
       glow = [
-        BoxShadow(color: AppColors.spot.withValues(alpha: 0.55), blurRadius: 12, spreadRadius: 0.5),
+        BoxShadow(color: accent.withValues(alpha: 0.55), blurRadius: 12, spreadRadius: 0.5),
       ];
     } else if (trained && ofDay.isNotEmpty) {
-      fill = AppColors.spot.withValues(alpha: 0.24);
-      glow = [BoxShadow(color: AppColors.spot.withValues(alpha: 0.30), blurRadius: 8)];
+      fill = accent.withValues(alpha: 0.24);
+      glow = [BoxShadow(color: accent.withValues(alpha: 0.30), blurRadius: 8)];
     } else if (trained) {
-      fill = AppColors.spot.withValues(alpha: 0.14);
-      glow = [BoxShadow(color: AppColors.spot.withValues(alpha: 0.18), blurRadius: 6)];
+      fill = accent.withValues(alpha: 0.14);
+      glow = [BoxShadow(color: accent.withValues(alpha: 0.18), blurRadius: 6)];
     } else if (planned) {
-      fill = AppColors.spot.withValues(alpha: 0.07);
+      fill = accent.withValues(alpha: 0.07);
       glow = const [];
     } else {
       fill = scheme.surfaceContainerHighest.withValues(alpha: 0.4);
@@ -269,7 +270,7 @@ class TrainedMonth extends StatelessWidget {
 
     // En la celda brillante va tinta oscura; sobre los tintes, el primario del tema (amarillo en oscuro,
     // dorado oscuro en claro) se lee bien en los dos
-    final textColor = isToday ? AppColors.onSpot : (trained ? scheme.primary : null);
+    final textColor = isToday ? context.palette.onAccent : (trained ? scheme.primary : null);
     final states = [if (isToday) 'hoy', if (trained) 'entrenado', if (ofDay.isNotEmpty && !trained) 'planificado'];
 
     return Semantics(
@@ -323,6 +324,7 @@ class TrainedMonth extends StatelessWidget {
 
   Widget _legend(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final accent = context.palette.accent;
 
     Widget item(String label, Widget mark) => Row(
           mainAxisSize: MainAxisSize.min,
@@ -340,7 +342,7 @@ class TrainedMonth extends StatelessWidget {
       spacing: 16,
       runSpacing: 4,
       children: [
-        item('Entrenado', box(fill: AppColors.spot.withValues(alpha: 0.14), border: AppColors.spot)),
+        item('Entrenado', box(fill: accent.withValues(alpha: 0.14), border: accent)),
         item('Planificado', box(border: scheme.onSurfaceVariant)),
         item('Hoy', box(fill: scheme.primary)),
       ],

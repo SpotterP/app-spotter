@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../theme/app_colors.dart';
+import '../theme/app_palette.dart';
 
 enum MedalTier { bronze, silver, gold, platinum, emerald }
 
@@ -28,7 +28,7 @@ class _MedalPalette {
   });
 }
 
-_MedalPalette _paletteFor(MedalTier tier, {required bool isDark}) {
+_MedalPalette _paletteFor(MedalTier tier, {required bool isDark, required AppPalette palette}) {
   switch (tier) {
     case MedalTier.bronze:
       return _MedalPalette(
@@ -53,12 +53,12 @@ _MedalPalette _paletteFor(MedalTier tier, {required bool isDark}) {
     case MedalTier.gold:
       return _MedalPalette(
         bevelLight: const Color(0xFFFFF3A6),
-        bevelMid: AppColors.spot,
+        bevelMid: palette.accent,
         bevelDark: const Color(0xFFA87D00),
         faceTop: const Color(0xFFFFDD45),
         faceBottom: const Color(0xFFC99700),
         rimStroke: isDark ? const Color(0xFF6E5200) : const Color(0xFF7A5B00),
-        glyphColor: AppColors.onSpot,
+        glyphColor: palette.onAccent,
       );
     case MedalTier.platinum:
       return _MedalPalette(
@@ -73,7 +73,7 @@ _MedalPalette _paletteFor(MedalTier tier, {required bool isDark}) {
     case MedalTier.emerald:
       return _MedalPalette(
         bevelLight: const Color(0xFFB5F9E0),
-        bevelMid: AppColors.darkSuccess,
+        bevelMid: AppPalette.ofTheme(palette.theme, Brightness.dark).success,
         bevelDark: const Color(0xFF0B6854),
         faceTop: const Color(0xFF56E2C3),
         faceBottom: const Color(0xFF0E7D65),
@@ -146,11 +146,10 @@ class MedalBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final palette = _paletteFor(tier, isDark: isDark);
+    final appPalette = context.palette;
+    final palette = _paletteFor(tier, isDark: isDark, palette: appPalette);
     final glyph = icon ?? (locked ? Icons.lock_outline : Icons.emoji_events_rounded);
-    final glyphColor = locked
-        ? (isDark ? AppColors.darkInkMuted : AppColors.lightInkMuted)
-        : palette.glyphColor;
+    final glyphColor = locked ? appPalette.inkMuted : palette.glyphColor;
     final verticalOffset = shape == MedalShape.shield ? -size * 0.04 : 0.0;
 
     final badge = SizedBox(
@@ -166,6 +165,7 @@ class MedalBadge extends StatelessWidget {
               shape: shape,
               locked: locked,
               isDark: isDark,
+              appPalette: appPalette,
             ),
           ),
           Transform.translate(
@@ -193,12 +193,14 @@ class _MedalBadgePainter extends CustomPainter {
   final MedalShape shape;
   final bool locked;
   final bool isDark;
+  final AppPalette appPalette;
 
   const _MedalBadgePainter({
     required this.palette,
     required this.shape,
     required this.locked,
     required this.isDark,
+    required this.appPalette,
   });
 
   Path _buildPath(Size size, {double inset = 0}) {
@@ -251,9 +253,9 @@ class _MedalBadgePainter extends CustomPainter {
     final innerPath = _buildPath(size, inset: size.shortestSide * 0.16);
 
     if (locked) {
-      final fill = isDark ? AppColors.darkSurfaceRaised : AppColors.lightSurfaceRaised;
-      final innerFill = isDark ? AppColors.darkSurface : AppColors.lightSurface;
-      final border = isDark ? AppColors.darkBorderStrong : AppColors.lightBorderStrong;
+      final fill = appPalette.surfaceRaised;
+      final innerFill = appPalette.surface;
+      final border = appPalette.borderStrong;
 
       canvas.drawPath(outerPath, Paint()..color = fill);
       canvas.drawPath(

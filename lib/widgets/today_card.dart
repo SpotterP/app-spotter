@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/workout.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
 import 'chrome_card.dart';
 import 'chrome_scaffold.dart';
@@ -22,6 +22,7 @@ class TodayCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final w = workout;
+    final accent = context.palette.accent;
 
     return _Entrance(
       child: Container(
@@ -30,12 +31,12 @@ class TodayCard extends StatelessWidget {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(20),
           boxShadow: [
-            BoxShadow(color: AppColors.spot.withValues(alpha: 0.16), blurRadius: 20, spreadRadius: -4),
+            BoxShadow(color: accent.withValues(alpha: 0.16), blurRadius: 20, spreadRadius: -4),
           ],
         ),
         // La chapa Cromo, con el borde amarillo: es la tarjeta de hoy
         child: ChromeCard(
-          borderColor: AppColors.spot.withValues(alpha: 0.55),
+          borderColor: accent.withValues(alpha: 0.55),
           borderWidth: 1.2,
           child: Padding(
             padding: const EdgeInsets.all(18),

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/usage_tracker.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_palette.dart';
 import '../widgets/chrome_scaffold.dart';
 import '../widgets/training_bar.dart';
 import 'meals_screen.dart';
@@ -204,7 +204,6 @@ class _MetalNavBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final dark = Theme.of(context).brightness == Brightness.dark;
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
     final duration = disableAnimations ? Duration.zero : const Duration(milliseconds: 220);
 
@@ -232,13 +231,7 @@ class _MetalNavBar extends StatelessWidget {
                 borderRadius: BorderRadius.circular(999),
                 border: Border.all(color: scheme.outlineVariant),
                 // La sombra suave de las chapas, para que la píldora flote sobre el contenido
-                boxShadow: [
-                  BoxShadow(
-                    color: dark ? AppColors.chromeShadow : AppColors.chromeLightShadow,
-                    blurRadius: dark ? 18 : 14,
-                    offset: const Offset(0, 6),
-                  ),
-                ],
+                boxShadow: context.palette.cardShadows,
               ),
               child: Padding(
                 padding: const EdgeInsets.all(6),

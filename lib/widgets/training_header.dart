@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../models/workout.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
 import '../utils/initials.dart';
 
@@ -45,7 +45,7 @@ class TrainingHeader extends StatelessWidget {
           padding: const EdgeInsets.all(2),
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            border: Border.all(color: Theme.of(context).brightness == Brightness.dark ? AppColors.chromeEdge : AppColors.chromeLightEdge),
+            border: Border.all(color: context.palette.cardEdge),
           ),
           child: CircleAvatar(
             radius: 19,

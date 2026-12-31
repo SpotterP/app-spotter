@@ -9,7 +9,7 @@ import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
 import '../services/usage_tracker.dart';
 import '../services/workout_service.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_palette.dart';
 import '../widgets/chrome_card.dart';
 import '../widgets/chrome_scaffold.dart';
 import '../utils/supersets.dart';
@@ -196,7 +196,7 @@ class _RoutineEditScreenState extends State<RoutineEditScreen> {
                 // ignore: deprecated_member_use
                 onReorder: _reorder,
                 children: [
-                  for (var i = 0; i < rows.length; i++) _buildRow(rows[i], i),
+                  for (var i = 0; i < rows.length; i++) _buildRow(context, rows[i], i),
                 ],
               ),
               const SizedBox(height: 8),
@@ -255,15 +255,16 @@ class _RoutineEditScreenState extends State<RoutineEditScreen> {
 
   // Un ejercicio de la rutina: asa para arrastrar, nombre, botón de quitar y series y repeticiones.
   // La key tiene que ser única para que Flutter sepa qué ejercicio se ha movido
-  Widget _buildRow(WorkoutExercise row, int index) {
+  Widget _buildRow(BuildContext context, WorkoutExercise row, int index) {
     final links = supersetLinks([for (final r in _loading ? _fakeRows : _rows) r.supersetGroup]);
     final linked = links[index];
+    final accent = context.palette.accent;
 
     return ChromeCard(
       key: ValueKey(row.exercise.id),
-      // Los ejercicios de una superserie van con el tinte amarillo de la chapa
-      tint: row.supersetGroup != null ? AppColors.spot.withValues(alpha: 0.06) : null,
-      borderColor: row.supersetGroup != null ? AppColors.spot.withValues(alpha: 0.45) : null,
+      // Los ejercicios de una superserie van con el tinte del acento de la chapa
+      tint: row.supersetGroup != null ? accent.withValues(alpha: 0.06) : null,
+      borderColor: row.supersetGroup != null ? accent.withValues(alpha: 0.45) : null,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
         child: Column(

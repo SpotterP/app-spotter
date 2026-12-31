@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/progress.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_palette.dart';
 import '../utils/streak_pet.dart';
 import 'health_buffer_bar.dart';
 import 'mascot_art.dart';
@@ -194,8 +194,7 @@ class _StreakFlameStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final flame = dark ? AppColors.darkFigureIntensity[3] : AppColors.lightFigureIntensity[3];
+    final flame = context.palette.figureIntensity[3];
     final muted = scheme.onSurfaceVariant.withValues(alpha: 0.35);
     final lit = weeks.clamp(0, 7);
     final reduced = MediaQuery.disableAnimationsOf(context);

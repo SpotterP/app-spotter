@@ -7,7 +7,7 @@ import '../models/readiness.dart';
 import '../providers/auth_provider.dart';
 import '../services/health_sync_service.dart';
 import '../services/readiness_service.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_palette.dart';
 import '../utils/meal_math.dart';
 import 'tick_ring_gauge.dart';
 import 'chrome_card.dart';
@@ -186,11 +186,11 @@ class _ReadinessCardState extends State<ReadinessCard> {
   }
 
   Color _levelColor(BuildContext context, String? level) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
+    final palette = context.palette;
     return switch (level) {
-      'GREEN' => dark ? AppColors.darkSuccess : AppColors.lightSuccess,
-      'RED' => dark ? AppColors.darkDanger : AppColors.lightDanger,
-      'YELLOW' => AppColors.spot,
+      'GREEN' => palette.success,
+      'RED' => palette.danger,
+      'YELLOW' => palette.accent,
       _ => Theme.of(context).colorScheme.onSurfaceVariant,
     };
   }

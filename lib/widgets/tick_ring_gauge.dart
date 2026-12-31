@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../theme/app_colors.dart';
+import '../theme/app_palette.dart';
 
 // Limita el progreso al rango 0..1 y trata NaN o infinitos de forma segura.
 double clampRingValue(double value) {
@@ -47,10 +47,10 @@ class TickRingGauge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final dark = theme.brightness == Brightness.dark;
+    final palette = context.palette;
     final clamped = clampRingValue(value);
-    final activeColor = progressColor ?? AppColors.spot;
-    final baseTrackColor = trackColor ?? (dark ? AppColors.darkBorder : AppColors.lightBorder);
+    final activeColor = progressColor ?? palette.accent;
+    final baseTrackColor = trackColor ?? palette.border;
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
 
     final defaultValueSize = (size * 0.19).clamp(11.0, 34.0);
