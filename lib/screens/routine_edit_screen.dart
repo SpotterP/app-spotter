@@ -262,7 +262,8 @@ class _RoutineEditScreenState extends State<RoutineEditScreen> {
     return ChromeCard(
       key: ValueKey(row.exercise.id),
       // Los ejercicios de una superserie van con el tinte amarillo de la chapa
-      tint: row.supersetGroup != null ? AppColors.spot.withValues(alpha: 0.10) : null,
+      tint: row.supersetGroup != null ? AppColors.spot.withValues(alpha: 0.06) : null,
+      borderColor: row.supersetGroup != null ? AppColors.spot.withValues(alpha: 0.45) : null,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
         child: Column(

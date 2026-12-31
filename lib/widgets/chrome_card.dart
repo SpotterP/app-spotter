@@ -17,6 +17,8 @@ class ChromeCard extends StatelessWidget {
   final Color? tint;
   // Si se pasa, la tarjeta se puede pulsar y se hunde al tocarla
   final VoidCallback? onTap;
+  // El borde, cuando la tarjeta es lo destacado de la pantalla (el ejercicio que toca, un récord): amarillo
+  final Color? borderColor;
   // Igual que en Card: el degradado se recorta siempre con el radio, esto solo decide si además
   // se recorta el contenido (una foto, un InkWell)
   final Clip? clipBehavior;
@@ -28,6 +30,7 @@ class ChromeCard extends StatelessWidget {
     this.radius = 20,
     this.tint,
     this.onTap,
+    this.borderColor,
     this.clipBehavior,
   });
 
@@ -60,7 +63,7 @@ class ChromeCard extends StatelessWidget {
         decoration: BoxDecoration(
           borderRadius: borderRadius,
           gradient: gradient,
-          border: Border.all(color: dark ? AppColors.chromeEdge : AppColors.chromeLightEdge),
+          border: Border.all(color: borderColor ?? (dark ? AppColors.chromeEdge : AppColors.chromeLightEdge)),
         ),
         // El bisel va encima de todo, debajo del contenido: 1px claro arriba y oscuro abajo
         child: CustomPaint(
