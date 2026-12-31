@@ -7,6 +7,7 @@ import '../services/usage_tracker.dart';
 import '../utils/calorie_goal.dart';
 import '../utils/weekly_goal.dart';
 import '../utils/weight_input.dart';
+import '../widgets/chrome_scaffold.dart';
 
 // Pantalla para editar el nombre y el email del usuario (PUT /users/me).
 // Los campos salen con los datos de ahora. Si no se cambia nada, se vuelve atrás sin llamar a la API.
@@ -102,7 +103,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return ChromeScaffold(
       appBar: AppBar(title: const Text('Editar perfil')),
       body: SafeArea(
         child: SingleChildScrollView(

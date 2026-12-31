@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_theme.dart';
+import 'chrome_card.dart';
 import 'odometer_text.dart';
 import 'tactile_press.dart';
 
@@ -40,17 +42,19 @@ class _Stat extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final valueText = value?.toString();
 
+    // La chapa Cromo con el toque de dev: la etiqueta en MAYÚSCULAS arriba y la cifra en Spotter
+    // Display, que es la jerarquía del diseño
     return TactilePress(
-      borderRadius: BorderRadius.circular(12),
-      child: Card(
-        margin: EdgeInsets.zero,
+      borderRadius: BorderRadius.circular(16),
+      child: ChromeCard(
+        radius: 16,
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(label, style: TextStyle(fontSize: 11, letterSpacing: 0.5, color: scheme.onSurfaceVariant)),
-              const SizedBox(height: 6),
+              Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTheme.label(context, size: 9)),
+              const SizedBox(height: 5),
               // Con texto del sistema agrandado en pantallas estrechas la fila puede
               // pasar del ancho de la ficha; FittedBox la escala hacia abajo en vez de
               // desbordar, manteniendo el aspecto exacto cuando cabe.
@@ -62,11 +66,11 @@ class _Stat extends StatelessWidget {
                   textBaseline: TextBaseline.alphabetic,
                   children: [
                     valueText != null
-                        ? OdometerText(value: valueText, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold))
-                        : const Text('—', style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),
+                        ? OdometerText(value: valueText, style: AppTheme.figure(context, size: 24))
+                        : Text('—', style: AppTheme.figure(context, size: 24)),
                     if (unit != null && value != null) ...[
                       const SizedBox(width: 3),
-                      Text(unit!, style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
+                      Text(unit!, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: scheme.onSurfaceVariant)),
                     ],
                   ],
                 ),
