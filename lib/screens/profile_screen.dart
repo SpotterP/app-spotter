@@ -13,7 +13,6 @@ import '../services/friend_service.dart';
 import '../services/progress_service.dart';
 import '../services/reminder_service.dart';
 import '../services/health_sync_service.dart';
-import '../services/strava_service.dart';
 import '../services/spotify_sign_in_service.dart';
 import '../services/workout_service.dart';
 import '../utils/avatar_image.dart';
@@ -23,7 +22,6 @@ import '../widgets/profile_stats.dart';
 import '../widgets/reminder_card.dart';
 import '../widgets/health_card.dart';
 import '../widgets/music_card.dart';
-import '../widgets/strava_card.dart';
 import '../widgets/theme_mode_picker.dart';
 import '../widgets/visual_theme_picker.dart';
 import 'change_password_screen.dart';
@@ -49,8 +47,6 @@ class ProfileScreen extends StatefulWidget {
   final FileSharer? shareFile;
   // Cómo se elige el archivo a importar. Por defecto, el selector de archivos del móvil; los tests ponen el suyo
   final ImportPicker? pickImport;
-  // Cómo se abre Strava al conectar la cuenta. Por defecto, el navegador del móvil; los tests ponen el suyo
-  final StravaBrowser? stravaBrowser;
   // Cómo se abre Spotify al conectar la cuenta de música. Por defecto, el navegador del móvil; los tests ponen el suyo
   final SpotifyBrowser? musicBrowser;
   // El servicio de Health Connect / Apple Salud. Por defecto, el real; los tests ponen uno falso
@@ -60,7 +56,7 @@ class ProfileScreen extends StatefulWidget {
   // o comidas apuntadas en otras pestañas): al cambiar se piden otra vez las cifras
   final int reload;
 
-  const ProfileScreen({super.key, this.reload = 0, this.pickAvatar, this.reminders, this.shareFile, this.pickImport, this.stravaBrowser, this.musicBrowser, this.healthService});
+  const ProfileScreen({super.key, this.reload = 0, this.pickAvatar, this.reminders, this.shareFile, this.pickImport, this.musicBrowser, this.healthService});
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -435,10 +431,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
           ),
           const SizedBox(height: 20),
-          // Las conexiones: Strava manda los entrenos desde el servidor; la app de salud los envía desde el móvil
+          // Las conexiones externas: app de salud del móvil y cuenta de música (Spotify)
           _sectionTitle('CONEXIONES'),
-          StravaCard(browser: widget.stravaBrowser),
-          const SizedBox(height: 12),
           HealthCard(service: widget.healthService),
           const SizedBox(height: 12),
           // La cuenta de música (Spotify) y la playlist del entreno
