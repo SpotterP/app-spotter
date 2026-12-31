@@ -14,6 +14,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'set_helpers.dart';
+import 'session_detail_rows.dart';
 
 // Los récords personales: el modelo, la insignia en el detalle del entrenamiento y el aviso al terminar.
 // El servidor dice qué series son récord con `isRecord`; la app no calcula nada.
@@ -47,6 +48,7 @@ void main() {
     testWidgets('la serie récord lleva la insignia y las demás no', (tester) async {
       await tester.pumpWidget(detail(TrainingSession.fromJson(sessionJson([false, true, false]))));
 
+      await openExerciseRows(tester);
       expect(find.text('Récord'), findsOneWidget);
       expect(find.byIcon(Icons.emoji_events), findsOneWidget);
     });
@@ -118,6 +120,8 @@ void main() {
       await tickSet(tester, weight: '60');
 
       await tester.tap(find.text('Finalizar'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Ver el resumen'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Guardar entreno'));
       await tester.pumpAndSettle();

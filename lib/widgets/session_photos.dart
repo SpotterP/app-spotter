@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -12,6 +10,8 @@ import '../services/session_photo_service.dart';
 import '../utils/camera_permission.dart';
 
 import 'chrome_card.dart';
+import 'kit/kit.dart';
+
 // Las fotos de un entrenamiento, dentro de su detalle: añadir, elegir quién las ve y borrar
 class SessionPhotos extends StatefulWidget {
   final String sessionId;
@@ -199,8 +199,7 @@ class _SessionPhotosState extends State<SessionPhotos> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('Fotos', style: TextStyle(fontWeight: FontWeight.bold)),
-        const SizedBox(height: 8),
+        const SectionTitle('Fotos'),
         if (photos != null && photos.isNotEmpty)
           Wrap(spacing: 8, runSpacing: 8, children: [for (final photo in photos) _tile(photo)]),
         if (_error != null)
@@ -209,10 +208,8 @@ class _SessionPhotosState extends State<SessionPhotos> {
             child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
           ),
         if (_busy) const LinearProgressIndicator(),
-        OutlinedButton.icon(
-            onPressed: _busy ? null : _add,
-            icon: const Icon(Icons.add_a_photo_outlined),
-            label: const Text('Añadir foto')),
+        const SizedBox(height: 8),
+        MetalButton(label: 'Añadir foto', icon: Icons.add_a_photo_outlined, onPressed: _busy ? null : _add),
       ],
     );
   }

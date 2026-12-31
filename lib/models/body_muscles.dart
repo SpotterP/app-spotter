@@ -43,3 +43,39 @@ Map<String, int> muscleLevels(Map<String, int> levelByCategory) {
   final normalized = {for (final entry in levelByCategory.entries) entry.key.toUpperCase(): entry.value};
   return {for (final m in bodyMuscles.values) m.id: normalized[m.category] ?? 0};
 }
+
+// Los músculos como los llama el catálogo de ejercicios, en inglés: su nombre en español y los de la figura
+const _catalogMuscles = {
+  'abductors': ('Abductores', ['GLUTES']),
+  'abs': ('Abdominales', ['ABS']),
+  'adductors': ('Aductores', ['ADDUCTORS']),
+  'biceps': ('Bíceps', ['BICEPS']),
+  'calves': ('Gemelos', ['CALVES', 'SOLEUS']),
+  'delts': ('Hombros', ['FRONT_DELTS', 'SIDE_DELTS', 'REAR_DELTS']),
+  'forearms': ('Antebrazos', ['FOREARMS']),
+  'glutes': ('Glúteos', ['GLUTES']),
+  'hamstrings': ('Isquios', ['HAMSTRINGS']),
+  'lats': ('Dorsales', ['LATS']),
+  'levator-scapulae': ('Cuello', ['TRAPS']),
+  'pectorals': ('Pecho', ['UPPER_CHEST', 'LOWER_CHEST']),
+  'quads': ('Cuádriceps', ['QUADS']),
+  'serratus-anterior': ('Serrato', ['SERRATUS']),
+  'spine': ('Lumbares', ['LOWER_BACK']),
+  'traps': ('Trapecio', ['TRAPS']),
+  'triceps': ('Tríceps', ['TRICEPS']),
+  'upper-back': ('Espalda alta', ['UPPER_BACK']),
+};
+
+// Los músculos de la figura que corresponden a lo que dice el ejercicio: un nombre del catálogo,
+// o el nombre en español de la figura. Vacío si no se reconoce
+List<String> figureMuscles(String? muscle) {
+  final text = muscle?.trim().toLowerCase();
+  if (text == null || text.isEmpty) return const [];
+  return _catalogMuscles[text]?.$2 ?? [for (final m in bodyMuscles.values) if (m.name.toLowerCase() == text) m.id];
+}
+
+// El músculo de un ejercicio en español. Si el catálogo no lo conoce, tal como llega; null si no hay
+String? muscleName(String? muscle) {
+  final text = muscle?.trim() ?? '';
+  return text.isEmpty ? null : _catalogMuscles[text.toLowerCase()]?.$1 ?? text;
+}
