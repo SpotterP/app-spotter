@@ -71,6 +71,8 @@ Future<String> stravaClosed(String url, String scheme) async {
   throw PlatformException(code: 'CANCELED');
 }
 
+Finder stravaSwitch() => find.descendant(of: find.byType(StravaCard), matching: find.byType(Switch));
+
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -207,28 +209,28 @@ void main() {
       final api = FakeStravaApi();
       await openCard(tester, api);
 
-      expect(find.text('Conectar con Strava'), findsOneWidget);
+      expect(tester.widget<Switch>(stravaSwitch()).value, isFalse);
 
-      await tester.tap(find.text('Conectar con Strava'));
+      await tester.tap(stravaSwitch());
       await tester.pumpAndSettle();
 
       // Manda el código a la API y enseña el estado conectado con el atleta
       expect(calls, contains('POST /users/me/strava'));
       expect(bodies.last, {'code': 'codigo-marta'});
       expect(find.text('Conectado como Marta Robles'), findsOneWidget);
-      expect(find.text('Desconectar'), findsOneWidget);
-      expect(find.text('Conectar con Strava'), findsNothing);
+      expect(tester.widget<Switch>(stravaSwitch()).value, isTrue);
+      expect(tester.widget<Switch>(stravaSwitch()).value, isTrue);
     });
 
     testWidgets('cancelar el permiso: vuelve a Spotter y sigue sin conectar, sin error', (tester) async {
       final api = FakeStravaApi();
       await openCard(tester, api, browser: stravaDenies);
 
-      await tester.tap(find.text('Conectar con Strava'));
+      await tester.tap(stravaSwitch());
       await tester.pumpAndSettle();
 
       expect(calls, isNot(contains('POST /users/me/strava')));
-      expect(find.text('Conectar con Strava'), findsOneWidget);
+      expect(tester.widget<Switch>(stravaSwitch()).value, isFalse);
       expect(find.textContaining('No se ha podido'), findsNothing);
       expect(find.text('Reintentar'), findsNothing);
     });
@@ -240,7 +242,7 @@ void main() {
       expect(find.text('Conectado como Marta Robles'), findsOneWidget);
 
       // Primero se pulsa y se cancela la confirmación: nada cambia
-      await tester.tap(find.text('Desconectar'));
+      await tester.tap(stravaSwitch());
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsOneWidget);
       await tester.tap(find.widgetWithText(TextButton, 'Cancelar'));
@@ -249,13 +251,13 @@ void main() {
       expect(find.text('Conectado como Marta Robles'), findsOneWidget);
 
       // Ahora se confirma: se llama a DELETE y vuelve a salir sin conectar
-      await tester.tap(find.text('Desconectar'));
+      await tester.tap(stravaSwitch());
       await tester.pumpAndSettle();
       await tester.tap(find.descendant(of: find.byType(AlertDialog), matching: find.text('Desconectar')));
       await tester.pumpAndSettle();
 
       expect(calls, contains('DELETE /users/me/strava'));
-      expect(find.text('Conectar con Strava'), findsOneWidget);
+      expect(tester.widget<Switch>(stravaSwitch()).value, isFalse);
       expect(find.text('Conectado como Marta Robles'), findsNothing);
     });
 
@@ -263,12 +265,12 @@ void main() {
       final api = FakeStravaApi()..connectFailure = ApiException('Strava no responde: inténtalo más tarde', 503);
       await openCard(tester, api);
 
-      await tester.tap(find.text('Conectar con Strava'));
+      await tester.tap(stravaSwitch());
       await tester.pumpAndSettle();
 
       expect(find.text('Strava no responde: inténtalo más tarde'), findsOneWidget);
       expect(find.text('Reintentar'), findsOneWidget);
-      expect(find.text('Conectar con Strava'), findsNothing);
+      expect(stravaSwitch(), findsNothing);
 
       // Strava vuelve a responder: Reintentar repite la conexión y ya sale conectada
       api.connectFailure = null;
@@ -311,9 +313,9 @@ void main() {
       ));
       await tester.pumpAndSettle();
 
-      expect(find.text('CONEXIONES'), findsOneWidget);
+      expect(find.text('Conexiones'), findsOneWidget);
       expect(find.text('Conectado como Marta Robles'), findsOneWidget);
-      expect(find.text('Desconectar'), findsOneWidget);
+      expect(tester.widget<Switch>(stravaSwitch()).value, isTrue);
     });
   });
 }

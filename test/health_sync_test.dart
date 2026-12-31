@@ -88,6 +88,8 @@ class FakeHealthAdapter implements HealthPlatformAdapter {
 final _start = DateTime(2026, 12, 28, 18, 0);
 final _end = DateTime(2026, 12, 28, 19, 5);
 
+Finder healthSwitch() => find.descendant(of: find.byType(HealthCard), matching: find.byType(Switch));
+
 void main() {
   // En los tests no hay plugin de avisos: se simula uno disponible
   useAvailableRestAlert();
@@ -257,38 +259,38 @@ void main() {
       await pumpCard(tester);
 
       expect(find.text('Health Connect'), findsOneWidget);
-      expect(find.text('Conectar'), findsOneWidget);
+      expect(tester.widget<Switch>(healthSwitch()).value, isFalse);
 
-      await tester.tap(find.text('Conectar'));
+      await tester.tap(healthSwitch());
       await tester.pumpAndSettle();
 
       expect(find.textContaining('Conectado'), findsOneWidget);
-      expect(find.text('Desconectar'), findsOneWidget);
-      expect(find.text('Conectar'), findsNothing);
+      expect(tester.widget<Switch>(healthSwitch()).value, isTrue);
+      expect(tester.widget<Switch>(healthSwitch()).value, isTrue);
     });
 
     testWidgets('permiso denegado: avisa con un mensaje claro, sigue desconectada y Spotter sigue igual', (tester) async {
       adapter.permissionGranted = false;
       await pumpCard(tester);
 
-      await tester.tap(find.text('Conectar'));
+      await tester.tap(healthSwitch());
       await tester.pumpAndSettle();
 
       expect(find.textContaining('No has dado permiso'), findsOneWidget);
       expect(find.textContaining('Spotter sigue funcionando'), findsOneWidget);
-      expect(find.text('Conectar'), findsOneWidget);
-      expect(find.text('Desconectar'), findsNothing);
+      expect(tester.widget<Switch>(healthSwitch()).value, isFalse);
+      expect(tester.widget<Switch>(healthSwitch()).value, isFalse);
     });
 
     testWidgets('desconectar desde la tarjeta: los entrenamientos nuevos ya no se envían', (tester) async {
       final service = await pumpCard(tester, connected: true);
 
-      expect(find.text('Desconectar'), findsOneWidget);
-      await tester.tap(find.text('Desconectar'));
+      expect(tester.widget<Switch>(healthSwitch()).value, isTrue);
+      await tester.tap(healthSwitch());
       await tester.pumpAndSettle();
 
-      expect(find.text('Conectar'), findsOneWidget);
-      expect(find.text('Desconectar'), findsNothing);
+      expect(tester.widget<Switch>(healthSwitch()).value, isFalse);
+      expect(tester.widget<Switch>(healthSwitch()).value, isFalse);
       final result = await tester.runAsync(() => service.syncWorkout(
             sessionId: 'sesion-9',
             title: 'Pierna',
@@ -305,7 +307,7 @@ void main() {
 
       expect(find.textContaining('instalar Health Connect'), findsOneWidget);
       expect(find.textContaining('Google Play'), findsOneWidget);
-      expect(find.text('Conectar'), findsNothing);
+      expect(healthSwitch(), findsNothing);
     });
 
     testWidgets('en iPhone se llama Apple Salud; si no está disponible, lo dice', (tester) async {
@@ -315,7 +317,7 @@ void main() {
 
       expect(find.text('Apple Salud'), findsOneWidget);
       expect(find.textContaining('no está disponible'), findsOneWidget);
-      expect(find.text('Conectar'), findsNothing);
+      expect(healthSwitch(), findsNothing);
 
       // Se restablece aquí y no en addTearDown, que corre cuando Flutter ya lo ha comprobado
       debugDefaultTargetPlatformOverride = null;
@@ -362,10 +364,10 @@ void main() {
       ));
       await tester.pumpAndSettle();
 
-      expect(find.text('CONEXIONES'), findsOneWidget);
+      expect(find.text('Conexiones'), findsOneWidget);
       expect(find.text('Strava'), findsOneWidget);
       expect(find.text('Health Connect'), findsOneWidget);
-      expect(find.text('Conectar'), findsOneWidget);
+      expect(tester.widget<Switch>(healthSwitch()).value, isFalse);
     });
 
     // Una rutina con una sola serie apuntada, lista para finalizar

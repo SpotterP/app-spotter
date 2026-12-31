@@ -1,7 +1,3 @@
-// Este archivo usa widgets de material.dart, que Flutter 3.50 marca como obsoleto (el mismo aviso que
-// tiene el resto de la app). Se silencia aquí para que este widget no sume incidencias nuevas.
-// ignore_for_file: deprecated_member_use
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -9,7 +5,7 @@ import '../models/strava_status.dart';
 import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
 import '../services/strava_service.dart';
-import 'chrome_card.dart';
+import 'profile/connection_row.dart';
 
 // La tarjeta de Strava del Perfil: conectar la cuenta, ver el atleta y desconectar (issue #195).
 // Si algo falla, enseña el error y un botón para reintentarlo.
@@ -150,65 +146,34 @@ class _StravaCardState extends State<StravaCard> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final muted = TextStyle(fontSize: 13, color: scheme.onSurfaceVariant);
     final status = _status;
+    final connected = status?.connected ?? false;
 
-    return ChromeCard(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Strava', style: TextStyle(fontWeight: FontWeight.bold)),
-            const SizedBox(height: 12),
-            if (_loading)
-              Text('Cargando…', style: muted)
-            else if (status != null && status.connected)
-              Row(
-                children: [
-                  Icon(Icons.check_circle, color: scheme.primary),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(status.athleteName == null ? 'Cuenta de Strava conectada' : 'Conectado como ${status.athleteName}'),
-                  ),
-                ],
-              )
-            else if (status != null && !status.configured)
-              Text('La conexión con Strava no está disponible ahora.', style: muted)
-            else if (status != null && _error == null)
-              Text('Envía tus entrenamientos a Strava como actividades de fuerza.', style: muted),
-            // Conectar: solo si no hay un error pendiente, que ya trae su botón Reintentar
-            if (!_loading && status != null && !status.connected && status.configured && _error == null) ...[
-              const SizedBox(height: 12),
-              FilledButton.icon(
-                onPressed: _busy || status.authorizeUrl == null ? null : _connect,
-                icon: const Icon(Icons.link),
-                label: Text(_busy ? 'Conectando…' : 'Conectar con Strava'),
-              ),
-            ],
-            // Desconectar: pide confirmación antes
-            if (!_loading && status != null && status.connected && _error == null) ...[
-              const SizedBox(height: 12),
-              OutlinedButton(
-                onPressed: _busy ? null : _confirmDisconnect,
-                child: Text(_busy ? 'Desconectando…' : 'Desconectar'),
-              ),
-            ],
-            // El error con su botón para volver a intentarlo
-            if (_error != null) ...[
-              const SizedBox(height: 12),
-              Text(_error!, style: TextStyle(color: scheme.error)),
-              const SizedBox(height: 8),
-              OutlinedButton.icon(
-                onPressed: _busy || _retry == null ? null : _retry,
-                icon: const Icon(Icons.refresh),
-                label: const Text('Reintentar'),
-              ),
-            ],
-          ],
-        ),
-      ),
+    final String info;
+    if (_loading) {
+      info = 'Cargando…';
+    } else if (_busy) {
+      info = connected ? 'Desconectando…' : 'Conectando…';
+    } else if (connected) {
+      info = status!.athleteName == null ? 'Cuenta de Strava conectada' : 'Conectado como ${status.athleteName}';
+    } else if (status != null && !status.configured) {
+      info = 'La conexión con Strava no está disponible ahora.';
+    } else {
+      info = 'Envía tus entrenos como actividades de fuerza';
+    }
+
+    // Con un error pendiente no hay interruptor: ya está «Reintentar»
+    final usable = !_loading && _error == null && status != null && (connected || (status.configured && status.authorizeUrl != null));
+
+    return ConnectionRow(
+      icon: Icons.directions_run,
+      title: 'Strava',
+      status: info,
+      connected: usable ? connected : null,
+      onChanged: _busy ? null : (on) => on ? _connect() : _confirmDisconnect(),
+      notice: _error,
+      onRetry: _error == null || _busy ? null : _retry,
+      last: true,
     );
   }
 }
