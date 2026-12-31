@@ -4,6 +4,7 @@ import '../models/body_muscles.dart';
 import '../models/period_muscles.dart';
 import '../models/workout.dart';
 import 'body_figure.dart';
+import 'chrome_card.dart';
 import 'plan_week_strip.dart';
 import 'tactile_press.dart';
 
@@ -63,7 +64,7 @@ class PlanRoutineCard extends StatelessWidget {
         ? 'Sin ejercicios todavía'
         : '${workout.exercises.length} ejercicios · $sets series · ~$mins min';
 
-    return Card(
+    return ChromeCard(
       margin: const EdgeInsets.only(bottom: 12),
       clipBehavior: Clip.antiAlias,
       // Tocar la rutina (fuera de sus botones y de los días) abre su edición directamente
