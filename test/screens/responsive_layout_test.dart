@@ -34,7 +34,7 @@ import '../nav_bar_helpers.dart';
 // verifica que la barra de abajo respeta el SafeArea inferior (indicador de inicio)
 // y que el TrainingBar no la pisa. Además cubre el ajuste de medidas en pantallas
 // con notch (iPhone 14 Pro: 393x852, padding top 59 / bottom 34): barra de abajo
-// compacta (alto total <= 92 pt, sin banda vacía), Entrenar y Plan respetando el
+// compacta (alto total <= 100 pt, sin banda vacía), Entrenar y Plan respetando el
 // inset superior sin un SafeArea que recorte las tarjetas al hacer scroll, y los
 // cinco botones de ánimo de ReadinessCard repartiendo el ancho de la tarjeta.
 
@@ -252,8 +252,8 @@ void main() {
       // inferior (34): los iconos quedan muy por encima del indicador de inicio y el
       // fondo de la pantalla llega hasta el borde inferior, sin banda vacía debajo
       final navRect = navPillRect(tester);
-      expect(navRect.height, 56);
-      expect(844 - navRect.top, lessThanOrEqualTo(92));
+      expect(navRect.height, 66);
+      expect(844 - navRect.top, lessThanOrEqualTo(100));
       expect(navRect.bottom, moreOrLessEquals(844 - 34));
       expect(tester.getRect(find.byType(ChromeGlow).first).bottom, moreOrLessEquals(844));
     });
@@ -286,7 +286,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 
-      // La barra del entreno está visible y justo encima de la barra de navegación
+      // Fuera de Entrenar (que ya tiene "Seguir"), la barra del entreno está visible y justo
+      // encima de la barra de navegación
+      await tester.tap(find.byKey(navSlotKey('plan')));
+      await tester.pumpAndSettle();
       expect(find.byType(TrainingBar), findsOneWidget);
       final barRect = tester.getRect(find.byType(TrainingBar));
       final navRect = tester.getRect(find.byKey(navBarKey));
@@ -327,16 +330,16 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('la barra de abajo es compacta: alto total <= 92 pt y el fondo llega al borde inferior', (tester) async {
+    testWidgets('la barra de abajo es compacta: alto total <= 100 pt y el fondo llega al borde inferior', (tester) async {
       await pumpIphoneHome(tester);
       expect(tester.takeException(), isNull);
 
       final navRect = navPillRect(tester);
       // Píldora compacta de 56 pt: ni los 80 de Material ni los 80+34 con el SafeArea interior
-      expect(navRect.height, 56);
+      expect(navRect.height, 66);
       // Alto total medido desde el borde superior de la píldora hasta el borde de la pantalla
-      expect(852 - navRect.top, lessThanOrEqualTo(92));
-      expect(852 - navRect.top, moreOrLessEquals(56 + 34));
+      expect(852 - navRect.top, lessThanOrEqualTo(100));
+      expect(852 - navRect.top, moreOrLessEquals(66 + 34));
 
       // El contenido de la barra se queda muy por encima del indicador de inicio
       expect(navRect.bottom, lessThanOrEqualTo(852 - 12));

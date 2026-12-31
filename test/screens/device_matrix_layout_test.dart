@@ -6,8 +6,9 @@ import 'package:app_spotter/screens/home_screen.dart';
 import 'package:app_spotter/screens/training_screen.dart';
 import 'package:app_spotter/services/training_draft_store.dart';
 import 'package:app_spotter/theme/app_theme.dart';
+import 'package:app_spotter/widgets/kit/kit.dart';
 import 'package:app_spotter/widgets/chrome_scaffold.dart';
-import 'package:app_spotter/widgets/readiness_card.dart';
+import 'package:app_spotter/widgets/home/mood_card.dart';
 import 'package:app_spotter/widgets/training_header.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -133,10 +134,10 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: 'desborde al abrir $label con texto a ${scale}x');
 
-        // (2) Barra de abajo compacta: 56 pt de chapa (píldora flotante), y flota dejando
+        // (2) Barra de abajo compacta: 66 pt de chapa (píldora flotante), y flota dejando
         // debajo el hueco del indicador de inicio (34 en los iPhone, 12 de mínimo)
         final navRect = navPillRect(tester);
-        expect(navRect.height, 56, reason: 'la barra de abajo no es compacta en $label');
+        expect(navRect.height, 66, reason: 'la barra de abajo no es compacta en $label');
         expect(navRect.bottom, moreOrLessEquals(height - (bottom < 12 ? 12 : bottom)), reason: 'la píldora no respeta el hueco inferior en $label');
 
         // (3) Detrás de la píldora el fondo de la pantalla llega al borde inferior: sin franja
@@ -145,7 +146,7 @@ void main() {
         // (4) En Entrenar, el encabezado y la primera tarjeta no quedan bajo la barra
         // de estado: su borde superior respeta el inset superior del dispositivo
         expect(tester.getRect(find.byType(TrainingHeader)).top, greaterThanOrEqualTo(top), reason: 'el encabezado de Entrenar queda bajo la barra de estado en $label');
-        final firstCard = find.descendant(of: find.byType(TrainingScreen), matching: find.byType(Card)).first;
+        final firstCard = find.descendant(of: find.byType(TrainingScreen), matching: find.byType(MetalSurface)).first;
         expect(tester.getRect(firstCard).top, greaterThanOrEqualTo(top), reason: 'la primera tarjeta de Entrenar queda bajo la barra de estado en $label');
 
         // (5) Los cinco botones de ánimo reparten el ancho de la tarjeta. La
@@ -161,7 +162,7 @@ void main() {
         final moodRects = [
           for (var mood = 1; mood <= 5; mood++) tester.getRect(find.byKey(ValueKey<String>('mood-$mood'))),
         ];
-        final cardRect = tester.getRect(find.byType(ReadinessCard));
+        final cardRect = tester.getRect(find.descendant(of: find.byType(MoodCard), matching: find.byType(MetalSurface)));
 
         // Una sola fila, misma altura en los cinco (>= 48 dp de objetivo de toque)
         for (final r in moodRects) {
@@ -170,8 +171,8 @@ void main() {
           expect(r.width, moreOrLessEquals(moodRects.first.width, epsilon: 0.5), reason: 'los botones de ánimo no reparten el ancho en $label');
         }
         // Del borde interno izquierdo al derecho de la tarjeta: sin hueco muerto
-        expect(moodRects.first.left, moreOrLessEquals(cardRect.left + 16, epsilon: 1.5), reason: 'el primer botón de ánimo no pegue al borde de la tarjeta en $label');
-        expect(moodRects.last.right, moreOrLessEquals(cardRect.right - 16, epsilon: 1.5), reason: 'queda hueco muerto a la derecha de los botones de ánimo en $label');
+        expect(moodRects.first.left, moreOrLessEquals(cardRect.left + 6, epsilon: 1.5), reason: 'el primer botón de ánimo no pegue al borde de la tarjeta en $label');
+        expect(moodRects.last.right, moreOrLessEquals(cardRect.right - 6, epsilon: 1.5), reason: 'queda hueco muerto a la derecha de los botones de ánimo en $label');
 
         // (1) Las otras cuatro pestañas también se dibujan sin desbordes
         for (final icon in [

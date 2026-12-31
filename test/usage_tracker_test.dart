@@ -26,6 +26,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'nav_bar_helpers.dart';
 import 'set_helpers.dart';
+import 'home_helpers.dart';
 
 // Las pantallas, las búsquedas sin resultados y los entrenamientos que se mandan a Matomo, con el paquete de
 // verdad y un servidor falso
@@ -426,7 +427,8 @@ void main() {
 
     testWidgets('minimizar y continuar no apunta nada, y descartar desde la barra sí', (tester) async {
       await open(tester, training());
-      await tap(tester, find.text('Empezar entrenamiento vacío'));
+      await startEmptyWorkout(tester);
+      await tester.pumpAndSettle();
       await tap(tester, find.byTooltip('Minimizar'));
       await tap(tester, find.widgetWithText(FilledButton, 'Volver'));
       await tap(tester, find.byTooltip('Minimizar'));
@@ -442,9 +444,11 @@ void main() {
 
     testWidgets('descartar y empezar otro desde Entrenar apunta las dos cosas', (tester) async {
       await open(tester, training());
-      await tap(tester, find.text('Empezar entrenamiento vacío'));
+      await startEmptyWorkout(tester);
+      await tester.pumpAndSettle();
       await tap(tester, find.byTooltip('Minimizar'));
-      await tap(tester, find.text('Empezar entrenamiento vacío'));
+      await startEmptyWorkout(tester);
+      await tester.pumpAndSettle();
       await tap(tester, find.text('Descartar y empezar otro'));
       await send(tester);
 

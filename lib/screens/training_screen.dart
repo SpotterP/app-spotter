@@ -3,16 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../models/meal.dart';
 import '../models/pending_session.dart';
-import '../models/period_muscles.dart';
 import '../models/progress.dart';
-import '../models/recovery.dart';
+import '../models/training_draft.dart';
 import '../models/workout.dart';
 import '../providers/auth_provider.dart';
 import '../services/home_widget_service.dart';
 import '../services/http_client.dart';
-import '../services/meal_service.dart';
 import '../services/pending_session_store.dart';
 import '../services/pending_session_sync.dart';
 import '../services/progress_service.dart';
@@ -20,11 +17,10 @@ import '../services/training_draft_store.dart';
 import '../services/usage_tracker.dart';
 import '../services/workout_service.dart';
 import '../theme/app_palette.dart';
-import '../theme/app_theme.dart';
 import '../widgets/chrome_card.dart';
 import '../widgets/chrome_scaffold.dart';
-import '../widgets/plan_week_strip.dart';
-import '../widgets/readiness_card.dart';
+import '../widgets/home/home_states.dart';
+import '../widgets/home/mood_card.dart';
 import '../widgets/routine_dialogs.dart';
 import '../widgets/state_view.dart';
 import '../widgets/today_card.dart';
@@ -32,7 +28,9 @@ import '../widgets/trained_month.dart';
 import '../widgets/training_header.dart';
 import '../widgets/upcoming_workouts_card.dart';
 import '../widgets/week_goal_card.dart';
+import '../utils/meal_math.dart';
 import 'profile_edit_screen.dart';
+import 'routine_edit_screen.dart';
 import 'template_picker_screen.dart';
 import 'training_session_screen.dart';
 
@@ -71,8 +69,6 @@ class _TrainingScreenState extends State<TrainingScreen> with WidgetsBindingObse
   // Los días entrenados de esta semana (AAAA-MM-DD)
   Set<String> _trainedDays = {};
   ProgressSummary? _summary;
-  DayMeals? _meals;
-  PeriodMuscles? _muscles;
 
   late final DateTime _today = DateTime.now();
   // El lunes de la semana de hoy
@@ -126,20 +122,12 @@ class _TrainingScreenState extends State<TrainingScreen> with WidgetsBindingObse
     unawaited(HomeWidgetService.publishPlanned(todays.isEmpty ? null : todays.first));
   }
 
-  // La racha y la mascota, lo comido hoy y la recuperación, para las tarjetitas de debajo del objetivo semanal
+  // La racha, para la frase de la mascota
   Future<void> _loadExtras() async {
     final auth = context.read<AuthProvider>();
     try {
       final summary = await ProgressService.summary(auth);
       if (mounted) setState(() => _summary = summary);
-    } catch (_) {}
-    try {
-      final meals = await MealService.day(auth, dayKey(_today));
-      if (mounted) setState(() => _meals = meals);
-    } catch (_) {}
-    try {
-      final muscles = await ProgressService.muscles(auth, recoveryRange(_today));
-      if (mounted) setState(() => _muscles = muscles);
     } catch (_) {}
   }
 
@@ -339,63 +327,86 @@ class _TrainingScreenState extends State<TrainingScreen> with WidgetsBindingObse
     widget.onWorkoutsChanged?.call();
   }
 
-  // Elegir cualquier rutina para empezarla hoy, aunque no toque
-  Future<void> _pickRoutine() async {
-    final chosen = await showModalBottomSheet<Workout>(
-      context: context,
-      builder: (context) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            for (final w in _workouts ?? const <Workout>[])
-              ListTile(
-                title: Text(w.name),
-                subtitle: Text(w.exercises.isEmpty ? 'Sin ejercicios todavía' : _exerciseCount(w)),
-                enabled: w.exercises.isNotEmpty,
-                onTap: () => Navigator.of(context).pop(w),
-              ),
-          ],
-        ),
+  // "Entrenar otra cosa": cualquier rutina, una plantilla o un entreno vacío
+  // La de hoy ya tiene su botón "Empezar": aquí van las demás
+  Future<void> _other({Workout? except}) async {
+    final choice = await askOtherWorkout(context, [for (final w in _workouts ?? const <Workout>[]) if (w.id != except?.id) w]);
+    if (choice == null || !mounted) return;
+    if (choice.templates) {
+      await _fromTemplate();
+    } else {
+      await _start(choice.workout);
+    }
+  }
+
+  // Vuelve al entreno a medias
+  Future<void> _resume(TrainingDraft draft) async {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => TrainingSessionScreen(draft: draft)));
+    if (mounted) {
+      await _loadPlan();
+      widget.onSessionCompleted?.call();
+    }
+  }
+
+  // La rutina de hoy aún no tiene ejercicios: se abre para añadirlos
+  Future<void> _editRoutine(Workout workout) async {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => RoutineEditScreen(workoutId: workout.id)));
+    if (!mounted) return;
+    await _loadPlan();
+    widget.onWorkoutsChanged?.call();
+  }
+
+  // Lo siguiente que hay planeado, en una frase
+  String _nextText(List<Workout> workouts) {
+    final upcoming = upcomingWorkouts(workouts, _today);
+    if (upcoming.isEmpty) return 'No tienes entrenos asignados. Asígnalos en Plan.';
+
+    final next = upcoming.first;
+    final tomorrow = DateTime(_today.year, _today.month, _today.day + 1);
+    final day = next.date == tomorrow ? 'Mañana' : 'El ${weekDays[next.date.weekday - 1].$2.toLowerCase()}';
+    return '$day toca ${next.workout.name}.';
+  }
+
+  // El bloque de arriba según cómo esté el día
+  Widget _hero(TrainingDraft? draft, List<Workout>? workouts, Workout? todays, bool doneToday) {
+    final running = draft == null ? null : RunningCard(draft: draft, onResume: () => _resume(draft));
+    // Mientras no se sepa qué toca hoy no se dice que no toca nada: carga, o el error con Reintentar
+    if (workouts == null) return running ?? _planStatus();
+    if (workouts.isEmpty && running == null) return FirstRoutineCard(onTemplates: _fromTemplate, onCreate: _createRoutine, onEmpty: () => _start(null));
+
+    final other = Align(
+      alignment: Alignment.centerLeft,
+      child: TextButton.icon(
+        style: TextButton.styleFrom(minimumSize: const Size(48, 48), foregroundColor: context.palette.accentText),
+        onPressed: () => _other(except: doneToday || running != null ? null : todays),
+        iconAlignment: IconAlignment.end,
+        icon: const Icon(Icons.chevron_right),
+        label: Text(doneToday ? 'Entrenar otra vez' : 'Entrenar otra cosa'),
       ),
     );
 
-    if (chosen != null && mounted) await _start(chosen);
-  }
-
-  static String _exerciseCount(Workout w) => '${w.exercises.length} ${w.exercises.length == 1 ? 'ejercicio' : 'ejercicios'}';
-
-  Widget _section(String title) => Padding(
-        padding: const EdgeInsets.only(top: 24, bottom: 10),
-        child: Semantics(
-          header: true,
-          child: Text(title, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-        ),
+    // Con un entreno a medias se puede pedir otro: antes avisa de que ya hay uno
+    if (running != null) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [running, other]);
+    }
+    if (doneToday) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [DoneTodayCard(nextText: _nextText(workouts)), other]);
+    }
+    if (todays == null) {
+      return TodayCard(
+        workout: null,
+        onStart: _start,
+        nextText: _nextText(workouts),
+        onTrainAnyway: _other,
+        mascot: RestingPet(weeklyStreak: _summary?.weeklyStreak ?? 0),
       );
-
-  Widget _quickAction({required IconData icon, required String label, required String tooltip, required VoidCallback? onPressed}) => Tooltip(
-        message: tooltip,
-        child: OutlinedButton.icon(
-          style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
-          onPressed: onPressed,
-          icon: Icon(icon, size: 18),
-          label: Text(label),
-        ),
-      );
-
-  // Una sola línea con lo siguiente que toca: el calendario entero está en Plan
-  Widget _nextWorkout(List<Workout> workouts) {
-    final upcoming = upcomingWorkouts(workouts, _today);
-    final next = upcoming.isEmpty ? null : upcoming.first;
-
-    return ChromeCard(
-      margin: const EdgeInsets.only(top: 8),
-      child: ListTile(
-        leading: const Icon(Icons.event_outlined),
-        title: Text(next == null ? 'Aún no tienes entrenos asignados. Asígnalos en Plan.' : 'Próximo: ${next.workout.name}'),
-        subtitle: next == null ? null : Text('${weekDays[next.date.weekday - 1].$2} ${next.date.day} · ${_exerciseCount(next.workout)}'),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: widget.onOpenPlan,
-      ),
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TodayCard(workout: todays, onStart: _start, onAddExercises: () => _editRoutine(todays)),
+        other,
+      ],
     );
   }
 
@@ -406,209 +417,47 @@ class _TrainingScreenState extends State<TrainingScreen> with WidgetsBindingObse
     final workouts = _workouts;
     final todays = (workouts ?? const <Workout>[]).where((w) => w.days.contains(todayKey));
 
+    final doneToday = _trainedDays.contains(dayKey(_today));
+    final sunday = DateTime(_monday.year, _monday.month, _monday.day + 6);
+
     return ChromeScaffold(
-      // Sin SafeArea exterior: en los iPhone con notch (padding.top 59) cortaba las
-      // tarjetas a la mitad al hacer scroll y sumaba una banda muerta arriba. El inset
-      // superior va al padding de la lista, así el contenido puede deslizar bajo el
-      // notch con normalidad.
-      body: ListView(
-        padding: EdgeInsets.fromLTRB(16, MediaQuery.paddingOf(context).top + 12, 16, 16),
-        children: [
-            TrainingHeader(name: user?.name ?? '', avatarUrl: user?.avatarUrl, today: _today),
-            const SizedBox(height: 16),
-            for (final session in _pending) _buildPending(session),
-            _section('Hoy'),
-            // Mientras no se sepa qué toca hoy no se dice que no toca nada: carga, o el error con Reintentar
-            if (workouts == null) _planStatus(),
-            if (workouts != null && workouts.isEmpty)
-              StateView.empty(
-                icon: Icons.fitness_center,
-                title: 'Aún no tienes rutinas',
-                message: 'Crea la primera o copia una plantilla.',
-                actionLabel: 'Nueva rutina',
-                onAction: _createRoutine,
-                secondaryLabel: 'Desde plantilla',
-                onSecondary: _fromTemplate,
+      // Sin SafeArea exterior: en los iPhone con notch cortaba las tarjetas al hacer scroll. El inset
+      // superior va al padding de la lista
+      body: ValueListenableBuilder<TrainingDraft?>(
+        valueListenable: TrainingDraftStore.current,
+        builder: (context, current, _) {
+          final draft = current != null && current.userId == user?.id ? current : null;
+          // El ánimo y el sueño van justo debajo del entreno de hoy, y al final el resto de días.
+          // Con un fallo o una subida pendiente a la vista se ocultan, para no juntar dos botones Reintentar
+          final showMood = draft == null && _error == null && _pending.isEmpty;
+          final moodFirst = todays.isNotEmpty && !doneToday;
+          // Aquí no hay series que ajustar: la propuesta de intensidad sale al entrenar
+          final mood = MoodCard(key: ValueKey(widget.reload), weeklyStreak: _summary?.weeklyStreak ?? 0);
+
+          return ListView(
+            padding: EdgeInsets.fromLTRB(16, MediaQuery.paddingOf(context).top + 12, 16, 16),
+            children: [
+              TrainingHeader(name: user?.name ?? '', today: _today),
+              const SizedBox(height: 16),
+              for (final session in _pending) _buildPending(session),
+              _hero(draft, workouts, todays.isEmpty ? null : todays.first, doneToday),
+              if (showMood && moodFirst) mood,
+              WeekGoalCard(
+                done: _trainedDays.where((d) => d.compareTo(dayKey(_monday)) >= 0 && d.compareTo(dayKey(sunday)) <= 0).length,
+                goal: user?.weeklyGoal ?? 3,
+                weeklyStreak: _summary?.weeklyStreak ?? 0,
+                monday: _monday,
+                trained: _trainedDays,
+                planned: {
+                  for (var i = 0; i < weekDays.length; i++)
+                    if ((workouts ?? const <Workout>[]).any((w) => w.days.contains(weekDays[i].$1))) i + 1,
+                },
+                onChange: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProfileEditScreen())),
               ),
-            // Sin rutinas el entrenamiento vacío sigue a mano, bajo el estado vacío
-            if (workouts != null && workouts.isEmpty) Center(child: TextButton(onPressed: () => _start(null), child: const Text('Empezar entrenamiento vacío'))),
-            if (workouts != null && workouts.isNotEmpty) TodayCard(workout: todays.isEmpty ? null : todays.first, onStart: _start),
-            _section('Tu semana'),
-            WeekGoalCard(
-              done: _trainedDays.where((d) => d.compareTo(dayKey(_monday)) >= 0 && d.compareTo(dayKey(DateTime(_monday.year, _monday.month, _monday.day + 6))) <= 0).length,
-              goal: user?.weeklyGoal ?? 3,
-              weeklyStreak: _summary?.weeklyStreak ?? 0,
-              onChange: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProfileEditScreen())),
-            ),
-            _section('¿Cómo te encuentras hoy?'),
-            // Aquí no hay series que ajustar: la propuesta de intensidad sale al entrenar.
-            // Con un fallo o una subida pendiente a la vista se oculta, para no juntar dos botones Reintentar
-            if (_error == null && _pending.isEmpty) ReadinessCard(key: ValueKey(widget.reload), canAdjust: false, onApply: (_) {}),
-            IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(child: CaloriesTodayCard(eaten: _meals?.totalCalories, goal: user?.calorieGoal)),
-                  const SizedBox(width: 12),
-                  Expanded(child: RecoveryTodayCard(groups: groupsRecovery(_muscles, _today))),
-                ],
-              ),
-            ),
-            _section('Accesos rápidos'),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                if (workouts != null && workouts.isNotEmpty)
-                  _quickAction(icon: Icons.play_arrow_outlined, label: 'Desde una rutina', tooltip: 'Empezar cualquiera de tus rutinas', onPressed: _pickRoutine),
-                _quickAction(icon: Icons.description_outlined, label: 'Ver plantillas', tooltip: 'Copiar una rutina ya hecha', onPressed: _fromTemplate),
-                _quickAction(icon: Icons.calendar_month_outlined, label: 'Mis rutinas', tooltip: 'Organizar rutinas y calendario en Plan', onPressed: widget.onOpenPlan),
-              ],
-            ),
-            if (workouts != null && workouts.isNotEmpty) _nextWorkout(workouts),
-        ],
-      ),
-    );
-  }
-}
-
-// Tarjetita de calorías de hoy: lo comido de lo que toca, con barra; sin objetivo invita a ponerlo
-class CaloriesTodayCard extends StatelessWidget {
-  final int? eaten;
-  final int? goal;
-
-  const CaloriesTodayCard({super.key, this.eaten, this.goal});
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-
-    return ChromeCard(
-      radius: 18,
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // La etiqueta en MAYÚSCULAS con aire, y debajo la cifra grande en Spotter Display
-            Text('CALORÍAS HOY', style: AppTheme.label(context, size: 9.5)),
-            const SizedBox(height: 6),
-            if (goal == null)
-              Text('Pon tu objetivo de kcal en el perfil', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant))
-            else ...[
-              // La cifra de kcal, en Spotter Display y con el tracking apretado
-              Text('${eaten ?? 0} / $goal', style: AppTheme.figure(context, size: 22)),
-              const SizedBox(height: 8),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(
-                  value: goal == 0 ? 0 : ((eaten ?? 0) / goal!).clamp(0.0, 1.0),
-                  minHeight: 6,
-                  backgroundColor: scheme.surfaceContainerHighest,
-                  valueColor: AlwaysStoppedAnimation(scheme.primary),
-                ),
-              ),
+              if (showMood && !moodFirst) mood,
             ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// Tarjetita de recuperación en Entrenar: resume qué grupos están listos y cuáles siguen cargados
-class RecoveryTodayCard extends StatelessWidget {
-  final List<GroupRecovery> groups;
-
-  const RecoveryTodayCard({super.key, required this.groups});
-
-  static const _feminine = {'LEGS', 'BACK'};
-
-  static String _label(GroupRecovery g) {
-    final name = categoryNames[g.category] ?? g.category;
-    final fem = _feminine.contains(g.category);
-    final status = switch (g.state) {
-      RecoveryState.recovered => fem ? 'lista' : 'listo',
-      RecoveryState.loaded => fem ? 'cargada' : 'cargado',
-      RecoveryState.almost => 'casi',
-      RecoveryState.noData => 'sin datos',
-    };
-    return '$name: $status';
-  }
-
-  static Color _dotColor(RecoveryState state, ThemeData theme) {
-    final palette = theme.extension<AppPalette>() ?? AppPalette.ofTheme(VisualTheme.cromo, theme.brightness);
-    final dark = theme.brightness == Brightness.dark;
-    return switch (state) {
-      RecoveryState.recovered => palette.success,
-      RecoveryState.loaded => theme.colorScheme.error,
-      // En claro el naranja de la figura no contrasta sobre blanco: va el dorado oscuro
-      RecoveryState.almost => dark ? palette.figureRecovery[1] : palette.accentText,
-      RecoveryState.noData => theme.colorScheme.outlineVariant,
-    };
-  }
-
-  // Saca hasta dos grupos con datos: primero uno listo y uno cargado si existen, o los dos primeros activos
-  List<GroupRecovery> _highlights() {
-    final active = groups.where((g) => g.state != RecoveryState.noData).toList();
-    if (active.length <= 2) return active;
-
-    final recovered = active.where((g) => g.state == RecoveryState.recovered).firstOrNull;
-    final loaded = active.where((g) => g.state == RecoveryState.loaded).firstOrNull;
-    final picked = <GroupRecovery>[
-      if (recovered != null) recovered,
-      if (loaded != null) loaded,
-    ];
-    for (final g in active) {
-      if (picked.length >= 2) break;
-      if (!picked.contains(g)) picked.add(g);
-    }
-    return picked;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final items = _highlights();
-
-    return ChromeCard(
-      radius: 18,
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('RECUPERACIÓN', style: AppTheme.label(context, size: 9.5)),
-            const SizedBox(height: 8),
-            if (items.isEmpty)
-              Text('Sin entrenos esta semana', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant))
-            else
-              for (var i = 0; i < items.length; i++) ...[
-                if (i > 0) const ChromeHairline(),
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 5),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 8,
-                        height: 8,
-                        decoration: BoxDecoration(color: _dotColor(items[i].state, Theme.of(context)), shape: BoxShape.circle),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          _label(items[i]),
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-          ],
-        ),
+          );
+        },
       ),
     );
   }

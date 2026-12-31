@@ -13,7 +13,6 @@ import 'package:app_spotter/models/meal.dart';
 import 'package:app_spotter/models/workout.dart';
 import 'package:app_spotter/providers/auth_provider.dart';
 import 'package:app_spotter/screens/friend_profile_screen.dart';
-import 'package:app_spotter/theme/app_colors.dart';
 import 'package:app_spotter/theme/app_theme.dart';
 import 'package:app_spotter/widgets/friend_tile.dart';
 import 'package:app_spotter/widgets/meal_slot_card.dart';
@@ -197,26 +196,6 @@ void main() {
   });
 
   group('TodayCard', () {
-    testWidgets('lleva un borde luminoso Spotter (#FFD012) en claro y en oscuro', (tester) async {
-      for (final theme in [AppTheme.light(), AppTheme.dark()]) {
-        await tester.pumpWidget(host(TodayCard(workout: null, onStart: (_) {}), theme: theme));
-        await tester.pumpAndSettle();
-
-        final card = tester.widget<Card>(find.byType(Card));
-        final shape = card.shape as RoundedRectangleBorder;
-        // El borde de identidad es el amarillo Spotter con su alpha, en ambos temas
-        expect(shape.side.color, AppColors.spot.withValues(alpha: 0.55));
-        expect(shape.side.width, 1.2);
-        // Y la tarjeta lleva un halo suave del mismo color alrededor
-        final wrap = find.ancestor(of: find.byType(Card), matching: find.byType(Container));
-        expect(wrap, findsOneWidget);
-        final deco = tester.widget<Container>(wrap).decoration as BoxDecoration;
-        expect(deco.boxShadow, isNotEmpty);
-        expect((deco.boxShadow!.first).color, AppColors.spot.withValues(alpha: 0.16));
-        expect(tester.takeException(), isNull);
-      }
-    });
-
     testWidgets('entra con fundido y subida (260 ms, easeOutCubic)', (tester) async {
       await tester.pumpWidget(host(TodayCard(workout: null, onStart: (_) {})));
       // Justo después del primer frame la entrada va por detrás: opacidad < 1
@@ -233,7 +212,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('el CTA principal lleva TactilePress sin callbacks y el tap llega una sola vez', (tester) async {
+    testWidgets('el botón Empezar llega una sola vez', (tester) async {
       var started = 0;
       await tester.pumpWidget(host(TodayCard(
         workout: workout('w1', 'Pierna', days: const ['MONDAY']),
@@ -241,15 +220,9 @@ void main() {
       )));
       await tester.pumpAndSettle();
 
-      final cta = find.widgetWithText(FilledButton, 'Empezar Pierna');
-      expect(cta, findsOneWidget);
-      final press = find.ancestor(of: cta, matching: find.byType(TactilePress));
-      expect(press, findsOneWidget);
-      expect(tester.widget<TactilePress>(press).onTap, isNull);
-
-      await tester.tap(cta);
+      await tester.tap(find.text('Empezar'));
       await tester.pumpAndSettle();
-      expect(started, 1); // ni doble disparo ni tap robado
+      expect(started, 1);
       expect(tester.takeException(), isNull);
     });
 
