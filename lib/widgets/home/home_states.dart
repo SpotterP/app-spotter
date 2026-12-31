@@ -10,8 +10,8 @@ import '../../models/training_draft.dart';
 import '../../models/workout.dart';
 import '../elapsed_time.dart';
 import '../kit/kit.dart';
+import '../plan/routine_thumb.dart';
 import '../today_card.dart';
-import 'hero_figure.dart';
 
 // El bloque de oro cuando hay un entreno a medias: cuánto lleva, qué toca y "Seguir"
 class RunningCard extends StatelessWidget {
@@ -135,35 +135,6 @@ class FirstRoutineCard extends StatelessWidget {
   }
 }
 
-// Un recorte de la figura con lo que trabaja la rutina
-class _Thumb extends StatelessWidget {
-  final Workout workout;
-
-  const _Thumb({required this.workout});
-
-  @override
-  Widget build(BuildContext context) {
-    final legs = workout.exercises.where((e) => e.exercise.category.toUpperCase() == 'LEGS').length > workout.exercises.length / 2;
-
-    return MetalSurface(
-      metal: Metal.well,
-      radius: 16,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
-        child: SizedBox.square(
-          dimension: 56,
-          child: OverflowBox(
-            maxHeight: 130,
-            maxWidth: 70,
-            alignment: Alignment(0, legs ? 0.35 : -0.6),
-            child: HeroFigure(workout: workout, height: 130, onGold: false),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 // Tu mascota durmiendo, para el día de descanso
 class RestingPet extends StatefulWidget {
   final int weeklyStreak;
@@ -216,7 +187,7 @@ Future<OtherChoice?> askOtherWorkout(BuildContext context, List<Workout> workout
         for (final w in workouts)
           KitRow(
             title: w.name,
-            leading: w.exercises.isEmpty ? null : _Thumb(workout: w),
+            leading: w.exercises.isEmpty ? null : RoutineThumb(workout: w),
             subtitle: w.exercises.isEmpty
                 ? 'Sin ejercicios todavía'
                 : '${w.exercises.length} ${w.exercises.length == 1 ? 'ejercicio' : 'ejercicios'}, unos ${estimatedMinutes(w)} min',
