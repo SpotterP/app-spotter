@@ -59,7 +59,8 @@ void closeSheet(BuildContext context, [Exercise? exercise]) {
 // Crear un ejercicio propio a partir de una foto (app-spotter#185): se abre desde el selector de
 // ejercicios, la foto se manda al endpoint de propuestas (solo para analizarla, no se guarda en el
 // móvil), se enseña la propuesta clara o las varias opciones con sus diferencias, y al confirmar se
-// guarda el ejercicio elegido en la cuenta y se devuelve para añadirlo a la rutina o al entrenamiento.
+// guarda el ejercicio elegido en la cuenta, le genera su imagen con la misma foto (si falla, el
+// ejercicio se guarda igual sin imagen) y se devuelve para añadirlo a la rutina o al entrenamiento.
 // Si la foto no se reconoce, si se cancela o si falla la API, no se crea ningún ejercicio.
 // Devuelve el ejercicio creado, o null si se canceló sin guardar.
 Future<Exercise?> showExerciseFromPhoto(BuildContext context, {ExercisePhotoPicker? pick}) =>
@@ -190,8 +191,10 @@ class _ExerciseFromPhotoSheetState extends State<_ExerciseFromPhotoSheet> {
 
     setState(() { _busy = true; _error = null; });
 
+    final photo = _photo;
+    final Exercise created;
     try {
-      final exercise = await ExerciseService.createMyExercise(
+      created = await ExerciseService.createMyExercise(
         auth,
         name: suggestion.name,
         nameEn: suggestion.nameEn,
@@ -200,15 +203,28 @@ class _ExerciseFromPhotoSheetState extends State<_ExerciseFromPhotoSheet> {
         equipment: suggestion.equipment,
         instructions: suggestion.instructions,
       );
-      if (!mounted) return;
-      closeSheet(context, exercise);
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _error = e is ApiException ? e.message : 'No se ha podido guardar el ejercicio. Vuelve a intentarlo.';
         _busy = false;
       });
+      return;
     }
+
+    // El ejercicio ya está creado: se le genera la imagen con la misma foto. Si la generación
+    // falla, la hoja se cierra igualmente con el ejercicio sin imagen para no perder el alta.
+    // Mientras se genera, la hoja sigue ocupada (el indicador de carga sigue puesto).
+    var exercise = created;
+    if (photo != null) {
+      try {
+        exercise = await ExerciseService.generatePhotoImage(auth, created.id, bytes: photo.bytes, filename: photo.name);
+      } catch (_) {
+        // La imagen es un extra: se devuelve el ejercicio creado tal cual
+      }
+    }
+    if (!mounted) return;
+    closeSheet(context, exercise);
   }
 
   @override

@@ -50,4 +50,22 @@ class ExerciseService {
 
     return Exercise.fromJson(data['exercise'] as Map<String, dynamic>);
   }
+
+  // POST /users/me/exercises/:exerciseId/image. Genera la imagen del ejercicio (GIF del mismo
+  // formato que los del catálogo de la app) a partir de la foto de la máquina y devuelve el
+  // ejercicio actualizado, con su mediaUrl y mediaType. El ejercicio tiene que ser de la cuenta
+  // y no estar borrado (404 si no); 503 si el servicio de imágenes no está configurado o falla
+  // (el ejercicio no cambia) y 422 si la foto no vale.
+  static Future<Exercise> generatePhotoImage(AuthProvider auth, String exerciseId, {required List<int> bytes, required String filename}) async {
+    final data = await auth.authorizedUpload(
+      '/users/me/exercises/$exerciseId/image',
+      method: 'POST',
+      bytes: bytes,
+      filename: filename.isEmpty ? 'foto.jpg' : filename,
+      contentType: mealPhotoContentType(filename),
+      field: 'photo',
+    );
+
+    return Exercise.fromJson(data['exercise'] as Map<String, dynamic>);
+  }
 }

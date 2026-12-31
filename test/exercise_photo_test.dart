@@ -140,6 +140,51 @@ void main() {
         throwsA(isA<ApiException>().having((e) => e.status, 'status', 503)),
       );
     });
+
+    test('genera la imagen del ejercicio con la foto y devuelve el ejercicio actualizado', () async {
+      final generated = AuthProvider(
+        httpUpload: (path, {method = 'PUT', required bytes, required filename, required contentType, field = 'file', token}) async {
+          calls.add('$method $path');
+          uploadArgs = {'bytes': bytes, 'filename': filename, 'contentType': contentType, 'field': field, 'token': token};
+          return {
+            'exercise': {
+              '_id': 'x1',
+              'name': 'Jalón al pecho',
+              'category': 'BACK',
+              'mediaUrl': '/media/exercises/x1.gif',
+              'mediaType': 'GIF',
+            },
+          };
+        },
+      );
+      generated.token = 't';
+
+      final exercise = await ExerciseService.generatePhotoImage(generated, 'x1', bytes: [1, 2, 3], filename: 'foto.png');
+
+      expect(calls, ['POST /users/me/exercises/x1/image']);
+      expect(uploadArgs!['field'], 'photo');
+      expect(uploadArgs!['bytes'], [1, 2, 3]);
+      expect(uploadArgs!['filename'], 'foto.png');
+      expect(uploadArgs!['contentType'], 'image/png');
+      expect(uploadArgs!['token'], 't');
+      expect(exercise.id, 'x1');
+      expect(exercise.mediaUrl, '/media/exercises/x1.gif');
+      expect(exercise.mediaType, 'GIF');
+    });
+
+    test('si el servicio de imágenes falla (503), el error sube tal cual', () async {
+      final caido = AuthProvider(
+        httpUpload: (path, {method = 'PUT', required bytes, required filename, required contentType, field = 'file', token}) async {
+          throw ApiException('El servicio de imágenes no está disponible ahora mismo', 503);
+        },
+      );
+      caido.token = 't';
+
+      await expectLater(
+        ExerciseService.generatePhotoImage(caido, 'x1', bytes: [1], filename: 'foto.jpg'),
+        throwsA(isA<ApiException>().having((e) => e.status, 'status', 503)),
+      );
+    });
   });
 
   // Todo el flujo desde la hoja: hacer o elegir la foto, ver las propuestas, confirmar, cancelar,
@@ -147,6 +192,9 @@ void main() {
   group('la hoja de ejercicio por foto', () {
     late List<String> calls;
     late Object? uploadError;
+    late Object? imageError;
+    // Lo que se manda al endpoint de la imagen (la foto de la máquina), para comprobarlo
+    late Map<String, dynamic>? imageArgs;
     // Qué devuelve el picker: null = se cancela sin elegir
     late List<bool> pickedCameras;
 
@@ -158,6 +206,20 @@ void main() {
         },
         httpUpload: (path, {method = 'PUT', required bytes, required filename, required contentType, field = 'file', token}) async {
           calls.add('$method $path');
+          // Generar la imagen del ejercicio recién creado con la foto de la máquina
+          if (path.endsWith('/image')) {
+            imageArgs = {'bytes': bytes, 'filename': filename, 'contentType': contentType, 'field': field, 'token': token};
+            if (imageError != null) throw imageError!;
+            return {
+              'exercise': {
+                '_id': 'x1',
+                'name': 'Jalón al pecho',
+                'category': 'BACK',
+                'mediaUrl': '/media/exercises/x1.gif',
+                'mediaType': 'GIF',
+              },
+            };
+          }
           if (uploadError != null) throw uploadError!;
           return {
             'suggestions': [suggestionJson()],
@@ -205,6 +267,8 @@ void main() {
     setUp(() {
       calls = [];
       uploadError = null;
+      imageError = null;
+      imageArgs = null;
       pickedCameras = [];
     });
 
@@ -259,9 +323,93 @@ void main() {
       await tester.tap(find.text('Guardar y añadir'));
       await tester.pumpAndSettle();
 
-      expect(calls, ['POST /users/me/exercises/suggest-photo', 'POST /users/me/exercises']);
+      expect(calls, [
+        'POST /users/me/exercises/suggest-photo',
+        'POST /users/me/exercises',
+        'POST /users/me/exercises/x1/image',
+      ]);
       expect(saved?.name, 'Jalón al pecho');
       expect(find.textContaining('Guardar y añadir'), findsNothing);
+    });
+
+    testWidgets('al guardar genera la imagen con la misma foto y devuelve el ejercicio con su imagen', (tester) async {
+      Exercise? saved;
+      final auth = session();
+      await tester.pumpWidget(
+        ChangeNotifierProvider<AuthProvider>.value(
+          value: auth,
+          child: MaterialApp(
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () async => saved = await showExerciseFromPhoto(context, pick: fakePick),
+                  child: const Text('abrir'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('abrir'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Hacer una foto'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Guardar y añadir'));
+      await tester.pumpAndSettle();
+
+      // Primero se crea el ejercicio y después se le genera la imagen con la misma foto
+      expect(calls, [
+        'POST /users/me/exercises/suggest-photo',
+        'POST /users/me/exercises',
+        'POST /users/me/exercises/x1/image',
+      ]);
+      expect(imageArgs!['bytes'], _png);
+      expect(imageArgs!['filename'], 'foto.jpg');
+      expect(imageArgs!['field'], 'photo');
+      expect(imageArgs!['contentType'], 'image/jpeg');
+      // La hoja se cierra con el ejercicio actualizado, que ya trae su imagen
+      expect(saved?.id, 'x1');
+      expect(saved?.name, 'Jalón al pecho');
+      expect(saved?.mediaUrl, '/media/exercises/x1.gif');
+      expect(saved?.mediaType, 'GIF');
+    });
+
+    testWidgets('si la imagen no se puede generar, el ejercicio se crea igual y se devuelve sin imagen', (tester) async {
+      imageError = ApiException('El servicio de imágenes no está disponible ahora mismo', 503);
+      Exercise? saved;
+      final auth = session();
+      await tester.pumpWidget(
+        ChangeNotifierProvider<AuthProvider>.value(
+          value: auth,
+          child: MaterialApp(
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () async => saved = await showExerciseFromPhoto(context, pick: fakePick),
+                  child: const Text('abrir'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('abrir'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Hacer una foto'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Guardar y añadir'));
+      await tester.pumpAndSettle();
+
+      // El alta no se pierde: la hoja se cierra con el ejercicio creado, sin imagen
+      expect(calls, [
+        'POST /users/me/exercises/suggest-photo',
+        'POST /users/me/exercises',
+        'POST /users/me/exercises/x1/image',
+      ]);
+      expect(saved?.id, 'x1');
+      expect(saved?.name, 'Jalón al pecho');
+      expect(saved?.mediaUrl, isNull);
+      expect(find.text('Jalón al pecho'), findsNothing);
     });
 
     testWidgets('con varias opciones enseña sus diferencias y guarda solo la elegida', (tester) async {
@@ -277,6 +425,17 @@ void main() {
         },
         httpUpload: (path, {method = 'PUT', required bytes, required filename, required contentType, field = 'file', token}) async {
           calls.add('$method $path');
+          if (path.endsWith('/image')) {
+            return {
+              'exercise': {
+                '_id': 'x1',
+                'name': 'Jalón al pecho',
+                'category': 'BACK',
+                'mediaUrl': '/media/exercises/x1.gif',
+                'mediaType': 'GIF',
+              },
+            };
+          }
           return {
             'suggestions': [
               suggestionJson(difference: 'Agarre ancho y torso inclinado'),
