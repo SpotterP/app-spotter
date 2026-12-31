@@ -29,6 +29,7 @@ import '../widgets/visual_theme_picker.dart';
 import 'change_password_screen.dart';
 import 'delete_account_screen.dart';
 import 'friends_screen.dart';
+import 'groups_screen.dart';
 import 'my_sessions_screen.dart';
 import 'onboarding_screen.dart';
 import 'profile_edit_screen.dart';
@@ -324,6 +325,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             friends: _friends,
             requests: _requests,
             onFriends: () => _open(const FriendsScreen()),
+            onGroups: () => _open(const GroupsScreen()),
           ),
           const SizedBox(height: 8),
           // Las gráficas y el resumen viven en Progreso; aquí solo queda el acceso a la lista
