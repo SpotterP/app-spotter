@@ -18,6 +18,9 @@ class SectionTitle extends StatelessWidget {
     final p = context.palette;
     // La acción y lo de la derecha miden 44: se quita margen para que el título no se mueva
     final tall = action != null || trailing != null;
+    // Lo de la derecha ocupa lo suyo, y como mucho media pantalla: el resto es para el título
+    final pieces = [detail, action, trailing].nonNulls.length;
+    final side = BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width / (pieces > 1 ? pieces + 2 : 2));
     return Padding(
       padding: EdgeInsets.fromLTRB(4, tall ? 16 : 26, 4, tall ? 0 : 10),
       child: Row(
@@ -35,7 +38,8 @@ class SectionTitle extends StatelessWidget {
           ),
           if (detail != null) ...[
             const SizedBox(width: 10),
-            Flexible(
+            ConstrainedBox(
+              constraints: side,
               child: Text(detail!, textAlign: TextAlign.end, style: TextStyle(fontSize: 14, color: p.inkMuted)),
             ),
           ],
@@ -44,11 +48,11 @@ class SectionTitle extends StatelessWidget {
             Pressable(
               onTap: onAction,
               child: ConstrainedBox(
-                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                constraints: side.copyWith(minWidth: 44, minHeight: 44),
                 child: Center(
                   widthFactor: 1,
                   heightFactor: 1,
-                  child: Text(action!, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: p.accentText)),
+                  child: Text(action!, textAlign: TextAlign.end, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: p.accentText)),
                 ),
               ),
             ),
