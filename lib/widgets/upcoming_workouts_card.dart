@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../models/workout.dart';
+import '../theme/app_theme.dart';
+import 'chrome_card.dart';
+import 'chrome_scaffold.dart';
 
 const _shortDays = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 
@@ -36,17 +39,15 @@ class UpcomingWorkoutsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
 
-    return Card(
-      margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide(color: scheme.outlineVariant)),
+    return ChromeCard(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                Expanded(child: Text('Próximos entrenos', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold))),
+                Expanded(child: Text('Próximos entrenos', style: AppTheme.section(context, size: 11))),
                 TextButton(onPressed: onOpenPlan, child: const Text('Ver plan')),
               ],
             ),
@@ -54,15 +55,23 @@ class UpcomingWorkoutsCard extends StatelessWidget {
               Text('Aún no tienes entrenos asignados. Asígnalos en Plan.', style: TextStyle(color: scheme.onSurfaceVariant))
             else
               for (final u in upcoming.take(4))
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: Row(
-                    children: [
-                      SizedBox(width: 64, child: Text('${_shortDays[u.date.weekday - 1]} ${u.date.day}', style: TextStyle(color: scheme.onSurfaceVariant))),
-                      Expanded(child: Text(u.workout.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600))),
-                      Text('${u.workout.exercises.length} ${u.workout.exercises.length == 1 ? 'ejercicio' : 'ejercicios'}', style: TextStyle(color: scheme.onSurfaceVariant)),
-                    ],
-                  ),
+                Column(
+                  children: [
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        SizedBox(
+                          width: 62,
+                          child: Text('${_shortDays[u.date.weekday - 1]} ${u.date.day}', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant, fontWeight: FontWeight.w700)),
+                        ),
+                        Expanded(child: Text(u.workout.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700))),
+                        Text('${u.workout.exercises.length} ${u.workout.exercises.length == 1 ? 'ejercicio' : 'ejercicios'}', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    // Cada día, separado del siguiente por la línea fina del diseño
+                    const ChromeHairline(),
+                  ],
                 ),
           ],
         ),

@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../models/workout.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
+import 'chrome_card.dart';
+import 'chrome_scaffold.dart';
 import 'tactile_press.dart';
 
 // La tarjeta "Hoy toca" de Entrenar: la rutina asignada a hoy con sus tres primeros ejercicios y un único botón
@@ -30,14 +33,11 @@ class TodayCard extends StatelessWidget {
             BoxShadow(color: AppColors.spot.withValues(alpha: 0.16), blurRadius: 20, spreadRadius: -4),
           ],
         ),
-        child: Card(
-          margin: EdgeInsets.zero,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-            side: BorderSide(color: AppColors.spot.withValues(alpha: 0.55), width: 1.2),
-          ),
+        // La chapa Cromo, con el borde amarillo: es la tarjeta de hoy
+        child: ChromeCard(
+          borderColor: AppColors.spot.withValues(alpha: 0.55),
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(18),
             child: w == null ? _rest(context) : _routine(context, w),
           ),
         ),
@@ -49,14 +49,15 @@ class TodayCard extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(color: scheme.primary.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(8)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.today, size: 14, color: scheme.primary),
+          Icon(Icons.today, size: 13, color: scheme.primary),
           const SizedBox(width: 6),
-          Text('Hoy toca', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: scheme.primary)),
+          // El aviso de hoy, con el peso y el aire del diseño
+          Text('Hoy toca', style: AppTheme.section(context, size: 11, color: scheme.primary)),
         ],
       ),
     );
@@ -85,16 +86,24 @@ class TodayCard extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 12),
-        Text(w.name.toUpperCase(), style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold)),
-        const SizedBox(height: 8),
+        const SizedBox(height: 14),
+        // El nombre de la rutina como cifra: Spotter Display, grande y apretada
+        Text(w.name.toUpperCase(), style: AppTheme.figure(context, size: 30)),
+        const SizedBox(height: 10),
+        const ChromeHairline(),
         for (final e in w.exercises.take(3))
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Row(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Column(
               children: [
-                Expanded(child: Text(e.exercise.displayName(), maxLines: 1, overflow: TextOverflow.ellipsis)),
-                Text('${e.sets} × ${e.reps}', style: TextStyle(color: scheme.onSurfaceVariant)),
+                Row(
+                  children: [
+                    Expanded(child: Text(e.exercise.displayName(), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                    Text('${e.sets} × ${e.reps}', style: TextStyle(color: scheme.onSurfaceVariant, fontWeight: FontWeight.w600)),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                const ChromeHairline(),
               ],
             ),
           ),
@@ -120,9 +129,9 @@ class TodayCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _chip(context),
-        const SizedBox(height: 12),
-        Text('Hoy no toca ninguna rutina', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
-        const SizedBox(height: 4),
+        const SizedBox(height: 14),
+        Text('Hoy no toca ninguna rutina', style: AppTheme.figure(context, size: 24)),
+        const SizedBox(height: 6),
         Text('Descansa, o apunta un entrenamiento libre.', style: TextStyle(color: scheme.onSurfaceVariant)),
         const SizedBox(height: 16),
         SizedBox(

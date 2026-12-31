@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../services/usage_tracker.dart';
+import '../theme/app_colors.dart';
+import '../widgets/chrome_scaffold.dart';
 import '../widgets/training_bar.dart';
 import 'meals_screen.dart';
 import 'plan_screen.dart';
@@ -118,7 +120,11 @@ class _HomeScreenState extends State<HomeScreen> {
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
     final barDuration = disableAnimations ? Duration.zero : const Duration(milliseconds: 260);
 
-    return Scaffold(
+    // El fondo de Spotter lo pinta ChromeScaffold detrás de todo, y la píldora de abajo va
+    // pintada como una chapa más, con la pestaña elegida en el amarillo del diseño
+    final dark = Theme.of(context).brightness == Brightness.dark;
+
+    return ChromeScaffold(
       // IndexedStack mantiene las pestañas vivas y solo enseña la elegida; la transición
       // de abajo lo envuelve sin desmontarlo nunca.
       body: _tabTransition(context),
@@ -147,15 +153,42 @@ class _HomeScreenState extends State<HomeScreen> {
           // removeTop y removeBottom neutralizan el SafeArea interno de la
           // NavigationBar, que sino también consume el inset superior (59 pt) y
           // vuelve a hinchar la barra.
-          ColoredBox(
-            color: Theme.of(context).navigationBarTheme.backgroundColor ?? Theme.of(context).colorScheme.surfaceContainerLow,
+          DecoratedBox(
+            // La barra es la superficie elevada del tema, con su borde fino arriba: la píldora Tinte
+            decoration: BoxDecoration(
+              color: dark ? AppColors.darkSurfaceRaised : AppColors.lightSurface,
+              border: Border(top: BorderSide(color: dark ? AppColors.chromeEdge : AppColors.chromeLightEdge)),
+            ),
             child: Padding(
               padding: EdgeInsets.only(bottom: (MediaQuery.paddingOf(context).bottom - 12).clamp(0.0, 24.0)),
               child: MediaQuery.removePadding(
                 context: context,
                 removeTop: true,
                 removeBottom: true,
-                child: NavigationBar(
+                child: NavigationBarTheme(
+                  // La pestaña elegida se marca con la pastilla AMARILLA y el icono oscuro; las
+                  // demás, en el gris del tema
+                  data: NavigationBarThemeData(
+                    backgroundColor: Colors.transparent,
+                    surfaceTintColor: Colors.transparent,
+                    elevation: 0,
+                    indicatorColor: AppColors.spot,
+                    indicatorShape: const StadiumBorder(),
+                    iconTheme: WidgetStateProperty.resolveWith(
+                      (states) => IconThemeData(
+                        color: states.contains(WidgetState.selected) ? AppColors.onSpotMetal : Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    labelTextStyle: WidgetStateProperty.resolveWith(
+                      (states) => TextStyle(
+                        fontFamily: 'Hanken Grotesk',
+                        fontSize: 11,
+                        fontWeight: states.contains(WidgetState.selected) ? FontWeight.w800 : FontWeight.w600,
+                        color: states.contains(WidgetState.selected) ? Theme.of(context).colorScheme.onSurface : Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                  child: NavigationBar(
                   height: 62,
                   selectedIndex: _index,
                   onDestinationSelected: _openTab,
@@ -166,6 +199,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     NavigationDestination(icon: Icon(Icons.restaurant_outlined), selectedIcon: Icon(Icons.restaurant), label: 'Comidas', tooltip: 'Comidas: calorías y macros del día'),
                     NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Perfil', tooltip: 'Perfil: tu cuenta y ajustes'),
                   ],
+                ),
                 ),
               ),
             ),

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'chrome_card.dart';
+
 // Un solo componente para lo que se ve cuando no hay datos, cargan o fallan (pantalla 17 del mockup):
 // un icono en un círculo amarillo tenue, una frase en negrita, una línea de ayuda y hasta dos acciones.
 // La primera es el botón amarillo; la segunda, un botón con borde.
@@ -116,9 +118,7 @@ class _StateViewContent extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
 
-    return Card(
-      margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide(color: scheme.outlineVariant)),
+    return ChromeCard(
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
@@ -127,17 +127,22 @@ class _StateViewContent extends StatelessWidget {
             _IconPop(
               animate: !disableAnimations,
               child: Container(
-                width: 56,
-                height: 56,
+                width: 58,
+                height: 58,
                 alignment: Alignment.center,
-                decoration: BoxDecoration(color: scheme.primary.withValues(alpha: 0.16), shape: BoxShape.circle),
+                // El círculo del icono, con el borde de la chapa y el tinte amarillo tenue
+                decoration: BoxDecoration(
+                  color: scheme.primary.withValues(alpha: 0.14),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: scheme.primary.withValues(alpha: 0.35)),
+                ),
                 child: isLoading
                     ? SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.5, color: scheme.primary))
                     : Icon(icon, size: 26, color: scheme.primary),
               ),
             ),
             const SizedBox(height: 16),
-            Text(title, textAlign: TextAlign.center, style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+            Text(title, textAlign: TextAlign.center, style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
             if (message != null) ...[
               const SizedBox(height: 6),
               Text(message!, textAlign: TextAlign.center, style: TextStyle(color: scheme.onSurfaceVariant)),
