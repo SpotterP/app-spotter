@@ -12,6 +12,7 @@ import 'screens/login_screen.dart';
 import 'screens/register_screen.dart';
 import 'theme/app_theme.dart';
 import 'widgets/chrome_card.dart';
+import 'widgets/onboarding_gate.dart';
 import 'widgets/usage_question.dart';
 
 // Punto de entrada de la app. main() es lo primero que se ejecuta y runApp() pinta el widget raíz.
@@ -143,7 +144,7 @@ class AuthGate extends StatelessWidget {
       );
     }
 
-    return auth.isLoggedIn ? const UsageQuestion(child: HomeScreen()) : const LoginScreen();
+    return auth.isLoggedIn ? const OnboardingGate(child: UsageQuestion(child: HomeScreen())) : const LoginScreen();
   }
 }
 
