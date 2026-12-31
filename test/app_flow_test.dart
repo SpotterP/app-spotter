@@ -350,7 +350,7 @@ void main() {
 
     // Comidas desde la barra: la pantalla de Comidas, sin flecha de volver
     await goToTab(tester, 'Comidas');
-    await waitFor(tester, find.text('Todavía no has apuntado nada este día'));
+    await waitFor(tester, find.byTooltip('Día anterior'));
     expect(find.byType(BackButton), findsNothing);
     expect(find.byKey(navBarKey), findsOneWidget);
 

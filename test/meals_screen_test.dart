@@ -12,6 +12,12 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 // Jerarquía y accesibilidad de Comidas: resumen arriba, selector de día, franjas y letra grande.
+// A las 17:30 no toca ninguna comida: salen las cuatro franjas sin la tarjeta dorada
+DateTime quietHour() {
+  final today = DateTime.now();
+  return DateTime(today.year, today.month, today.day, 17, 30);
+}
+
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -49,7 +55,7 @@ void main() {
 
     await tester.pumpWidget(ChangeNotifierProvider<AuthProvider>.value(
       value: auth,
-      child: MaterialApp(theme: AppTheme.light(), home: const MealsScreen()),
+      child: MaterialApp(theme: AppTheme.light(), home: const MealsScreen(now: quietHour)),
     ));
     await tester.pumpAndSettle();
   }
@@ -63,8 +69,8 @@ void main() {
       tester.getSemantics(summary),
       isSemantics(label: 'Resumen del día: 2.475 kcal de 2.200. Proteína 46,5 gramos, Hidratos 20 gramos, Grasas 5,4 gramos', isHeader: true),
     );
-    expect(tester.getSemantics(find.text('Comidas del día')), isSemantics(isHeader: true));
-    expect(tester.getTopLeft(find.text('Resumen del día')).dy, lessThan(tester.getTopLeft(find.text('Comidas del día')).dy));
+    expect(tester.getSemantics(find.text('Desayuno')), isSemantics(isHeader: true));
+    expect(tester.getTopLeft(find.text('Proteína')).dy, lessThan(tester.getTopLeft(find.text('Desayuno')).dy));
     handle.dispose();
   });
 
@@ -78,14 +84,16 @@ void main() {
     }
     await tester.tap(find.byTooltip('Día anterior'));
     await tester.pumpAndSettle();
-    expect(find.text(dayKey(DateTime.now().subtract(const Duration(days: 1)))), findsOneWidget);
+    expect(find.textContaining('Ayer, '), findsOneWidget);
   });
 
-  testWidgets('un día vacío dice cómo empezar', (tester) async {
+  testWidgets('un día vacío enseña las cuatro franjas con su +', (tester) async {
     await open(tester);
 
-    expect(find.text('Todavía no has apuntado nada este día'), findsOneWidget);
-    expect(find.text('Apunta tu primera comida con el + de una franja o con Apuntar comida.'), findsOneWidget);
+    expect(find.text('Sin apuntar'), findsNWidgets(4));
+    for (final name in ['Desayuno', 'Comida', 'Snack', 'Cena']) {
+      expect(find.byTooltip('Apuntar en $name'), findsOneWidget, reason: name);
+    }
   });
 
   testWidgets('con la letra a 1.5x en un móvil estrecho nada se sale', (tester) async {
@@ -97,6 +105,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     }
-    expect(find.text('Hacer foto'), findsOneWidget);
+    expect(find.text('Las kcal son aproximadas.'), findsOneWidget);
   });
 }

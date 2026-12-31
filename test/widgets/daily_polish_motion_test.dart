@@ -112,37 +112,23 @@ void main() {
       expect(sizes.first.curve, Curves.easeOutCubic);
 
       // Al añadir una comida la franja crece suave; al borrarla, encoge
-      final heightBefore = tester.getSize(find.byType(Card)).height;
+      final heightBefore = tester.getSize(find.byType(MealSlotCard)).height;
       await tester.pumpWidget(slot([meal('m1', 'Avena', 195), meal('m2', 'Plátano', 90)]));
       await tester.pump(const Duration(milliseconds: 130)); // a mitad del crecimiento
-      final midHeight = tester.getSize(find.byType(Card)).height;
+      final midHeight = tester.getSize(find.byType(MealSlotCard)).height;
       expect(midHeight, greaterThan(heightBefore));
 
       await tester.pumpAndSettle();
-      final grownHeight = tester.getSize(find.byType(Card)).height;
+      final grownHeight = tester.getSize(find.byType(MealSlotCard)).height;
       expect(grownHeight, greaterThan(midHeight));
 
       await tester.pumpWidget(slot([meal('m1', 'Avena', 195)]));
       await tester.pumpAndSettle();
-      expect(tester.getSize(find.byType(Card)).height, lessThan(grownHeight));
+      expect(tester.getSize(find.byType(MealSlotCard)).height, lessThan(grownHeight));
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('el + y el borrar dan feedback táctil sin callbacks (no roban el tap)', (tester) async {
-      await tester.pumpWidget(slot([meal('m1', 'Avena', 195)]));
-      await tester.pumpAndSettle();
-
-      // El + de la franja y el borrado de cada fila llevan TactilePress sin callbacks
-      final addPress = find.ancestor(of: find.byTooltip('Apuntar en Desayuno'), matching: find.byType(TactilePress));
-      expect(addPress, findsOneWidget);
-      expect(tester.widget<TactilePress>(addPress).onTap, isNull);
-      expect(tester.widget<TactilePress>(addPress).onLongPress, isNull);
-
-      final deletePress = find.ancestor(of: find.byTooltip('Borrar'), matching: find.byType(TactilePress));
-      expect(deletePress, findsOneWidget);
-      expect(tester.widget<TactilePress>(deletePress).onTap, isNull);
-
-      // El tap llega igual al IconButton de dentro (ni doble ni cancelado)
+    testWidgets('el + da feedback táctil y deslizar un alimento lo quita', (tester) async {
       var added = 0;
       var deleted = 0;
       await tester.pumpWidget(host(MealSlotCard(
@@ -152,8 +138,14 @@ void main() {
         onDelete: (_) => deleted++,
       )));
       await tester.pumpAndSettle();
+
+      final addPress = find.ancestor(of: find.byTooltip('Apuntar en Desayuno'), matching: find.byType(TactilePress));
+      expect(addPress, findsOneWidget);
+      expect(tester.widget<TactilePress>(addPress).onTap, isNull);
+      expect(tester.widget<TactilePress>(addPress).onLongPress, isNull);
+
       await tester.tap(find.byTooltip('Apuntar en Desayuno'));
-      await tester.tap(find.byTooltip('Borrar'));
+      await tester.drag(find.text('Avena'), const Offset(-600, 0));
       await tester.pumpAndSettle();
       expect(added, 1);
       expect(deleted, 1);
@@ -190,7 +182,11 @@ void main() {
         await tester.pumpAndSettle();
         // El subtotal y la fila de la comida con la misma suma
         expect(find.text('195 kcal'), findsNWidgets(2));
-        expect(find.text('P 12'), findsOneWidget);
+        await tester.tap(find.text('Avena'));
+        await tester.pumpAndSettle();
+        expect(find.text('Proteína: 12 g'), findsOneWidget);
+        await tester.tap(find.text('Listo'));
+        await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
       }
     });

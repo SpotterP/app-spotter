@@ -2,6 +2,7 @@ import 'package:app_spotter/models/meal.dart';
 import 'package:app_spotter/models/user.dart';
 import 'package:app_spotter/providers/auth_provider.dart';
 import 'package:app_spotter/screens/meals_screen.dart';
+import 'package:app_spotter/widgets/meals/food_row.dart';
 import 'package:app_spotter/utils/meal_math.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -10,6 +11,12 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 // Las franjas de comida: desayuno, comida, cena y snack
+// A las 17:30 no toca ninguna comida: salen las cuatro franjas sin la tarjeta dorada
+DateTime quietHour() {
+  final today = DateTime.now();
+  return DateTime(today.year, today.month, today.day, 17, 30);
+}
+
 void main() {
   final avena = {'_id': 'f1', 'name': 'Avena', 'caloriesPer100g': 389};
   final pollo = {'_id': 'f2', 'name': 'Pollo a la plancha', 'caloriesPer100g': 165};
@@ -95,32 +102,24 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
 
-      await tester.pumpWidget(ChangeNotifierProvider<AuthProvider>.value(value: session(), child: const MaterialApp(home: MealsScreen())));
+      await tester.pumpWidget(ChangeNotifierProvider<AuthProvider>.value(value: session(), child: const MaterialApp(home: MealsScreen(now: quietHour))));
       await tester.pumpAndSettle();
     }
 
-    // Busca, elige el alimento, pone los gramos y, si se pide, cambia la franja
-    Future<void> apuntar(WidgetTester tester, String busca, String gramos, {String? franja}) async {
-      // El bloque de apuntar solo sale al pulsar Apuntar comida (y se cierra al guardar)
-      if (find.byIcon(Icons.search).evaluate().isEmpty) {
-        await tester.tap(find.widgetWithText(FilledButton, 'Apuntar comida'));
-        await tester.pumpAndSettle();
-      }
-      await tester.enterText(find.widgetWithText(TextField, 'Buscar alimento').first, busca);
+    // Abre Apuntar en una franja, busca, elige el alimento, pone los gramos y guarda
+    Future<void> apuntar(WidgetTester tester, String busca, String gramos, {String franja = 'Snack'}) async {
+      await tester.tap(find.byTooltip('Apuntar en $franja'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.widgetWithText(TextField, 'Qué has comido'), busca);
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Elegir'));
+      await tester.tap(find.byType(FoodRow));
       await tester.pumpAndSettle();
       await tester.enterText(find.widgetWithText(TextField, 'Gramos'), gramos);
       await tester.pump();
-      if (franja != null) {
-        await tester.ensureVisible(find.widgetWithText(ChoiceChip, franja));
-        await tester.tap(find.widgetWithText(ChoiceChip, franja));
-        await tester.pumpAndSettle();
-      }
-      final saveBtn = find.widgetWithText(FilledButton, 'Guardar en ${(franja ?? 'Merienda').toLowerCase()}');
-      await tester.ensureVisible(saveBtn);
-      await tester.tap(saveBtn);
+      final save = find.textContaining(RegExp(r'^Añadir \d+ kcal$'));
+      await tester.ensureVisible(save);
+      await tester.tap(save);
       await tester.pumpAndSettle();
     }
 
@@ -134,18 +133,18 @@ void main() {
       // La kcal de cada franja sale una vez en su cabecera y otra en su comida
       expect(find.text('195 kcal'), findsNWidgets(2));
       expect(find.text('248 kcal'), findsNWidgets(2));
-      expect(find.text('Sin apuntar todavía'), findsNWidgets(2)); // merienda y cena
-      expect(find.text('Total del día: 443 kcal'), findsOneWidget);
+      expect(find.text('Sin apuntar'), findsNWidgets(2)); // snack y cena
+      expect(find.text('443'), findsOneWidget);
     });
 
-    testWidgets('sin tocar la franja, la comida va a Snack (que se ve como Merienda)', (tester) async {
+    testWidgets('con el + de Snack, la comida va a Snack', (tester) async {
       await open(tester);
 
       await apuntar(tester, 'avena', '30');
 
       expect(posted.single!['mealTime'], 'snack');
       expect(find.text('117 kcal'), findsNWidgets(2));
-      expect(find.text('Sin apuntar todavía'), findsNWidgets(3)); // desayuno, comida y cena
+      expect(find.text('Sin apuntar'), findsNWidgets(3)); // desayuno, comida y cena
     });
   });
 }
