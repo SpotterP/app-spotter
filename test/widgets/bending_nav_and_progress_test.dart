@@ -7,7 +7,7 @@ import 'package:app_spotter/services/http_client.dart';
 import 'package:app_spotter/theme/app_theme.dart';
 import 'package:app_spotter/widgets/bending_nav_indicator.dart';
 import 'package:app_spotter/widgets/body_weight_card.dart';
-import 'package:app_spotter/widgets/muscles_card.dart';
+import 'package:app_spotter/widgets/period_muscles_card.dart';
 import 'package:app_spotter/widgets/progress_summary_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -210,11 +210,11 @@ void main() {
 
     testWidgets('el selector cambia de sección y solo se ve un cuerpo', (tester) async {
       await open(tester);
-      expect(find.byType(MusclesCard), findsNothing);
+      expect(find.byType(PeriodMusclesCard), findsNothing);
 
       await tester.tap(find.text('Cuerpo'));
       await tester.pumpAndSettle();
-      expect(find.byType(MusclesCard), findsOneWidget);
+      expect(find.byType(PeriodMusclesCard), findsOneWidget);
       expect(find.text('Tus ejercicios'), findsNothing);
       expect(tester.takeException(), isNull);
     });
@@ -224,7 +224,7 @@ void main() {
 
       await tester.tap(find.text('Cuerpo'));
       await tester.pump();
-      expect(find.byType(MusclesCard), findsOneWidget);
+      expect(find.byType(PeriodMusclesCard), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

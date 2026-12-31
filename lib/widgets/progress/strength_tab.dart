@@ -123,7 +123,7 @@ class _StrengthTabState extends State<StrengthTab> {
           ),
         const SizedBox(height: 16),
         KitRow(
-          title: 'Récords y mascota',
+          title: 'Récords',
           subtitle: 'Búscalos y ordénalos por peso o fecha',
           trailing: const Icon(Icons.chevron_right_rounded),
           onTap: () => _open(_Records(refreshKey: progress)),
@@ -140,7 +140,7 @@ class _StrengthTabState extends State<StrengthTab> {
   }
 }
 
-// Los récords con su buscador y la mascota de la racha, en pantalla aparte
+// Los récords con su buscador, en pantalla aparte
 class _Records extends StatelessWidget {
   final Object refreshKey;
 
@@ -148,10 +148,9 @@ class _Records extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final user = context.read<AuthProvider>().user;
     return ChromeScaffold(
       appBar: AppBar(title: const Text('Tus récords')),
-      body: ListView(padding: const EdgeInsets.all(16), children: [ProgressSummaryCard(refreshKey: refreshKey, userId: user?.id)]),
+      body: ListView(padding: const EdgeInsets.all(16), children: [ProgressSummaryCard(refreshKey: refreshKey)]),
     );
   }
 }

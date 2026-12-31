@@ -6,8 +6,8 @@ import 'package:app_spotter/theme/app_theme.dart';
 import 'package:app_spotter/widgets/body_measurements_card.dart';
 import 'package:app_spotter/widgets/body_weight_card.dart';
 import 'package:app_spotter/widgets/muscle_ranks_card.dart';
-import 'package:app_spotter/widgets/muscles_card.dart';
-import 'package:app_spotter/widgets/soreness_card.dart';
+import 'package:app_spotter/widgets/period_muscles_card.dart';
+import 'package:app_spotter/widgets/progress/soreness_view.dart';
 import 'package:app_spotter/widgets/weekly_bars_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -115,13 +115,13 @@ void main() {
   testWidgets('Cuerpo tiene los músculos, el nivel y las molestias', (tester) async {
     await open(tester);
     await go(tester, 'Cuerpo');
-    expect(find.byType(MusclesCard), findsOneWidget);
+    expect(find.byType(PeriodMusclesCard), findsOneWidget);
 
     await go(tester, 'Nivel');
     expect(find.byType(MuscleRanksCard), findsOneWidget);
 
     await go(tester, 'Molestias');
-    expect(find.byType(SorenessCard), findsOneWidget);
+    expect(find.byType(SorenessView), findsOneWidget);
   });
 
   testWidgets('Medidas enseña peso corporal, medidas, pulsaciones y fotos', (tester) async {
