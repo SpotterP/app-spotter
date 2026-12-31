@@ -10,10 +10,12 @@ import '../services/heart_rate_service.dart';
 import '../services/http_client.dart';
 import '../services/pulse_camera.dart';
 import '../services/usage_tracker.dart';
+import '../theme/app_palette.dart';
 import '../utils/camera_permission.dart';
 import '../utils/heart_rate_math.dart';
 import '../utils/meal_math.dart';
-import '../widgets/chrome_card.dart';
+import '../widgets/chrome_scaffold.dart';
+import '../widgets/kit/kit.dart';
 
 // En qué punto está la medición
 enum _Step { ready, opening, measuring, done, unreliable }
@@ -195,59 +197,40 @@ class _HeartRateScreenState extends State<HeartRateScreen> with WidgetsBindingOb
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final p = context.palette;
+    final muted = TextStyle(fontSize: 14, color: p.inkMuted);
 
-    return Scaffold(
+    return ChromeScaffold(
       appBar: AppBar(title: const Text('Pulsaciones')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          ChromeCard(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  ..._buildStep(scheme),
-                  if (_error != null) ...[
-                    const SizedBox(height: 12),
-                    Semantics(liveRegion: true, child: Text(_error!, style: TextStyle(color: scheme.error))),
-                  ],
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(Icons.info_outline, size: 20, color: scheme.onSurfaceVariant),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                    'El resultado es orientativo: no es un dato médico y no sirve para diagnosticar. '
-                    'El vídeo se analiza en tu móvil, no se guarda ni se envía.',
-                    style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant)),
-              ),
-            ],
-          ),
-          const SizedBox(height: 24),
-          const Text('Tu historial', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 8),
-          ..._buildHistory(scheme),
+          ..._buildStep(context),
+          if (_error != null) ...[
+            const SizedBox(height: 12),
+            Semantics(liveRegion: true, child: Text(_error!, style: TextStyle(color: p.danger))),
+          ],
+          const SizedBox(height: 18),
+          Text(
+              'El resultado es orientativo: no es un dato médico y no sirve para diagnosticar. '
+              'El vídeo se analiza en tu móvil, no se guarda ni se envía.',
+              style: muted),
+          const SectionTitle('Tu historial'),
+          ..._buildHistory(context),
         ],
       ),
     );
   }
 
-  // Lo que se ve en la tarjeta según el punto de la medición
-  List<Widget> _buildStep(ColorScheme scheme) {
+  // Lo que se ve arriba según el punto de la medición
+  List<Widget> _buildStep(BuildContext context) {
+    final p = context.palette;
     switch (_step) {
       case _Step.ready:
         return [
           const Text('Tapa con la yema del dedo la cámara de atrás y el flash, sin apretar, y no te muevas durante $_seconds segundos.'),
           const SizedBox(height: 16),
-          FilledButton.icon(onPressed: _start, icon: const Icon(Icons.favorite), label: const Text('Empezar a medir')),
+          MetalButton(label: 'Empezar a medir', kind: MetalButtonKind.gold, icon: Icons.favorite, onPressed: _start),
         ];
 
       case _Step.opening:
@@ -263,8 +246,8 @@ class _HeartRateScreenState extends State<HeartRateScreen> with WidgetsBindingOb
                 fit: StackFit.expand,
                 children: [
                   CircularProgressIndicator(
-                      value: 1 - _left / _seconds, strokeWidth: 8, backgroundColor: scheme.surfaceContainerHighest),
-                  Center(child: Text('$_left', style: const TextStyle(fontSize: 40, fontWeight: FontWeight.bold))),
+                      value: 1 - _left / _seconds, strokeWidth: 8, backgroundColor: p.border),
+                  Center(child: Text('$_left', style: displayStyle(context, size: 40))),
                 ],
               ),
             ),
@@ -277,19 +260,19 @@ class _HeartRateScreenState extends State<HeartRateScreen> with WidgetsBindingOb
                     ? 'Midiendo… No muevas el dedo.'
                     : 'Coloca bien el dedo: tapa la cámara y el flash, y no lo muevas.',
                 textAlign: TextAlign.center,
-                style: _fingerOn ? null : TextStyle(color: scheme.error)),
+                style: _fingerOn ? null : TextStyle(color: p.danger)),
           ),
           const SizedBox(height: 8),
-          TextButton(onPressed: () => _finish(_Step.ready), child: const Text('Cancelar')),
+          MetalButton(label: 'Cancelar', kind: MetalButtonKind.text, onPressed: () => _finish(_Step.ready)),
         ];
 
       case _Step.done:
         return [
-          Text('$_bpm', textAlign: TextAlign.center, style: const TextStyle(fontSize: 56, fontWeight: FontWeight.bold)),
+          Text('$_bpm', textAlign: TextAlign.center, style: displayStyle(context, size: 56)),
           const Text('pulsaciones por minuto', textAlign: TextAlign.center),
           const SizedBox(height: 16),
-          FilledButton(onPressed: _saving || _saved ? null : _save, child: Text(_saved ? 'Guardado' : 'Guardar')),
-          TextButton(onPressed: _saving ? null : _start, child: const Text('Medir otra vez')),
+          MetalButton(label: _saved ? 'Guardado' : 'Guardar', kind: MetalButtonKind.gold, onPressed: _saving || _saved ? null : _save),
+          MetalButton(label: 'Medir otra vez', kind: MetalButtonKind.text, onPressed: _saving ? null : _start),
         ];
 
       case _Step.unreliable:
@@ -298,29 +281,29 @@ class _HeartRateScreenState extends State<HeartRateScreen> with WidgetsBindingOb
           const SizedBox(height: 4),
           const Text('La señal no es fiable. Tapa del todo la cámara y el flash, sin apretar mucho, y no muevas la mano.'),
           const SizedBox(height: 16),
-          FilledButton(onPressed: _start, child: const Text('Repetir')),
+          MetalButton(label: 'Repetir', kind: MetalButtonKind.gold, onPressed: _start),
         ];
     }
   }
 
-  List<Widget> _buildHistory(ColorScheme scheme) {
+  List<Widget> _buildHistory(BuildContext context) {
+    final p = context.palette;
     final history = _history;
-    if (_historyError != null) return [Text(_historyError!, style: TextStyle(color: scheme.error))];
+    if (_historyError != null) return [Text(_historyError!, style: TextStyle(color: p.danger))];
     if (history == null) return const [Center(child: CircularProgressIndicator())];
     if (history.isEmpty) {
-      return [Text('Todavía no has guardado ninguna medición.', style: TextStyle(color: scheme.onSurfaceVariant))];
+      return [Text('Todavía no has guardado ninguna medición.', style: TextStyle(color: p.inkMuted))];
     }
 
     return [
       for (final heartRate in history)
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: Icon(Icons.favorite, color: scheme.primary),
-          title: Text('${heartRate.bpm} ppm'),
-          subtitle: Text([
-            formatDay(heartRate.date),
-            if (heartRate.createdAt != null) formatTime(heartRate.createdAt!),
-          ].join(' · ')),
+        KitRow(
+          leading: const Icon(Icons.favorite_border_rounded),
+          title: '${heartRate.bpm} ppm',
+          subtitle: heartRate.createdAt == null
+              ? formatDay(heartRate.date)
+              : '${formatDay(heartRate.date)} a las ${formatTime(heartRate.createdAt!)}',
+          last: heartRate == history.last,
         ),
     ];
   }

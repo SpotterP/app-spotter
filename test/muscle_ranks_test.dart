@@ -3,6 +3,7 @@ import 'package:app_spotter/providers/auth_provider.dart';
 import 'package:app_spotter/services/http_client.dart';
 import 'package:app_spotter/services/progress_service.dart';
 import 'package:app_spotter/widgets/muscle_ranks_card.dart';
+import 'package:app_spotter/widgets/progress/body_answer.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -92,11 +93,14 @@ void main() {
   testWidgets('veo el rango de cada grupo y lo que me falta para subir', (tester) async {
     await pump(tester, () async => MuscleRanks.fromJson(json));
 
-    expect(find.text('Rangos de fuerza'), findsOneWidget);
-    expect(find.text('Pecho'), findsOneWidget);
-    expect(find.text('Oro'), findsOneWidget);
+    expect(find.textContaining('Lo más fuerte, '), findsOneWidget);
+    Finder inRows(String text) => find.descendant(of: find.byType(BodyRow), matching: find.text(text));
+    expect(inRows('Pecho'), findsOneWidget);
+    expect(inRows('Oro'), findsOneWidget);
     expect(find.text('Te falta 0.25× tu peso para Platino'), findsOneWidget);
-    expect(find.text('Diamante'), findsOneWidget);
+    expect(inRows('Diamante'), findsOneWidget);
+    // La leyenda nombra los seis rangos
+    expect(find.text('Platino'), findsOneWidget);
     expect(find.text('Rango máximo'), findsOneWidget);
     expect(find.text('Cardio'), findsNothing);
   });
@@ -124,5 +128,19 @@ void main() {
 
     expect(find.text('No se pudo cargar'), findsOneWidget);
     expect(find.text('Reintentar'), findsOneWidget);
+  });
+
+  testWidgets('cabe en 320 con la letra al 150 %', (tester) async {
+    tester.view.physicalSize = const Size(320, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(MaterialApp(
+      builder: (context, child) => MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.5)), child: child!),
+      home: Scaffold(body: SingleChildScrollView(child: MuscleRanksCard(refreshKey: 'a', loader: () async => MuscleRanks.fromJson(json)))),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
   });
 }

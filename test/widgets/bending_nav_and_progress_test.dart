@@ -7,7 +7,7 @@ import 'package:app_spotter/services/http_client.dart';
 import 'package:app_spotter/theme/app_theme.dart';
 import 'package:app_spotter/widgets/bending_nav_indicator.dart';
 import 'package:app_spotter/widgets/body_weight_card.dart';
-import 'package:app_spotter/widgets/muscles_card.dart';
+import 'package:app_spotter/widgets/period_muscles_card.dart';
 import 'package:app_spotter/widgets/progress_summary_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -42,10 +42,6 @@ BendingNavPainter _painterOf(WidgetTester tester) => tester
 // Skeletonizer de skeletonizer 3.x es abstracta (el tipo real es privado), así que no vale
 // find.byType: se busca por predicado.
 final _skeletonizers = find.byWidgetPredicate((w) => w is Skeletonizer);
-
-// La clave del AnimatedSwitcher del cuerpo de Progreso (los Odómetros de StreakPet también
-// llevan AnimatedSwitchers, así que no vale find.byType a secas)
-const _sectionSwitcherKey = ValueKey('progress-section-switcher');
 
 void main() {
   group('BendingNavIndicator', () {
@@ -165,7 +161,7 @@ void main() {
     });
   });
 
-  group('ProgressScreen con secciones animadas', () {
+  group('ProgressScreen con secciones', () {
     setUp(() {
       SharedPreferences.setMockInitialValues({});
       FlutterSecureStorage.setMockInitialValues({'token': 't', 'refreshToken': 'r'});
@@ -212,43 +208,23 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
     }
 
-    testWidgets('el cambio de sección anima con AnimatedSwitcher y el indicador se alinea con los chips', (tester) async {
+    testWidgets('el selector cambia de sección y solo se ve un cuerpo', (tester) async {
       await open(tester);
+      expect(find.byType(PeriodMusclesCard), findsNothing);
 
-      // El indicador vive debajo de los chips y sigue sus anchos reales
-      expect(find.byType(BendingNavIndicator), findsOneWidget);
-      expect(find.byKey(_sectionSwitcherKey), findsOneWidget);
-      final indicator = tester.widget<BendingNavIndicator>(find.byType(BendingNavIndicator));
-      expect(indicator.count, 5);
-      expect(indicator.selectedIndex, ProgressSection.resumen.index);
-      expect(indicator.anchors, hasLength(5));
-      // Los anchors medidos no son equiespaciados: los chips miden distinto
-      expect(indicator.anchors, isNot(contains(0.1)));
-
-      // Al pulsar Cuerpo arranca la transición del cuerpo y el indicador se desliza
-      await tester.ensureVisible(find.text('Cuerpo'));
       await tester.tap(find.text('Cuerpo'));
-      await tester.pump(const Duration(milliseconds: 100));
-      expect(tester.hasRunningAnimations, isTrue);
-      expect(find.byType(MusclesCard), findsOneWidget);
-
       await tester.pumpAndSettle();
-      expect(tester.hasRunningAnimations, isFalse);
-      expect(find.byType(MusclesCard), findsOneWidget);
-      expect(find.text('Últimos entrenos'), findsNothing);
-      expect(_painterOf(tester).focus, closeTo(0.3, 0.06)); // centro del chip Cuerpo medido
+      expect(find.byType(PeriodMusclesCard), findsOneWidget);
+      expect(find.text('Tus ejercicios'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
     testWidgets('con disableAnimations el cuerpo salta de sección sin animar', (tester) async {
       await open(tester, disableAnimations: true);
 
-      await tester.ensureVisible(find.text('Cuerpo'));
       await tester.tap(find.text('Cuerpo'));
       await tester.pump();
-      // Un fotograma y el cuerpo ya es el de Cuerpo: sin fundido ni deslizamiento
-      expect(find.byType(MusclesCard), findsOneWidget);
-      expect(find.text('Últimos entrenos'), findsNothing);
+      expect(find.byType(PeriodMusclesCard), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

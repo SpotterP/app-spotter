@@ -8,9 +8,8 @@ import '../services/http_client.dart';
 import '../services/progress_service.dart';
 import 'chrome_card.dart';
 import 'line_chart.dart';
-import 'streak_pet.dart';
 
-// Arriba del Progreso: la mascota que crece con la racha semanal, el récord de cada ejercicio y una gráfica con lo
+// La pantalla de récords: el récord de cada ejercicio y una gráfica con lo
 // que se ha levantado cada semana (GET /users/me/progress/summary).
 // Sin entrenamientos anima a hacer el primero. Si falla la carga, dice el error y deja reintentar.
 // Se vuelve a pedir sola cuando cambia refreshKey (la pantalla de progreso lo cambia al llegar un entrenamiento nuevo).
@@ -19,10 +18,7 @@ class ProgressSummaryCard extends StatefulWidget {
   // Cómo se pide el resumen. Por defecto, a la API con la sesión del usuario; los tests ponen la suya
   final Future<ProgressSummary> Function()? loader;
 
-  // Id del usuario, para guardar la etapa de su mascota que ya ha visto
-  final String? userId;
-
-  const ProgressSummaryCard({super.key, required this.refreshKey, this.loader, this.userId});
+  const ProgressSummaryCard({super.key, required this.refreshKey, this.loader});
 
   @override
   State<ProgressSummaryCard> createState() => _ProgressSummaryCardState();
@@ -99,21 +95,11 @@ class _ProgressSummaryCardState extends State<ProgressSummaryCard> {
         ),
       );
     } else if (summary.isEmpty) {
-      // Sin racha se ve el huevo, y debajo el mensaje de ánimo
-      content = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          StreakPet(summary: summary, userId: widget.userId),
-          const SizedBox(height: 16),
-          Text('Todavía no has entrenado. Haz tu primer entreno y aquí verás tu racha y tus récords.', style: TextStyle(color: scheme.onSurfaceVariant)),
-        ],
-      );
+      content = Text('Todavía no has entrenado. Haz tu primer entreno y aquí verás tus récords.', style: TextStyle(color: scheme.onSurfaceVariant));
     } else {
       content = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          StreakPet(summary: summary, userId: widget.userId),
-          const SizedBox(height: 16),
           _RecordsSection(summary: summary),
           const SizedBox(height: 16),
           const Text('Volumen por semana', style: TextStyle(fontWeight: FontWeight.bold)),
