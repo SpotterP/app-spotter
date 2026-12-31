@@ -1,21 +1,16 @@
 import 'dart:ui' as ui;
 
-import 'package:app_spotter/models/progress.dart';
 import 'package:app_spotter/utils/streak_pet.dart';
 import 'package:app_spotter/widgets/mascot_art.dart';
-import 'package:app_spotter/widgets/streak_pet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 // Las 31 especies del catálogo (las 11 originales y las 20 del artboard):
-// cada una tiene nombre, frase y familia, se dibuja en las 5 etapas sin excepción
-// y aparece en el selector de compañero.
+// cada una tiene nombre, frase y familia, se dibuja en las 5 etapas sin excepción.
+// El selector está en pet_screen_test.
 void main() {
   Widget app(Widget child) => MaterialApp(home: Scaffold(body: SingleChildScrollView(child: child)));
-
-  ProgressSummary summary(int weeks, {int sessions = 2, int goal = 3}) =>
-      ProgressSummary(streak: 0, weeklyStreak: weeks, weekSessions: sessions, weeklyGoal: goal, records: [], weeks: []);
 
   const ids = [
     'osi', 'zori', 'michi', 'dragon', 'panda', 'perro', 'gato', 'tigre', 'zorro', 'lobo', 'conejo',
@@ -166,73 +161,6 @@ void main() {
       expect(tester.getSize(find.byType(MascotFace)), const Size(40, 40));
       expect(find.bySemanticsLabel('Ánimo de Marta'), findsOneWidget);
       handle.dispose();
-    });
-  });
-
-  group('selector de compañero', () {
-    setUp(() => SharedPreferences.setMockInitialValues({}));
-
-    testWidgets('la hoja lista las 31 con nombre, descripción y dibujo', (tester) async {
-      await tester.pumpWidget(app(StreakPet(summary: summary(3), userId: 'u1')));
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.widgetWithText(OutlinedButton, 'Cambiar compañero'));
-      await tester.pumpAndSettle();
-
-      final sheet = find.byType(BottomSheet);
-      expect(find.descendant(of: sheet, matching: find.text('Elige tu compañero')), findsOneWidget);
-      for (final species in PetSpecies.values) {
-        expect(
-          find.descendant(of: sheet, matching: find.text(petSpeciesNames[species]!)),
-          findsOneWidget,
-          reason: 'falta ${petSpeciesNames[species]} en la hoja',
-        );
-        expect(
-          find.descendant(of: sheet, matching: find.text(petSpeciesDescriptions[species]!)),
-          findsOneWidget,
-          reason: 'falta la descripción de ${petSpeciesNames[species]}',
-        );
-      }
-      expect(find.descendant(of: sheet, matching: find.byType(ListTile)), findsNWidgets(31));
-      expect(find.descendant(of: sheet, matching: find.byType(MascotIllustration)), findsNWidgets(31));
-    });
-
-    testWidgets('se puede elegir una especie nueva y queda guardada', (tester) async {
-      await tester.pumpWidget(app(StreakPet(summary: summary(3), userId: 'u1')));
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.widgetWithText(OutlinedButton, 'Cambiar compañero'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.descendant(of: find.byType(BottomSheet), matching: find.text('Dragón')));
-      await tester.pumpAndSettle();
-
-      expect(await loadPetSpecies('u1'), PetSpecies.dragon);
-      expect(find.text('Dragón'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('se puede elegir una de las 20 nuevas y se recupera por su id', (tester) async {
-      await tester.pumpWidget(app(StreakPet(summary: summary(3), userId: 'u1')));
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.widgetWithText(OutlinedButton, 'Cambiar compañero'));
-      await tester.pumpAndSettle();
-      final tile = find.descendant(of: find.byType(BottomSheet), matching: find.text('Mapache'));
-      await tester.ensureVisible(tile);
-      await tester.pumpAndSettle();
-      await tester.tap(tile);
-      await tester.pumpAndSettle();
-
-      expect(await loadPetSpecies('u1'), PetSpecies.mapache);
-      expect(find.text('Mapache'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-
-      // Al volver a abrir, la especie guardada se recupera por su id
-      SharedPreferences.setMockInitialValues({'petSpecies.u1': 'mapache'});
-      await tester.pumpWidget(app(StreakPet(key: const ValueKey('recarga'), summary: summary(3), userId: 'u1')));
-      await tester.pumpAndSettle();
-      expect(tester.widget<MascotIllustration>(find.byType(MascotIllustration)).species, PetSpecies.mapache);
-      expect(find.text('Mapache'), findsOneWidget);
     });
   });
 }

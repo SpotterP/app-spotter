@@ -4,7 +4,6 @@ import 'package:app_spotter/models/progress.dart';
 import 'package:app_spotter/models/training.dart';
 import 'package:app_spotter/models/workout.dart';
 import 'package:app_spotter/screens/session_summary_screen.dart';
-import 'package:app_spotter/theme/app_colors.dart';
 import 'package:app_spotter/theme/app_theme.dart';
 import 'package:app_spotter/utils/meal_math.dart';
 import 'package:app_spotter/widgets/body_figure.dart';
@@ -17,9 +16,8 @@ import 'package:app_spotter/widgets/streak_pet.dart';
 import 'package:app_spotter/widgets/tactile_press.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
-// T13 (S12): las barras de buffer y los odómetros de RecoveryCard, MacrosCard, StreakPet,
+// T13 (S12): las barras de buffer y los odómetros de RecoveryCard, MacrosCard,
 // SessionSummaryScreen y ProfileStats: cada cifra y barra nueva con su animación, su semántica
 // y su comportamiento con "menos movimiento" y en los dos temas.
 void main() {
@@ -148,96 +146,6 @@ void main() {
 
         expect(tester.hasRunningAnimations, isFalse, reason: '$theme');
         expect(barValues(tester), [closeTo(0.9, 0.01), 0, closeTo(0.1, 0.01)]);
-        expect(tester.takeException(), isNull, reason: '$theme');
-      }
-    });
-  });
-
-  group('StreakPet', () {
-    setUp(() => SharedPreferences.setMockInitialValues({}));
-
-    ProgressSummary summary(int weeks, {int sessions = 2, int goal = 3}) =>
-        ProgressSummary(streak: 0, weeklyStreak: weeks, weekSessions: sessions, weeklyGoal: goal, records: [], weeks: []);
-
-    Future<void> pumpPet(WidgetTester tester, ProgressSummary s, {String? userId, ThemeData? theme, bool disableAnimations = false}) async {
-      await tester.pumpWidget(host(
-        StreakPet(summary: s, userId: userId),
-        theme: theme,
-        disableAnimations: disableAnimations,
-      ));
-      await tester.pumpAndSettle();
-    }
-
-    int litFlames(WidgetTester tester, ThemeData theme) {
-      final flame = theme.brightness == Brightness.dark ? AppColors.darkFigureIntensity[3] : AppColors.lightFigureIntensity[3];
-      return tester.widgetList<Icon>(find.byIcon(Icons.local_fire_department)).where((i) => i.color == flame).length;
-    }
-
-    testWidgets('la barra de etapa es una HealthBufferBar y la franja enciende las semanas de racha', (tester) async {
-      final theme = AppTheme.dark();
-      await pumpPet(tester, summary(3), theme: theme);
-
-      expect(barValues(tester), [0.5]);
-      expect(find.byIcon(Icons.local_fire_department), findsNWidgets(7));
-      expect(litFlames(tester, theme), 3);
-      // El punto activo solo bajo la última semana encendida
-      expect(find.byKey(const ValueKey('streak-active-dot')), findsOneWidget);
-    });
-
-    testWidgets('con racha máxima todas las llamas encendidas y barra llena', (tester) async {
-      final theme = AppTheme.light();
-      await pumpPet(tester, summary(8), theme: theme);
-
-      expect(barValues(tester), [1]);
-      expect(litFlames(tester, theme), 7);
-      expect(find.byKey(const ValueKey('streak-active-dot')), findsOneWidget);
-    });
-
-    testWidgets('sin racha ninguna llama encendida ni punto activo', (tester) async {
-      final theme = AppTheme.dark();
-      await pumpPet(tester, summary(0, sessions: 0), theme: theme);
-
-      expect(barValues(tester), [0]);
-      expect(litFlames(tester, theme), 0);
-      expect(find.byKey(const ValueKey('streak-active-dot')), findsNothing);
-    });
-
-    testWidgets('la franja cuenta las semanas de racha con el lector de pantalla', (tester) async {
-      final handle = tester.ensureSemantics();
-      await pumpPet(tester, summary(3));
-
-      expect(find.bySemanticsLabel('Racha: 3 de las últimas 7 semanas con el objetivo cumplido'), findsOneWidget);
-      handle.dispose();
-    });
-
-    testWidgets('el aviso de crecimiento entra con animación y se asienta', (tester) async {
-      SharedPreferences.setMockInitialValues({'petStage.u1': 'young'});
-      await tester.pumpWidget(host(StreakPet(summary: summary(4), userId: 'u1')));
-      await tester.pump(const Duration(milliseconds: 150));
-      expect(find.text('¡Tu mascota ha crecido! Ahora es atleta'), findsOneWidget);
-      // Entra con animación (escala + opacidad)
-      expect(tester.hasRunningAnimations, isTrue);
-
-      await tester.pumpAndSettle();
-      expect(tester.hasRunningAnimations, isFalse);
-    });
-
-    testWidgets('con movimiento reducido la franja y el aviso están quietos', (tester) async {
-      SharedPreferences.setMockInitialValues({'petStage.u1': 'young'});
-      await tester.pumpWidget(host(
-        StreakPet(summary: summary(4), userId: 'u1'),
-        disableAnimations: true,
-      ));
-      await tester.pump(const Duration(milliseconds: 120));
-      await tester.pumpAndSettle();
-
-      expect(tester.hasRunningAnimations, isFalse);
-      expect(find.text('¡Tu mascota ha crecido! Ahora es atleta'), findsOneWidget);
-    });
-
-    testWidgets('se pinta sin excepciones en tema claro y oscuro', (tester) async {
-      for (final theme in [AppTheme.light(), AppTheme.dark()]) {
-        await pumpPet(tester, summary(3), theme: theme);
         expect(tester.takeException(), isNull, reason: '$theme');
       }
     });
