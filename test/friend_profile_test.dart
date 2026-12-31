@@ -65,6 +65,8 @@ void main() {
         if (path.startsWith('/users/me/friends/d/sessions?')) {
           return {'sessions': sessions, 'pagination': {'page': 1, 'hasNextPage': false}};
         }
+        if (path.contains('/compare')) return <String, dynamic>{};
+        if (path.contains('/workouts')) return {'workouts': []};
         return {'session': sessions.firstWhere((s) => s['_id'] == path.split('/').last)};
       },
       httpDownload: (path, {token}) async {
@@ -115,7 +117,7 @@ void main() {
 
     await openProfile(tester);
 
-    expect(find.text('Ya no puedes ver el perfil de Dora: no sois amigas.'), findsOneWidget);
+    expect(find.text('No puedes ver el perfil de Dora porque ya no está entre tus amigos.'), findsOneWidget);
   });
 
   testWidgets('sin conexión sale el error y se puede reintentar', (tester) async {

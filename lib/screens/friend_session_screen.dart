@@ -13,6 +13,7 @@ import '../services/usage_tracker.dart';
 import '../utils/session_stats.dart';
 import '../widgets/session_exercises.dart';
 import '../widgets/chrome_scaffold.dart';
+import '../widgets/kit/kit.dart';
 
 // Un entrenamiento de una amiga: las fotos que comparte y sus ejercicios con las series. Solo se mira
 class FriendSessionScreen extends StatefulWidget {
@@ -80,10 +81,8 @@ class _FriendSessionScreenState extends State<FriendSessionScreen> {
     final minutes = sessionMinutes(session);
 
     return [
-      Text(
-        '${formatDate(session.startedAt)} ${formatTime(session.startedAt)}${minutes == null ? '' : ' · $minutes min'}',
-        style: const TextStyle(fontSize: 16),
-      ),
+      Text('${formatDate(session.startedAt)} ${formatTime(session.startedAt)}', style: const TextStyle(fontSize: 16)),
+      if (minutes != null) Text('$minutes min'),
       const SizedBox(height: 8),
       Text('Total levantado: ${formatWeight(sessionVolume(session))} kg',
           style: const TextStyle(fontWeight: FontWeight.bold)),
@@ -101,7 +100,7 @@ class _FriendSessionScreenState extends State<FriendSessionScreen> {
     final session = _session;
 
     return ChromeScaffold(
-      appBar: AppBar(title: Text(widget.title)),
+      appBar: AppBar(title: Text(widget.title, maxLines: 1, softWrap: false, overflow: TextOverflow.fade, style: displayStyle(context, size: 24))),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
