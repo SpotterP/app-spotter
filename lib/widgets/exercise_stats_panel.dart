@@ -22,7 +22,10 @@ class ExerciseStatsPanel extends StatefulWidget {
   // Cómo se piden las estadísticas. Por defecto, a la API con la sesión del usuario; los tests ponen la suya
   final Future<ExerciseStats> Function(String exerciseId)? loader;
 
-  const ExerciseStatsPanel({super.key, required this.exercises, required this.refreshKey, this.loader});
+  // true en la pantalla de un solo ejercicio: sin título ni selector
+  final bool single;
+
+  const ExerciseStatsPanel({super.key, required this.exercises, required this.refreshKey, this.loader, this.single = false});
 
   @override
   State<ExerciseStatsPanel> createState() => _ExerciseStatsPanelState();
@@ -106,22 +109,24 @@ class _ExerciseStatsPanelState extends State<ExerciseStatsPanel> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Estadísticas por ejercicio', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 12),
-            // Los filtros, encima de lo que filtran
-            DropdownButtonFormField<String>(
-              initialValue: _selectedId,
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Ejercicio', border: OutlineInputBorder(), isDense: true),
-              items: [
-                for (final exercise in widget.exercises)
-                  DropdownMenuItem(value: exercise.id, child: Text(exercise.displayName(), overflow: TextOverflow.ellipsis)),
-              ],
-              onChanged: (id) {
-                if (id != null) _select(id);
-              },
-            ),
-            const SizedBox(height: 12),
+            if (!widget.single) ...[
+              const Text('Estadísticas por ejercicio', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 12),
+              // Los filtros, encima de lo que filtran
+              DropdownButtonFormField<String>(
+                initialValue: _selectedId,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Ejercicio', border: OutlineInputBorder(), isDense: true),
+                items: [
+                  for (final exercise in widget.exercises)
+                    DropdownMenuItem(value: exercise.id, child: Text(exercise.displayName(), overflow: TextOverflow.ellipsis)),
+                ],
+                onChanged: (id) {
+                  if (id != null) _select(id);
+                },
+              ),
+              const SizedBox(height: 12),
+            ],
             SegmentedButton<StatsMetric>(
               segments: const [
                 ButtonSegment(value: StatsMetric.weight, label: Text('Peso máximo')),

@@ -3,7 +3,12 @@ import 'package:flutter/material.dart';
 import '../models/progress.dart';
 import '../screens/session_detail_screen.dart';
 import '../services/share_service.dart';
+import '../theme/app_palette.dart';
+import '../utils/month_weeks.dart';
+import '../utils/session_stats.dart';
 import 'chrome_card.dart';
+import 'kit/kit.dart';
+import 'session_detail_stats.dart';
 
 // Un entrenamiento en una lista: su rutina y su fecha. Al tocarlo se abre el detalle
 class SessionTile extends StatefulWidget {
@@ -14,8 +19,10 @@ class SessionTile extends StatefulWidget {
   final List<TrainingSession> allSessions;
   // Cómo abre el detalle el menú de compartir. Por defecto el del móvil; los tests ponen el suyo
   final LinkSharer linkSharer;
-  // true dentro de un grupo mensual de Progreso: fila compacta sin tarjeta propia
-  final bool compact;
+  // true en el Historial de Progreso: fila sin tarjeta, con el día en grande y sus cifras
+  final bool history;
+  // En la búsqueda del historial, el mes en vez del día de la semana
+  final bool showMonth;
 
   const SessionTile({
     super.key,
@@ -23,7 +30,8 @@ class SessionTile extends StatefulWidget {
     required this.workoutNames,
     required this.allSessions,
     this.linkSharer = shareLinkWithPhone,
-    this.compact = false,
+    this.history = false,
+    this.showMonth = false,
   });
 
   @override
@@ -47,36 +55,67 @@ class _SessionTileState extends State<SessionTile> {
     return widget.workoutNames[widget.session.workoutId] ?? 'Rutina borrada';
   }
 
+  void _open() {
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => SessionDetailScreen(
+        session: widget.session.withShared(_shared),
+        routineName: _routineName,
+        allSessions: widget.allSessions,
+        linkSharer: widget.linkSharer,
+        onSharedChanged: (shared) {
+          if (mounted) setState(() => _shared = shared);
+        },
+      ),
+    ));
+  }
+
+  // "48 min, 3.040 kg, 1 récord": solo lo que se sabe
+  String get _summary {
+    final minutes = sessionMinutes(widget.session);
+    final kg = sessionVolume(widget.session);
+    final records = widget.session.exercises.expand((e) => e.sets).where((s) => s.isRecord).length;
+    return [
+      if (minutes != null) '$minutes min',
+      if (kg > 0) '${formatThousands(kg)} kg',
+      if (records > 0) records == 1 ? '1 récord' : '$records récords',
+      if (minutes == null && kg == 0) formatDate(widget.session.startedAt),
+      if (widget.session.location != null) widget.session.location!,
+    ].join(', ');
+  }
+
   @override
   Widget build(BuildContext context) {
-    final tile = ListTile(
-      dense: widget.compact,
-      visualDensity: widget.compact ? VisualDensity.compact : null,
-      contentPadding: widget.compact ? const EdgeInsets.symmetric(horizontal: 14, vertical: 0) : null,
-      title: Text(_routineName, maxLines: 1, overflow: TextOverflow.ellipsis),
-      subtitle: Text(
-        widget.session.location == null
-            ? formatDate(widget.session.startedAt)
-            : '${formatDate(widget.session.startedAt)} · ${widget.session.location}',
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
-      trailing: Icon(Icons.chevron_right, size: widget.compact ? 18 : 24),
-      onTap: () => Navigator.of(context).push(MaterialPageRoute(
-        builder: (_) => SessionDetailScreen(
-          session: widget.session.withShared(_shared),
-          routineName: _routineName,
-          allSessions: widget.allSessions,
-          linkSharer: widget.linkSharer,
-          onSharedChanged: (shared) {
-            if (mounted) setState(() => _shared = shared);
-          },
+    if (widget.history) {
+      final date = widget.session.startedAt;
+      return KitRow(
+        leading: SizedBox(
+          width: 40,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              FittedBox(fit: BoxFit.scaleDown, child: Text('${date.day}', style: displayStyle(context, size: 24))),
+              Text(widget.showMonth ? shortMonth(date.month) : weekdayShort[date.weekday - 1], style: TextStyle(fontSize: 13, color: context.palette.inkMuted)),
+            ],
+          ),
         ),
-      )),
-    );
+        title: _routineName,
+        subtitle: _summary,
+        trailing: const Icon(Icons.chevron_right_rounded),
+        onTap: _open,
+      );
+    }
 
-    if (widget.compact) return tile;
-    // La tarjeta del historial es la chapa Cromo; en la lista compacta, no (ya va dentro de una fila)
-    return ChromeCard(child: tile);
+    return ChromeCard(
+      child: ListTile(
+        title: Text(_routineName, maxLines: 1, overflow: TextOverflow.ellipsis),
+        subtitle: Text(
+          [formatDate(widget.session.startedAt), if (widget.session.location != null) widget.session.location!].join(', '),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: _open,
+      ),
+    );
   }
 }

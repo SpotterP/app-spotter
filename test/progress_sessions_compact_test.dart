@@ -26,6 +26,15 @@ void main() {
     {'_id': 's5', 'workout': 'w1', 'startedAt': '2026-10-04T12:00:00.000Z', 'exercises': []},
   ];
 
+  // Retrocede desde el mes de hoy hasta diciembre de 2026, sea cual sea la fecha en que se lance
+  Future<void> goToDecember(WidgetTester tester) async {
+    final now = DateTime.now();
+    for (var i = 0; i < (now.year - 2026) * 12 + now.month - 12; i++) {
+      await tester.tap(find.byTooltip('Mes anterior'));
+      await tester.pumpAndSettle();
+    }
+  }
+
   Future<void> openHistory(WidgetTester tester) async {
     tester.view.physicalSize = const Size(390, 2000);
     tester.view.devicePixelRatio = 1;
@@ -67,45 +76,42 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
   }
 
-  testWidgets('agrupa las sesiones por mes con conteo: abre el más reciente y pliega los anteriores', (tester) async {
+  testWidgets('solo sale un mes y una semana abierta, nunca la lista entera', (tester) async {
     await openHistory(tester);
 
-    expect(find.text('Diciembre 2026'), findsOneWidget);
-    expect(find.text('Noviembre 2026'), findsOneWidget);
-    expect(find.text('Octubre 2026'), findsOneWidget);
-    expect(find.text('2 entrenos'), findsNWidgets(2));
-    expect(find.text('1 entreno'), findsOneWidget);
+    // Se abre el mes de hoy; se retrocede hasta diciembre de 2026
+    await goToDecember(tester);
+    expect(find.text('2 entrenos'), findsOneWidget);
+    // La última semana con entrenos está abierta (la del 14 al 20)
+    expect(find.byType(SessionTile), findsNWidgets(2));
 
-    // El mes más reciente (diciembre) aparece abierto y sus sesiones son visibles
-    expect(find.text('20/12/2026'), findsOneWidget);
-    expect(find.text('15/12/2026'), findsOneWidget);
-
-    // Los meses anteriores arrancan plegados para no apilar una lista interminable
-    expect(find.text('4/10/2026'), findsNothing);
-
-    // Tocar un mes plegado despliega sus sesiones
-    await tester.tap(find.text('Octubre 2026'));
+    // Octubre no se ve hasta cambiar de mes
+    expect(find.text('Entrenamiento libre'), findsOneWidget);
+    await tester.tap(find.byTooltip('Mes anterior'));
     await tester.pumpAndSettle();
-    expect(find.text('4/10/2026'), findsOneWidget);
-    expect(tester.takeException(), isNull);
+    expect(find.textContaining('Noviembre'), findsOneWidget);
+    expect(find.byType(SessionTile), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('week-2026-11-09')));
+    await tester.pumpAndSettle();
+    expect(find.text('10'), findsWidgets);
+    expect(find.text('Del 9 al 15 de noviembre'), findsOneWidget);
   });
 
-  testWidgets('buscar por una fecha concreta filtra y despliega directamente esa sesión', (tester) async {
+  testWidgets('la lupa busca por una fecha concreta y vuelve al calendario', (tester) async {
     await openHistory(tester);
 
+    await tester.tap(find.byTooltip('Buscar en el historial'));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const ValueKey('history-search')), '4/10/2026');
     await tester.pumpAndSettle();
 
-    expect(find.text('Octubre 2026'), findsOneWidget);
-    expect(find.descendant(of: find.byType(SessionTile), matching: find.text('4/10/2026')), findsOneWidget);
-    expect(find.text('Diciembre 2026'), findsNothing);
-    expect(find.text('Noviembre 2026'), findsNothing);
+    expect(find.byType(SessionTile), findsOneWidget);
+    expect(find.text('1 entreno'), findsOneWidget);
 
-    // Limpiar la búsqueda recupera todos los meses
-    await tester.tap(find.byTooltip('Limpiar búsqueda'));
+    await tester.tap(find.byTooltip('Volver al calendario'));
     await tester.pumpAndSettle();
-    expect(find.text('Diciembre 2026'), findsOneWidget);
-    expect(find.text('Noviembre 2026'), findsOneWidget);
+    expect(find.byTooltip('Buscar en el historial'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

@@ -270,11 +270,27 @@ class _PeriodMusclesCardState extends State<PeriodMusclesCard> {
                       ),
                     const SizedBox(width: 10),
                     Expanded(
+                      flex: 2,
                       child: Text(
                         categoryNames[group.category] ?? group.category,
                         style: TextStyle(fontWeight: group.category == selectedCategory ? FontWeight.bold : FontWeight.normal),
                       ),
                     ),
+                    // Para comparar entre músculos: la barra es proporcional al que más series lleva
+                    Expanded(
+                      flex: 3,
+                      child: ExcludeSemantics(
+                        child: FractionallySizedBox(
+                          alignment: Alignment.centerLeft,
+                          widthFactor: groups.first.sets == 0 ? 0 : group.sets / groups.first.sets,
+                          child: Container(
+                            height: 6,
+                            decoration: BoxDecoration(color: colors.levelColor(levelByCategory[group.category] ?? 0), borderRadius: BorderRadius.circular(3)),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
                     Text(_sets(group.sets)),
                   ],
                 ),

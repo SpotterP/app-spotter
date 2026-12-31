@@ -12,6 +12,7 @@ import 'package:app_spotter/providers/auth_provider.dart';
 import 'package:app_spotter/services/http_client.dart';
 import 'package:app_spotter/screens/session_detail_screen.dart';
 import 'package:app_spotter/widgets/access_field.dart';
+import 'package:app_spotter/widgets/kit/kit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -308,7 +309,9 @@ void main() {
 
     // En Progreso sale su entreno de Pierna
     await goToTab(tester, 'Progreso');
-    final entrenos = find.widgetWithText(ListTile, 'Pierna');
+    await waitFor(tester, find.text('Historial'));
+    await tester.tap(find.text('Historial'));
+    final entrenos = find.widgetWithText(KitRow, 'Pierna');
     await waitFor(tester, entrenos);
     // El más reciente: contra la API de verdad puede haber otros de antes
     final entreno = entrenos.first;

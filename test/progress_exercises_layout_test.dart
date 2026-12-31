@@ -70,36 +70,20 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.ensureVisible(find.text('Fuerza'));
-    await tester.tap(find.text('Fuerza'));
-    await tester.pump(const Duration(milliseconds: 300));
   }
 
-  testWidgets('el encabezado se ve entero, los conteos quedan alineados a la derecha y la última fila tiene margen inferior', (tester) async {
+  testWidgets('con más de seis salen agrupados, con la lupa y margen para la barra de abajo', (tester) async {
     await openFuerza(tester, size: const Size(360, 2200));
-
-    final header = find.text('Ejercicios que has hecho');
-    expect(header, findsOneWidget);
-    final headerRect = tester.getRect(header);
-    expect(headerRect.height, greaterThanOrEqualTo(16));
-
-    // Escenario 2: todos los conteos comparten exactamente el mismo borde derecho
-    // y se alinean con la parte superior de su ejercicio (tanto en 1 como en 2 líneas)
-    final countLabels = ['1 vez', '5 veces', '12 veces', '4 veces', '7 veces', '2 veces'];
-    final rightEdges = [for (final label in countLabels) tester.getRect(find.text(label)).right];
-    for (final right in rightEdges) {
-      expect(right, closeTo(rightEdges.first, 0.5));
+    expect(find.text('Tus ejercicios'), findsOneWidget);
+    // Seis o menos van seguidos, sin grupos ni lupa
+    expect(find.byTooltip('Buscar un ejercicio'), findsNothing);
+    for (final exercise in ['Sentadilla', 'Press de hombros con mancuerna, sentado', 'Último ejercicio de la lista']) {
+      expect(find.text(exercise), findsOneWidget);
     }
+    expect(find.text('12 veces'), findsOneWidget);
 
-    final longExerciseRect = tester.getRect(find.text('Press de hombros con mancuerna, sentado'));
-    final longCountRect = tester.getRect(find.text('12 veces'));
-    expect(longCountRect.top, closeTo(longExerciseRect.top, 2.0));
-
-    // Escenario 3: el ListView deja margen inferior generoso para no quedar tapado por la barra inferior
     final listView = tester.widget<ListView>(find.byType(ListView));
-    final padding = listView.padding! as EdgeInsets;
-    expect(padding.bottom, greaterThanOrEqualTo(96));
-    expect(find.text('Último ejercicio de la lista'), findsOneWidget);
+    expect((listView.padding! as EdgeInsets).bottom, greaterThanOrEqualTo(96));
     expect(tester.takeException(), isNull);
   });
 }
