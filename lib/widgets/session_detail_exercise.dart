@@ -48,6 +48,18 @@ class _ExerciseCard extends StatelessWidget {
           children: [
             if (inSuperset) SupersetMark(group: exercise.supersetGroup!),
             Text(exercise.displayName(), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            if (exercise.height != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.height, size: 14, color: scheme.onSurfaceVariant),
+                    const SizedBox(width: 4),
+                    Text('Altura de la máquina: ${formatWeight(exercise.height!)}', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
+                  ],
+                ),
+              ),
             // Sin el peso del usuario no hay calorías, y el aviso ya sale arriba, una sola vez
             if (exercise.caloriesBurned != null)
               Text('${exercise.caloriesBurned} kcal', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),

@@ -89,6 +89,8 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
 
   // Lo que hizo la última vez en cada ejercicio de la rutina (la clave es el id del ejercicio)
   final Map<String, List<SessionSet>> _lastTime = {};
+  // Última altura anotada para la máquina de cada ejercicio
+  final Map<String, double> _lastHeight = {};
 
   // La playlist elegida para hoy, si hay cuenta de música conectada. Si no, es null y no se enseña nada
   MusicPlaylist? _playlist;
@@ -230,6 +232,7 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
       for (final session in sessions) {
         for (final item in session.exercises) {
           if (item.id.isNotEmpty && item.sets.isNotEmpty) _lastTime.putIfAbsent(item.id, () => item.sets);
+          if (item.id.isNotEmpty && item.height != null) _lastHeight.putIfAbsent(item.id, () => item.height!);
         }
       }
     });
@@ -500,6 +503,7 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
   // Lo que necesita la tabla de un ejercicio: lo de la última vez y qué hacer al apuntar series o quitar el ejercicio
   ExerciseTableData _tableData(ActiveExercise exercise) => ExerciseTableData(
         lastSets: _lastTime[exercise.exercise.id],
+        lastHeight: _lastHeight[exercise.exercise.id],
         onSetDone: () => _onSetAdded(exercise),
         onChanged: _onSetRemoved,
         restTimer: _restTimer,
