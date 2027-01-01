@@ -22,10 +22,13 @@ const _months = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio',
 String monthName(int month) => _months[month - 1];
 
 // La hoja de un día: poner, cambiar o quitar la rutina y, si la tiene, empezarla o verla
+// Con `scrollable: false` porque el cuerpo se reparte su sitio y desplaza solo la lista de rutinas:
+// así las acciones del día no se quedan fuera de la pantalla cuando hay muchas rutinas (#352)
 Future<DayAction?> showDaySheet(BuildContext context, {required PlanDay day, required List<Workout> workouts}) {
   return showKitSheet<DayAction>(
     context,
     title: '${day.name} ${day.date.day}',
+    scrollable: false,
     builder: (sheet) => _DaySheet(day: day, workouts: workouts),
   );
 }
@@ -65,44 +68,61 @@ class _DaySheet extends StatelessWidget {
       intro = planned.isEmpty ? 'Día de descanso. ¿Quieres poner una rutina?' : 'Toca ${planned.first.name}. Puedes cambiarla:';
     }
 
+    // Las acciones de este día. Van al final, con su propio desplazamiento por si la pantalla es muy
+    // pequeña: así se ven y se tocan siempre, por muchas rutinas que haya (#352)
+    final acciones = <Widget>[
+      const SizedBox(height: 12),
+      for (var i = 0; i < planned.length; i++) ...[
+        if (planned[i].exercises.isNotEmpty && !(day.done && day.today))
+          MetalButton(
+            label: many ? 'Empezar ${planned[i].name}' : 'Empezar',
+            icon: Icons.play_arrow_rounded,
+            kind: i == 0 ? MetalButtonKind.gold : MetalButtonKind.steel,
+            onPressed: () => choose(DayActionKind.start, planned[i]),
+          ),
+        const SizedBox(height: 8),
+        MetalButton(label: many ? 'Ver ${planned[i].name}' : 'Ver la rutina', onPressed: () => choose(DayActionKind.view, planned[i])),
+      ],
+      if (planned.isNotEmpty) ...[
+        const SizedBox(height: 6),
+        MetalButton(label: 'Dejarlo de descanso', kind: MetalButtonKind.text, onPressed: () => choose(DayActionKind.rest)),
+      ],
+    ];
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(intro, style: TextStyle(color: p.inkMuted)),
-        if (day.session != null) ...[
-          const SizedBox(height: 10),
-          MetalButton(label: 'Ver el entreno', onPressed: () => choose(DayActionKind.session)),
-        ],
-        const SizedBox(height: 6),
-        for (final workout in workouts)
-          Semantics(
-            selected: planned.any((w) => w.id == workout.id),
-            child: KitRow(
-              key: Key('pick-${workout.name}'),
-              leading: workout.exercises.isEmpty ? null : RoutineThumb(workout: workout),
-              title: workout.name,
-              subtitle: routineSummary(workout),
-              trailing: _Check(on: planned.any((w) => w.id == workout.id)),
-              onTap: () => choose(DayActionKind.pick, workout),
+        // Lo que se ha hecho y las rutinas que se pueden poner: si no caben, se desplazan aquí
+        Flexible(
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (day.session != null) ...[
+                  const SizedBox(height: 10),
+                  MetalButton(label: 'Ver el entreno', onPressed: () => choose(DayActionKind.session)),
+                ],
+                const SizedBox(height: 6),
+                for (final workout in workouts)
+                  Semantics(
+                    selected: planned.any((w) => w.id == workout.id),
+                    child: KitRow(
+                      key: Key('pick-${workout.name}'),
+                      leading: workout.exercises.isEmpty ? null : RoutineThumb(workout: workout),
+                      title: workout.name,
+                      subtitle: routineSummary(workout),
+                      trailing: _Check(on: planned.any((w) => w.id == workout.id)),
+                      onTap: () => choose(DayActionKind.pick, workout),
+                    ),
+                  ),
+              ],
             ),
           ),
-        for (var i = 0; i < planned.length; i++) ...[
-          const SizedBox(height: 12),
-          if (planned[i].exercises.isNotEmpty && !(day.done && day.today))
-            MetalButton(
-              label: many ? 'Empezar ${planned[i].name}' : 'Empezar',
-              icon: Icons.play_arrow_rounded,
-              kind: i == 0 ? MetalButtonKind.gold : MetalButtonKind.steel,
-              onPressed: () => choose(DayActionKind.start, planned[i]),
-            ),
-          const SizedBox(height: 8),
-          MetalButton(label: many ? 'Ver ${planned[i].name}' : 'Ver la rutina', onPressed: () => choose(DayActionKind.view, planned[i])),
-        ],
-        if (planned.isNotEmpty) ...[
-          const SizedBox(height: 6),
-          MetalButton(label: 'Dejarlo de descanso', kind: MetalButtonKind.text, onPressed: () => choose(DayActionKind.rest)),
-        ],
+        ),
+        Flexible(child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: acciones))),
       ],
     );
   }
