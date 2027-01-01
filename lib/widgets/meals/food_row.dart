@@ -19,6 +19,8 @@ class FoodRow extends StatelessWidget {
     final label = 'Añadir ${food.name}';
     return Tooltip(
       message: label,
+      // El nombre ya va en Semantics: sin esto el lector lo diría dos veces
+      excludeFromSemantics: true,
       child: Semantics(
         button: true,
         label: label,
