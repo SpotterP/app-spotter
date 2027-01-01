@@ -180,6 +180,14 @@ Future<PetSpecies> loadPetSpecies(String userId) async {
   return PetSpecies.values.asNameMap()[name] ?? PetSpecies.osi;
 }
 
+// La especie guardada en este dispositivo, o null si todavía no se ha elegido ninguna.
+// loadPetSpecies da siempre la de por defecto; con esta se sabe si hay elección local real
+// (la usa la sincronización con la cuenta, PetService)
+Future<PetSpecies?> peekPetSpecies(String userId) async {
+  final prefs = await SharedPreferences.getInstance();
+  return PetSpecies.values.asNameMap()[prefs.getString(_speciesKey(userId))];
+}
+
 Future<void> savePetSpecies(String userId, PetSpecies species) async {
   final prefs = await SharedPreferences.getInstance();
   await prefs.setString(_speciesKey(userId), species.name);
