@@ -14,15 +14,23 @@ class FoodRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      hint: 'Elegir',
-      child: KitRow(
-        title: food.name,
-        subtitle: '${food.caloriesPer100g} kcal por 100 g',
-        trailing: Icon(Icons.add, color: context.palette.ink),
+    // La fila es el botón para añadir el alimento: el lector de pantalla y el tooltip dicen
+    // cuál, no solo «botón» (#355)
+    final label = 'Añadir ${food.name}';
+    return Tooltip(
+      message: label,
+      child: Semantics(
+        button: true,
+        label: label,
+        excludeSemantics: true,
         onTap: onTap,
-        last: last,
+        child: KitRow(
+          title: food.name,
+          subtitle: '${food.caloriesPer100g} kcal por 100 g',
+          trailing: Icon(Icons.add, color: context.palette.ink),
+          onTap: onTap,
+          last: last,
+        ),
       ),
     );
   }
