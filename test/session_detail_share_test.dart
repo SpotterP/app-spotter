@@ -7,6 +7,7 @@ import 'package:app_spotter/providers/auth_provider.dart';
 import 'package:app_spotter/screens/session_detail_screen.dart';
 import 'package:app_spotter/services/http_client.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -18,6 +19,9 @@ void main() {
   late List<String> opened;
   late ApiException? shareFails;
   late List<bool> sharedChanges;
+  // Simula la build web: el menú de compartir del sistema no está disponible y falla
+  late bool sharerFails;
+  late List<MethodCall> clipboard;
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -26,6 +30,18 @@ void main() {
     opened = [];
     shareFails = null;
     sharedChanges = [];
+    sharerFails = false;
+    clipboard = [];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      clipboard.add(call);
+      return null;
+    });
+  });
+
+  tearDown(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, null);
   });
 
   Future<void> open(WidgetTester tester, {bool shared = false}) async {
@@ -46,7 +62,9 @@ void main() {
           home: SessionDetailScreen(
             session: TrainingSession(id: 's1', workoutId: null, startedAt: DateTime(2026, 11, 20), exercises: [], shared: shared),
             routineName: 'Pierna',
-            linkSharer: (link) async => opened.add(link),
+            linkSharer: sharerFails
+                ? (link) async => throw Exception('El menú de compartir no está disponible en este dispositivo')
+                : (link) async => opened.add(link),
             onSharedChanged: sharedChanges.add,
           ),
         ),
@@ -154,6 +172,25 @@ void main() {
     await tester.tap(find.widgetWithText(TextButton, 'Dejar de compartir'));
     await tester.pumpAndSettle();
     expect(sharedChanges, [true, false]);
+  });
+
+  testWidgets('si el menú del sistema no está disponible, el enlace se copia al portapapeles y se avisa', (tester) async {
+    sharerFails = true;
+    await open(tester);
+
+    await choose(tester, 'Compartir con un enlace');
+    await tester.pumpAndSettle();
+
+    // El enlace se ha creado y copiado al portapapeles, y se le enseña y se le avisa
+    expect(calls, ['POST /users/me/sessions/s1/share']);
+    expect(clipboard.where((c) => c.method == 'Clipboard.setData'), hasLength(1));
+    final copied = (clipboard.singleWhere((c) => c.method == 'Clipboard.setData').arguments as Map)['text'] as String;
+    expect(copied, endsWith('/shared/sessions/abc123'));
+    expect(find.textContaining('copiado al portapapeles'), findsOneWidget);
+    expect(find.textContaining('/shared/sessions/abc123', skipOffstage: false), findsWidgets);
+
+    // Tras compartir, la opción pasa a «Dejar de compartir»
+    await expectShared(tester, true);
   });
 
   testWidgets('un entrenamiento que ya compartí se abre con Dejar de compartir', (tester) async {
