@@ -12,6 +12,7 @@ import 'screens/login_screen.dart';
 import 'screens/register_screen.dart';
 import 'theme/app_theme.dart';
 import 'widgets/chrome_card.dart';
+import 'widgets/back_to_root_on_logout.dart';
 import 'widgets/onboarding_gate.dart';
 import 'widgets/usage_question.dart';
 
@@ -144,7 +145,10 @@ class AuthGate extends StatelessWidget {
       );
     }
 
-    return auth.isLoggedIn ? const OnboardingGate(child: UsageQuestion(child: HomeScreen())) : const LoginScreen();
+    return BackToRootOnLogout(
+      loggedIn: auth.isLoggedIn,
+      child: auth.isLoggedIn ? const OnboardingGate(child: UsageQuestion(child: HomeScreen())) : const LoginScreen(),
+    );
   }
 }
 
