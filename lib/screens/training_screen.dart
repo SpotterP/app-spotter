@@ -326,16 +326,23 @@ class _TrainingScreenState extends State<TrainingScreen> with WidgetsBindingObse
   // El hueco de Hoy toca y Próximos entrenos mientras no hay rutinas: cargando, o el error con Reintentar
   Widget _planStatus() => _error == null ? const StateView.loading() : StateView.error(message: _error, onRetry: _loadPlan);
 
-  // Pide el nombre y crea la rutina (POST /users/me/workouts); luego recarga
+  // Pide el nombre y crea la rutina (POST /users/me/workouts); luego abre su editor para añadirle
+  // ejercicios y días, en vez de dejarla a cero en la lista (#353)
   Future<void> _createRoutine() async {
     final name = await askRoutineName(context);
     if (name == null || !mounted) return;
 
     final auth = context.read<AuthProvider>();
+    final antes = {for (final w in _workouts ?? const <Workout>[]) w.id};
     try {
       await WorkoutService.createMyWorkout(auth, name);
       await _loadPlan();
+      if (!mounted) return;
       widget.onWorkoutsChanged?.call();
+      // La rutina nueva, para abrirla en el editor
+      final nueva = (_workouts ?? const <Workout>[]).where((w) => !antes.contains(w.id)).toList();
+      if (nueva.isEmpty) return;
+      await _editRoutine(nueva.first);
     } on ApiException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
