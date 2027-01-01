@@ -118,7 +118,8 @@ class _TrainingScreenState extends State<TrainingScreen> with WidgetsBindingObse
       // Sin los días, el objetivo sale a cero
     }
 
-    _loadExtras();
+    // Con la sesión caducada la pantalla ya no está, y no hay contexto que leer
+    if (mounted) _loadExtras();
   }
 
   // Publica en el widget de inicio la rutina que toca hoy (o ninguna). Si hay un entreno a medias,

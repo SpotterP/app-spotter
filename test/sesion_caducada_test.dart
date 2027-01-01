@@ -8,6 +8,7 @@ import 'dart:convert';
 import 'package:app_spotter/models/user.dart';
 import 'package:app_spotter/providers/auth_provider.dart';
 import 'package:app_spotter/screens/login_screen.dart';
+import 'package:app_spotter/screens/training_screen.dart';
 import 'package:app_spotter/services/auth_service.dart';
 import 'package:app_spotter/services/http_client.dart';
 import 'package:app_spotter/widgets/access_field.dart';
@@ -174,6 +175,22 @@ void main() {
     expect(find.widgetWithText(AccessField, 'Email'), findsOneWidget);
     expect(find.widgetWithText(AccessField, 'Contraseña'), findsOneWidget);
   });
+
+  testWidgets('si la sesión caduca mientras Entrenar carga, no queda ningún error suelto', (tester) async {
+    final respuesta = Completer<dynamic>();
+    final auth = await sesionSinRefresh((path, {method = 'GET', body, token}) => respuesta.future);
+
+    await tester.pumpWidget(ChangeNotifierProvider<AuthProvider>.value(
+      value: auth,
+      child: const MaterialApp(home: Scaffold(body: TrainingScreen())),
+    ));
+    // La pantalla se cierra antes de que el servidor conteste
+    await tester.pumpWidget(const MaterialApp(home: SizedBox()));
+    respuesta.completeError(ApiException('Token no válido', 401));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+  });
 }
 
 // Una pestaña cualquiera de la app: pide sus datos al entrar y, si fallan, enseña la tarjeta
@@ -210,4 +227,5 @@ class _PestanaState extends State<_Pestana> {
     }
     return const Scaffold(body: Center(child: Text('datos')));
   }
+
 }
