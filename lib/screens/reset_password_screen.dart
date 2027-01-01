@@ -116,8 +116,13 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                   controller: _passwordController,
                   regexList: RegexModel.passwordRules(),
                   showStrength: true,
-                  strengthMode: RegexUIStrength.password,
-                  strengthLabels: const ['Débil', 'Débil', 'Media', 'Media', 'Fuerte'],
+                  // La fuerza sale de las reglas cumplidas, no de la entropía: con la entropía
+                  // «Abcdef1!» (las cinco reglas en verde) salía «Débil», contradiciendo los
+                  // requisitos mostrados (app-spotter#350)
+                  strengthMode: RegexUIStrength.rules,
+                  // El nivel lo elige el número de reglas cumplidas (k de 5) y ocupa el hueco k
+                  // de esta lista: con las cinco cumplidas, la etiqueta y la barra dicen «Fuerte»
+                  strengthLabels: const ['Débil', 'Débil', 'Débil', 'Media', 'Media', 'Fuerte'],
                 ),
                 const SizedBox(height: 16),
                 AccessField(
