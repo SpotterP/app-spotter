@@ -198,12 +198,14 @@ void main() {
       expect(find.text('Reintentar'), findsNothing);
     });
 
-    testWidgets('sin configurar Spotify explica que falta configurarlo', (tester) async {
+    testWidgets('sin configurar Spotify lo dice con un texto entendible, sin nombres de variables (#356)', (tester) async {
       Environment.spotifyClientIdOverride = null;
       Environment.spotifyRedirectUriOverride = null;
       await openCard(tester, FakeMusicApi());
 
-      expect(find.textContaining('Falta configurar Spotify'), findsOneWidget);
+      expect(find.text('Spotify aún no está disponible en esta app.'), findsOneWidget);
+      expect(find.textContaining('SPOTIFY_CLIENT_ID'), findsNothing);
+      expect(find.textContaining('SPOTIFY_REDIRECT_URI'), findsNothing);
       expect(musicSwitch(), findsNothing);
     });
 

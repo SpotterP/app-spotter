@@ -211,7 +211,8 @@ class _MusicCardState extends State<MusicCard> {
     } else if (connected) {
       info = 'Conectado como ${status!.accountName ?? 'tu cuenta de música'}';
     } else if (!SpotifySignInService.configured && _error == null) {
-      info = 'Falta configurar Spotify en esta app (SPOTIFY_CLIENT_ID y SPOTIFY_REDIRECT_URI).';
+      // Sin claves en el servidor, un texto entendible: sin nombres de variables de entorno (#356)
+      info = 'Spotify aún no está disponible en esta app.';
     } else {
       info = 'Pon música a tus entrenos';
     }
