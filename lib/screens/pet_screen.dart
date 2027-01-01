@@ -2,8 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 
 import '../models/progress.dart';
+import '../providers/auth_provider.dart';
+import '../services/pet_service.dart';
 import '../theme/app_palette.dart';
 import '../utils/streak_pet.dart';
 import '../widgets/chrome_scaffold.dart';
@@ -80,7 +83,13 @@ class _PetBodyState extends State<_PetBody> {
       _species = species;
       _family = petFamily(species);
     });
-    if (widget.userId != null) unawaited(savePetSpecies(widget.userId!, species));
+    if (widget.userId != null) {
+      unawaited(savePetSpecies(widget.userId!, species));
+      // También en la cuenta, para mantenerla al entrar en otro dispositivo (app-spotter#364).
+      // Con read<>?: el provider puede no estar si la pantalla se usa sin sesión
+      final auth = context.read<AuthProvider?>();
+      if (auth != null) unawaited(PetService.saveAccountPet(auth, species).catchError((_) {}));
+    }
     if (reducedMotion(context)) {
       _scroll.jumpTo(0);
       return;

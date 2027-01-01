@@ -118,7 +118,8 @@ class _TrainingScreenState extends State<TrainingScreen> with WidgetsBindingObse
       // Sin los días, el objetivo sale a cero
     }
 
-    _loadExtras();
+    // Con la sesión caducada la pantalla ya no está, y no hay contexto que leer
+    if (mounted) _loadExtras();
   }
 
   // Publica en el widget de inicio la rutina que toca hoy (o ninguna). Si hay un entreno a medias,
@@ -326,16 +327,23 @@ class _TrainingScreenState extends State<TrainingScreen> with WidgetsBindingObse
   // El hueco de Hoy toca y Próximos entrenos mientras no hay rutinas: cargando, o el error con Reintentar
   Widget _planStatus() => _error == null ? const StateView.loading() : StateView.error(message: _error, onRetry: _loadPlan);
 
-  // Pide el nombre y crea la rutina (POST /users/me/workouts); luego recarga
+  // Pide el nombre y crea la rutina (POST /users/me/workouts); luego abre su editor para añadirle
+  // ejercicios y días, en vez de dejarla a cero en la lista (#353)
   Future<void> _createRoutine() async {
     final name = await askRoutineName(context);
     if (name == null || !mounted) return;
 
     final auth = context.read<AuthProvider>();
+    final antes = {for (final w in _workouts ?? const <Workout>[]) w.id};
     try {
       await WorkoutService.createMyWorkout(auth, name);
       await _loadPlan();
+      if (!mounted) return;
       widget.onWorkoutsChanged?.call();
+      // La rutina nueva, para abrirla en el editor
+      final nueva = (_workouts ?? const <Workout>[]).where((w) => !antes.contains(w.id)).toList();
+      if (nueva.isEmpty) return;
+      await _editRoutine(nueva.first);
     } on ApiException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
@@ -457,7 +465,7 @@ class _TrainingScreenState extends State<TrainingScreen> with WidgetsBindingObse
           // El ánimo y el sueño van justo debajo del entreno de hoy, y al final el resto de días.
           // Con un fallo o una subida pendiente a la vista se ocultan, para no juntar dos botones Reintentar
           final showMood = draft == null && _error == null && _pending.isEmpty;
-          final moodFirst = todays.isNotEmpty && !doneToday;
+          final moodFirst = (workouts != null && workouts.isEmpty) || (todays.isNotEmpty && !doneToday);
           // Aquí no hay series que ajustar: la propuesta de intensidad sale al entrenar
           final mood = MoodCard(key: ValueKey(widget.reload), weeklyStreak: _summary?.weeklyStreak ?? 0);
 

@@ -296,14 +296,13 @@ void main() {
     // Al venir de una rutina se pregunta qué hacer con ella: se mantiene la original
     await waitFor(tester, find.text('Mantener la rutina original'));
     await tester.tap(find.text('Mantener la rutina original'));
-    // La API de verdad avisa del récord y de la medalla por levantar 60 kg: se cierran los dos avisos
+    // La API de verdad manda el récord y la medalla por levantar 60 kg: van dentro de la
+    // pantalla de marcas (tarjetas) y se cierra con «Genial» (#354)
     if (_e2e) {
-      for (final aviso in ['¡Nuevo récord!', '¡Nuevo logro!']) {
-        await waitFor(tester, find.text(aviso));
-        await tester.pump(const Duration(seconds: 1));
-        await tester.tap(find.text('Genial'));
-        await tester.pump(const Duration(seconds: 1));
-      }
+      await waitFor(tester, find.text('Genial'));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.text('Genial'));
+      await tester.pump(const Duration(seconds: 1));
     }
     await waitFor(tester, find.text('Tu semana', skipOffstage: false));
 

@@ -148,14 +148,26 @@ class RestingPet extends StatefulWidget {
 class _RestingPetState extends State<RestingPet> {
   PetSpecies _species = PetSpecies.osi;
 
+  Future<void> _loadSpecies() async {
+    final userId = context.read<AuthProvider>().user?.id;
+    if (userId == null) return;
+    final species = await loadPetSpecies(userId);
+    if (mounted) setState(() => _species = species);
+  }
+
   @override
   void initState() {
     super.initState();
-    final userId = context.read<AuthProvider>().user?.id;
-    if (userId == null) return;
-    loadPetSpecies(userId).then((species) {
-      if (mounted) setState(() => _species = species);
-    });
+    _loadSpecies();
+    // Como mood_card, streak_pet o profile/pet_card: si se cambia de compañero en Perfil,
+    // la mascota dormida de Entrenar pasa a ser la nueva sin reiniciar la app (app-spotter#348)
+    petSpeciesRevision.addListener(_loadSpecies);
+  }
+
+  @override
+  void dispose() {
+    petSpeciesRevision.removeListener(_loadSpecies);
+    super.dispose();
   }
 
   @override

@@ -174,6 +174,14 @@ class _TrainingBarState extends State<TrainingBar> {
                                   padding: const EdgeInsets.symmetric(horizontal: 14),
                                   minimumSize: const Size(0, 36),
                                   shape: const StadiumBorder(),
+                                ).copyWith(
+                                  // El backgroundBuilder del tema pinta siempre el degradado del botón
+                                  // principal y pisaría este color: aquí se pinta el fondo propio, para
+                                  // que el texto contraste con él en los cuatro temas (#349)
+                                  backgroundBuilder: (context, states, child) => DecoratedBox(
+                                    decoration: ShapeDecoration(shape: const StadiumBorder(), color: ink),
+                                    child: child,
+                                  ),
                                 ),
                                 onPressed: () => _open(draft),
                                 child: const Text('Volver'),

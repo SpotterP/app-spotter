@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/workout.dart';
 import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
+import '../services/pet_service.dart';
 import '../services/workout_service.dart';
 import '../theme/app_palette.dart';
 import '../utils/streak_pet.dart';
@@ -84,9 +87,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       _species = species;
       _family = petFamily(species);
     });
-    final userId = context.read<AuthProvider>().user?.id;
+    final auth = context.read<AuthProvider>();
+    final userId = auth.user?.id;
     if (userId != null) {
       await savePetSpecies(userId, species);
+      // También en la cuenta, para mantenerla al entrar en otro dispositivo (app-spotter#364)
+      unawaited(PetService.saveAccountPet(auth, species).catchError((_) {}));
     }
   }
 
@@ -147,9 +153,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Future<void> _finish() async {
     // Asegura que la mascota elegida quede guardada aunque el usuario no cambiara la de por defecto
-    final userId = context.read<AuthProvider>().user?.id;
+    final auth = context.read<AuthProvider>();
+    final userId = auth.user?.id;
     if (userId != null && _speciesLoaded) {
       await savePetSpecies(userId, _species);
+      // Y en la cuenta, para que la siga al entrar en otro dispositivo (app-spotter#364)
+      unawaited(PetService.saveAccountPet(auth, _species).catchError((_) {}));
     }
     if (mounted) widget.onFinish();
   }

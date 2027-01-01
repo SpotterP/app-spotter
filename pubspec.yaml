@@ -9,6 +9,10 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  # flutter_localizations: los textos que trae Material (el selector de hora, la flecha de
+  # volver, cancelar/aceptar, copiar/pegar) en español (app-spotter#351)
+  flutter_localizations:
+    sdk: flutter
   # flutter_rating_bar: las estrellas para valorar un entrenamiento (de 1 a 5) y para verlas después
   flutter_rating_bar: ^4.0.1
   # http: sustituye al fetch de React Native

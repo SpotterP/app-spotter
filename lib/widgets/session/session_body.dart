@@ -43,6 +43,11 @@ class SessionBody extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // La pregunta de cómo viene, al empezar un entreno nuevo: va la primera porque sus
+          // botones («Aplicar» y «Mantener mi plan») han de quedar por encima del panel de la
+          // serie en pantallas pequeñas (#358)
+          if (readiness != null)
+            Padding(key: const ValueKey('readiness'), padding: const EdgeInsets.symmetric(horizontal: 14), child: readiness),
           if (viewed == null)
             _empty(context)
           else
@@ -53,7 +58,6 @@ class SessionBody extends StatelessWidget {
               onMedia: () => showExerciseMediaSheet(context, viewed),
               onOptions: () => onOptions(viewed),
             ),
-          if (readiness != null) Padding(key: const ValueKey('readiness'), padding: const EdgeInsets.symmetric(horizontal: 14), child: readiness),
           if (viewed != null)
             Padding(
               key: const ValueKey('sets'),

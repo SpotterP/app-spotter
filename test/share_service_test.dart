@@ -2,6 +2,7 @@ import 'package:app_spotter/config/environment.dart';
 import 'package:app_spotter/providers/auth_provider.dart';
 import 'package:app_spotter/services/http_client.dart';
 import 'package:app_spotter/services/share_service.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -63,8 +64,31 @@ void main() {
   test('shareLink abre el menú de compartir con el enlace', () async {
     final opened = <String>[];
 
-    final link = await ShareService.shareLink(authProvider(), 's1', sharer: (link) async => opened.add(link));
+    final result = await ShareService.shareLink(authProvider(), 's1', sharer: (link) async => opened.add(link));
 
-    expect(opened, [link]);
+    expect(opened, [result.link]);
+    expect(result.copied, isFalse);
+  });
+
+  test('si el menú del sistema no está disponible, el enlace se copia al portapapeles', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final clipboard = <MethodCall>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      clipboard.add(call);
+      return null;
+    });
+    addTearDown(() => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, null));
+
+    final result = await ShareService.shareLink(
+      authProvider(),
+      's1',
+      sharer: (link) async => throw ShareMenuUnavailable(),
+    );
+
+    expect(result.copied, isTrue);
+    final setData = clipboard.where((c) => c.method == 'Clipboard.setData').single;
+    expect((setData.arguments as Map)['text'], '${Environment.apiUrl}/shared/sessions/abc123');
   });
 }

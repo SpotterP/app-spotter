@@ -127,22 +127,25 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('si bate un récord, sale el aviso con el ejercicio y la serie', (tester) async {
+    testWidgets('si bate un récord, la tarjeta sale dentro de la pantalla de marcas, no en un diálogo', (tester) async {
       await finish(tester, isRecord: true);
 
-      expect(find.text('¡Nuevo récord!'), findsOneWidget);
-      expect(find.text('Sentadilla: 10 x 60 kg'), findsOneWidget);
+      expect(find.text('Récord en Sentadilla'), findsOneWidget);
+      expect(find.text('60 kg × 10'), findsOneWidget);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text('¡Nuevo récord!'), findsNothing);
 
       await tester.tap(find.text('Genial'));
       await tester.pumpAndSettle();
 
-      expect(find.text('¡Nuevo récord!'), findsNothing);
+      expect(find.text('Récord en Sentadilla'), findsNothing);
     });
 
     testWidgets('si no bate ningún récord, no sale ningún aviso', (tester) async {
       await finish(tester, isRecord: false);
 
-      expect(find.text('¡Nuevo récord!'), findsNothing);
+      expect(find.text('Genial'), findsNothing);
+      expect(find.byType(AlertDialog), findsNothing);
     });
   });
 }

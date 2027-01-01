@@ -211,17 +211,20 @@ class _PlanScreenState extends State<PlanScreen> {
     template ? await _fromTemplate() : await _create();
   }
 
-  // Pide el nombre, crea la rutina (POST /users/me/workouts) y recarga
+  // Pide el nombre, crea la rutina (POST /users/me/workouts), recarga y abre su editor para añadirle
+  // ejercicios y días (#353)
   Future<void> _create() async {
     final name = await askRoutineName(context);
     if (name == null || !mounted) return;
 
     final auth = context.read<AuthProvider>();
     setState(() => _creating = true);
+    final antes = {for (final w in _workouts ?? const <Workout>[]) w.id};
 
     try {
       await WorkoutService.createMyWorkout(auth, name);
       await _load();
+      if (!mounted) return;
       widget.onWorkoutsChanged?.call();
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -230,6 +233,11 @@ class _PlanScreenState extends State<PlanScreen> {
 
     if (!mounted) return;
     setState(() => _creating = false);
+
+    // La rutina nueva se abre en el editor; si la recarga no la trajo, se queda en la rejilla
+    final nueva = (_workouts ?? const <Workout>[]).where((w) => !antes.contains(w.id)).toList();
+    if (nueva.isEmpty) return;
+    await _edit(nueva.first);
   }
 
   // Abre las plantillas. Si el usuario copia una, vuelve con la rutina nueva: se avisa y se recarga

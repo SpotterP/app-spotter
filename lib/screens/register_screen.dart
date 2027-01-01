@@ -61,22 +61,24 @@ class _RegisterScreenState extends State<RegisterScreen> {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
+            // Aire recortado para que el enlace «¿Ya tienes cuenta? Entrar» quepa entero
+            // en un móvil de 390x844 sin desplazarse (app-spotter#360)
+            padding: const EdgeInsets.fromLTRB(24, 12, 24, 2),
             child: Form(
               key: _formKey,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Center(child: SpotterLogo(height: 44)),
-                  const SizedBox(height: 24),
+                  const Center(child: SpotterLogo(height: 32)),
+                  const SizedBox(height: 8),
                   Text('CREA TU CUENTA', semanticsLabel: 'Crea tu cuenta', textAlign: TextAlign.center, style: displayStyle(context, size: 28, height: 1.1)),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 8),
                   AccessField(
                     label: 'Nombre',
                     controller: _nameController,
                     validator: FormBuilderValidators.required(errorText: 'Escribe tu nombre'),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 8),
                   AccessField(
                     label: 'Email',
                     controller: _emailController,
@@ -88,7 +90,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       FormBuilderValidators.email(errorText: 'Escribe un email válido'),
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 12),
                   AccessField(
                     label: 'Contraseña',
                     controller: _passwordController,
@@ -108,11 +110,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     controller: _passwordController,
                     regexList: RegexModel.passwordRules(),
                     showStrength: true,
-                    strengthMode: RegexUIStrength.password,
-                    // El paquete usa 5 niveles y aquí se enseñan 3
-                    strengthLabels: const ['Débil', 'Débil', 'Media', 'Media', 'Fuerte'],
+                    // La fuerza sale de las reglas cumplidas, no de la entropía: con la entropía
+                    // «Abcdef1!» (las cinco reglas en verde) salía «Débil», contradiciendo los
+                    // requisitos mostrados (app-spotter#350)
+                    strengthMode: RegexUIStrength.rules,
+                    // El nivel lo elige el número de reglas cumplidas (k de 5) y ocupa el hueco k
+                    // de esta lista: con las cinco cumplidas, la etiqueta y la barra dicen «Fuerte»
+                    strengthLabels: const ['Débil', 'Débil', 'Débil', 'Media', 'Media', 'Fuerte'],
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 12),
                   AccessField(
                     label: 'Repite la contraseña',
                     controller: _confirmController,
@@ -121,14 +127,20 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     validator: RegexModel.validator([RegexModel.sameAs(_passwordController, title: 'Las contraseñas no coinciden')]),
                   ),
                   if (auth.error != null) ...[const SizedBox(height: 16), FormMessage(auth.error!)],
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 12),
                   MetalButton(label: 'Crear cuenta', kind: MetalButtonKind.gold, busy: auth.loading, onPressed: _submit),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    alignment: WrapAlignment.center,
-                    crossAxisAlignment: WrapCrossAlignment.center,
+                  // Una sola línea (no Wrap): al partirse en dos, «Entrar» caía fuera de
+                  // 390x844 (app-spotter#360). Si el texto no cabe, se reduce de tamaño
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text('¿Ya tienes cuenta?', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text('¿Ya tienes cuenta?', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                        ),
+                      ),
                       TextButton(
                         onPressed: () {
                           auth.clearError();

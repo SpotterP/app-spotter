@@ -185,6 +185,7 @@ class AuthProvider extends ChangeNotifier {
       return false;
     }
 
+    _sessionNumber++;
     token = session.token;
     refreshToken = session.refreshToken;
     user = session.user;
@@ -409,6 +410,11 @@ class AuthProvider extends ChangeNotifier {
   // caduca el token: todas esperan esta misma renovación en vez de pedir cada una la suya.
   Future<String>? _renewal;
 
+  // Cambia cada vez que se abre o se cierra una sesión (renovar el token no la cambia)
+  int _sessionNumber = 0;
+
+  ApiException _expired() => ApiException('La sesión ha caducado, inicia sesión otra vez', 401);
+
   // Hace una petición a una ruta protegida con el token de la sesión.
   // El access token del backend dura 15 minutos: si la API responde 401, pedimos uno nuevo
   // con el refresh token y repetimos la petición una vez. Si tampoco se puede renovar,
@@ -430,13 +436,30 @@ class AuthProvider extends ChangeNotifier {
 
   // Lo que tienen en común las tres: `send` hace la petición con el token que se le da
   Future<dynamic> _authorized(Future<dynamic> Function(String? token) send) async {
-    // El token con el que sale esta petición, para saber luego si sigue siendo el de la sesión
+    // El token y la sesión con los que sale esta petición, para saber luego si siguen siendo los mismos
     final sentToken = token;
+    final sentSession = _sessionNumber;
 
     try {
       return await send(sentToken);
     } on ApiException catch (e) {
-      if (e.status != 401 || refreshToken == null) rethrow;
+      if (e.status != 401) rethrow;
+
+      // La petición era de una sesión que ya no está (logout, o logout y login con otra cuenta):
+      // ni se cierra la de ahora ni se repite la petición con su token
+      if (sentSession != _sessionNumber) {
+        if (user == null) throw _expired();
+        rethrow;
+      }
+
+      // Sin refresh token (o con uno vacío) no hay nada que canjear: este 401 no se arregla
+      // reintentando, así que se cierra la sesión aquí y la app vuelve al login, en vez de
+      // dejar las pestañas con «Token no válido» (app-spotter#347)
+      final currentRefresh = refreshToken;
+      if (currentRefresh == null || currentRefresh.isEmpty) {
+        if (user != null) await _clearSession();
+        throw _expired();
+      }
 
       // Si el token ya ha cambiado, otra petición lo ha renovado mientras ésta iba de camino:
       // su 401 habla del token viejo, así que basta con reintentar con el que hay ahora.
@@ -496,8 +519,12 @@ class AuthProvider extends ChangeNotifier {
       token = fresh;
       await _storage.write(key: 'token', value: fresh);
       return fresh;
-    } on ApiException {
-      // No se pudo renovar el token (caducado, revocado o sin conexión): damos la sesión por
+    } on ApiException catch (e) {
+      // Sin conexión (estado 0), con el límite de peticiones (429) o con el servidor caído (5xx) el
+      // refresh token puede seguir valiendo: la sesión se queda abierta y se avisa del error
+      if (refreshToken == currentRefreshToken && !const [401, 403, 404, 422].contains(e.status)) rethrow;
+
+      // El backend no acepta el refresh token (caducado o revocado): damos la sesión por
       // perdida y la borramos del móvil una sola vez, aquí, para que no la cierren a la vez
       // todas las peticiones que estaban esperando. No se avisa al servidor porque no tenemos
       // ningún token que vaya a aceptar.
@@ -550,6 +577,7 @@ class AuthProvider extends ChangeNotifier {
 
   // Borra la sesión del móvil y avisa a las pantallas (la app vuelve al login)
   Future<void> _clearSession() async {
+    _sessionNumber++;
     user = null;
     token = null;
     refreshToken = null;

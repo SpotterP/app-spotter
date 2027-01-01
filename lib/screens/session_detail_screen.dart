@@ -75,9 +75,14 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
     final auth = context.read<AuthProvider>();
     setState(() => _busy = true);
     try {
-      await ShareService.shareLink(auth, session.id, sharer: widget.linkSharer);
+      final result = await ShareService.shareLink(auth, session.id, sharer: widget.linkSharer);
       widget.onSharedChanged?.call(true);
       if (mounted) setState(() => _shared = true);
+      // Sin menú de compartir del sistema (p. ej. en la build web) el enlace se copia al
+      // portapapeles: se le enseña en pantalla y se le avisa (#357)
+      if (result.copied && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: SelectableText('Enlace copiado al portapapeles: ${result.link}')));
+      }
     } on ApiException catch (e) {
       if (mounted) _say('No se ha podido compartir: ${e.message}');
     } finally {

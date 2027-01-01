@@ -1,6 +1,12 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
 
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../providers/auth_provider.dart';
+import '../services/pet_service.dart';
 import '../services/usage_tracker.dart';
+import '../utils/streak_pet.dart';
 import '../widgets/chrome_scaffold.dart';
 import '../widgets/home/history_request.dart';
 import '../widgets/home/metal_nav_bar.dart';
@@ -32,11 +38,25 @@ class _HomeScreenState extends State<HomeScreen> {
   int _trainingReload = 0;
   int _planReload = 0;
   int _profileReload = 0;
+  // La mascota ya se ha sincronizado con la cuenta en esta sesión
+  bool _petSynced = false;
 
   @override
   void initState() {
     super.initState();
     UsageTracker.instance.screen(_tabNames[_index]);
+    _syncPetOnce();
+  }
+
+  // Al entrar, la mascota elegida se sincroniza con la cuenta (app-spotter#364): en otro
+  // dispositivo se carga la de la cuenta y, si la cuenta aún no tiene mascota, se sube la
+  // elegida en este dispositivo. Sin conexión o sin usuario no pasa nada: se usa la local.
+  void _syncPetOnce() {
+    if (_petSynced) return;
+    final auth = context.read<AuthProvider>();
+    if (auth.user?.id == null) return;
+    _petSynced = true;
+    unawaited(PetService.syncPetSpecies(auth).catchError((_) => PetSpecies.osi));
   }
 
   // Las cinco pestañas están siempre vivas, así que se apuntan aquí, al cambiar, y no en cada pantalla.

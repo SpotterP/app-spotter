@@ -34,6 +34,10 @@ class _VolumeBarsState extends State<VolumeBars> {
     final max = weeks.fold<num>(1, (m, w) => w.volume > m ? w.volume : m);
     final current = selected == weeks.length - 1;
 
+    // Con menos de dos semanas con datos no hay escala que comparar: la barra única se pintaría
+    // a tope, como un bloque de color lleno. Sale el aviso de «sin histórico» en su lugar (#361)
+    final enoughHistory = weeks.where((w) => w.volume > 0).length >= 2;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -49,6 +53,12 @@ class _VolumeBarsState extends State<VolumeBars> {
           ],
         ),
         const SizedBox(height: 12),
+        if (!enoughHistory)
+          Text(
+            'Con un solo entreno todavía no hay escala que comparar: en cuanto tengas dos semanas con datos, aquí verás los kilos de cada semana.',
+            style: TextStyle(color: palette.inkMuted),
+          )
+        else ...[
         Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
@@ -100,6 +110,7 @@ class _VolumeBarsState extends State<VolumeBars> {
               ),
           ],
         ),
+      ],
       ],
     );
   }

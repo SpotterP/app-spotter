@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../models/achievements.dart';
 import '../models/body_muscles.dart';
 import '../models/period_muscles.dart';
 import '../models/progress.dart';
@@ -289,5 +290,50 @@ class _SessionSummaryScreenState extends State<SessionSummaryScreen> {
     final difference = _load.totalKg - previous;
     if (difference == 0) return 'Lo mismo que la última vez';
     return '${formatThousands(difference.abs())} kg ${difference > 0 ? 'más' : 'menos'} que la última vez';
+  }
+}
+
+// La pantalla de marcas que sale después de guardar cuando el entreno trajo récords o logros nuevos
+// (solo lo sabe el servidor al guardar). Van dentro de tarjetas, como en el resumen, y no en dos
+// diálogos seguidos con «Genial» (#354)
+Future<void> showSavedMarks(BuildContext context, {required List<NewRecord> records, required List<NewAchievement> achievements}) {
+  return Navigator.of(context).push(
+    MaterialPageRoute(builder: (_) => SavedMarksScreen(records: records, achievements: achievements)),
+  );
+}
+
+class SavedMarksScreen extends StatelessWidget {
+  final List<NewRecord> records;
+  final List<NewAchievement> achievements;
+
+  const SavedMarksScreen({super.key, required this.records, required this.achievements});
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    String kilos(num value) => formatWeight(value).replaceAll('.', ',');
+
+    return Scaffold(
+      backgroundColor: palette.bg,
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 24, 16, 16),
+          children: [
+            Semantics(header: true, child: Text('Lo que has conseguido hoy', style: displayStyle(context, size: 28))),
+            const SizedBox(height: 16),
+            for (final r in records)
+              RecordCard(
+                title: 'Récord en ${r.name}',
+                detail: '${kilos(r.weight)} kg × ${r.reps}',
+                coin: kilos(r.weight),
+              ),
+            for (final a in achievements)
+              RecordCard(title: 'Nuevo logro', detail: '${kilos(a.weight)} kg en ${a.name}', icon: Icons.military_tech),
+            const SizedBox(height: 8),
+            MetalButton(label: 'Genial', kind: MetalButtonKind.gold, height: 56, onPressed: () => Navigator.of(context).pop()),
+          ],
+        ),
+      ),
+    );
   }
 }

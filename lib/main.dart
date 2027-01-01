@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:get/get.dart';
 import 'package:provider/provider.dart';
 import 'package:regex_ui/regex_ui.dart';
@@ -11,6 +12,7 @@ import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/register_screen.dart';
 import 'theme/app_theme.dart';
+import 'widgets/back_to_root_on_logout.dart';
 import 'widgets/chrome_card.dart';
 import 'widgets/onboarding_gate.dart';
 import 'widgets/usage_question.dart';
@@ -96,6 +98,20 @@ class MyApp extends StatelessWidget {
         builder: (_, themeProvider, __) => GetMaterialApp(
           title: 'Spotter',
           debugShowCheckedModeBanner: false,
+          // Los textos que trae Material (el selector de hora de suplementos, la flecha de
+          // volver, cancelar/aceptar, los menús de copiar/pegar) salen en español y no en
+          // inglés (app-spotter#351). La app es solo en español: con un único locale
+          // admitido, cualquier dispositivo acaba resolviéndolo a español
+          localizationsDelegates: const [
+            // El paquete flutter_localizations viene del SDK y este Flutter lo marca como
+            // obsoleto (avisa en todo el repo): se silencia para no sumar incidencias nuevas
+            // ignore: deprecated_member_use
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            // ignore: deprecated_member_use
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: const [Locale('es', 'ES')],
           // Tema claro y tema oscuro del tema visual elegido (Cromo, Neón, Pastel u Océano), con los
           // colores y las letras de Spotter (lib/theme/app_theme.dart).
           // themeMode dice cuál se usa: el elegido o el del móvil
@@ -144,7 +160,10 @@ class AuthGate extends StatelessWidget {
       );
     }
 
-    return auth.isLoggedIn ? const OnboardingGate(child: UsageQuestion(child: HomeScreen())) : const LoginScreen();
+    return BackToRootOnLogout(
+      loggedIn: auth.isLoggedIn,
+      child: auth.isLoggedIn ? const OnboardingGate(child: UsageQuestion(child: HomeScreen())) : const LoginScreen(),
+    );
   }
 }
 

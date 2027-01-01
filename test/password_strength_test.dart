@@ -3,7 +3,9 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:app_spotter/providers/auth_provider.dart';
+import 'package:app_spotter/screens/change_password_screen.dart';
 import 'package:app_spotter/screens/register_screen.dart';
+import 'package:app_spotter/screens/reset_password_screen.dart';
 import 'package:app_spotter/services/http_client.dart';
 import 'package:app_spotter/widgets/access_field.dart';
 import 'package:app_spotter/widgets/kit/kit.dart';
@@ -165,6 +167,52 @@ void main() {
       for (final regla in ['Al menos 8 caracteres', 'Una letra mayúscula', 'Una letra minúscula', 'Un número', 'Un carácter especial']) {
         expect(met(tester, regla), isTrue, reason: 'con "$fuerte" debería cumplir "$regla"');
       }
+    });
+
+    testWidgets('con los cinco requisitos cumplidos la etiqueta y la barra no dicen «Débil»', (tester) async {
+      // app-spotter#350 (S4): «Abcdef1!» cumple las cinco reglas (8+ caracteres, mayúscula,
+      // minúscula, número y símbolo), pero la entropía del paquete penaliza la secuencia «Abcdef»
+      // y lo marcaba «Débil» con la barra a un tercio, contradiciendo las marcas verdes
+      await open(tester, fakeAuth([]));
+
+      await type(tester, 'Contraseña', 'Abcdef1!');
+      for (final regla in ['Al menos 8 caracteres', 'Una letra mayúscula', 'Una letra minúscula', 'Un número', 'Un carácter especial']) {
+        expect(met(tester, regla), isTrue, reason: 'con "Abcdef1!" debería cumplir "$regla"');
+      }
+
+      // La etiqueta no puede decir «Débil» teniendo los cinco requisitos cumplidos
+      expect(level(tester), isNot('Débil'));
+
+      // Y la barra llenada dice lo mismo que los requisitos: cinco de cinco cumplidos
+      final barra = tester.widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator));
+      expect(barra.value, 1.0);
+    });
+  });
+
+  // La misma comprobación en las otras dos pantallas con indicador de fortaleza
+  group('cambiar y restablecer la contraseña', () {
+    Future<void> openScreen(WidgetTester tester, Widget screen) async {
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [ChangeNotifierProvider<AuthProvider>.value(value: fakeAuth([]))],
+          child: MaterialApp(home: screen),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('en Cambiar contraseña, «Abcdef1!» no dice «Débil» con los cinco requisitos', (tester) async {
+      await openScreen(tester, const ChangePasswordScreen());
+
+      await type(tester, 'Contraseña nueva', 'Abcdef1!');
+      expect(level(tester), isNot('Débil'));
+    });
+
+    testWidgets('en Restablecer contraseña, «Abcdef1!» no dice «Débil» con los cinco requisitos', (tester) async {
+      await openScreen(tester, const ResetPasswordScreen());
+
+      await type(tester, 'Contraseña nueva', 'Abcdef1!');
+      expect(level(tester), isNot('Débil'));
     });
   });
 

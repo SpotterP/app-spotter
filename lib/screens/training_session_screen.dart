@@ -87,6 +87,10 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
   // El aviso de récord que se ha cerrado (su texto): no vuelve a salir hasta que cambie el récord
   String? _closedRecord;
 
+  // La serie que se llevó a la vista al abrirse el teclado (o al cambiarse a otra): al abrirlo el
+  // hueco de la lista se queda pequeño y no se recoloca solo (#363)
+  SetPlace? _broughtIntoView;
+
   @override
   void initState() {
     super.initState();
@@ -196,11 +200,11 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
     _done((rows: rows, index: index));
   }
 
-  // Lleva la lista hasta la serie que toca, si no se ve
-  void _showTarget() {
+  // Lleva la lista hasta la serie dada, si no se ve
+  void _ensureVisible(SetPlace? place) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final target = mounted ? _session.target : null;
-      final row = target == null ? null : SetTable.rowKey(target.rows.rows[target.index]).currentContext;
+      if (!mounted || place == null) return;
+      final row = SetTable.rowKey(place.rows.rows[place.index]).currentContext;
       if (row == null) return;
       Scrollable.ensureVisible(
         row,
@@ -209,6 +213,9 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
       );
     });
   }
+
+  // Lleva la lista hasta la serie que toca, si no se ve
+  void _showTarget() => _ensureVisible(_session.target);
 
   Future<void> _openSet(SetRows rows, int index) => openSetSheet(context, _session, rows, index, onDelete: () => _delete(rows, index));
 
@@ -434,8 +441,11 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
       }
     }
 
-    if (saved.records.isNotEmpty && mounted) await showRecords(context, saved.records);
-    if (saved.achievements.isNotEmpty && mounted) await showAchievements(context, saved.achievements);
+    // Récords y logros nuevos: dentro de la pantalla de marcas (tarjetas, como en el resumen),
+    // no en dos diálogos seguidos con «Genial» (#354). Si no hubo ninguno, no se abre nada
+    if ((saved.records.isNotEmpty || saved.achievements.isNotEmpty) && mounted) {
+      await showSavedMarks(context, records: saved.records, achievements: saved.achievements);
+    }
     if (mounted) Navigator.of(context).pop();
   }
 
@@ -445,6 +455,16 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
     final target = _session.target;
     final shown = _session.typing ?? target;
     final record = sessionRecord(_exercises, _lastTime);
+
+    // Con el teclado abierto, la lista se recoloca hasta la serie que se está editando: el hueco
+    // que queda por encima del teclado es pequeño y la serie puede quedarse fuera (#363)
+    final keypad = _session.keypad;
+    if (keypad == null) {
+      _broughtIntoView = null;
+    } else if (_session.typing != _broughtIntoView) {
+      _broughtIntoView = _session.typing;
+      _ensureVisible(_session.typing);
+    }
 
     // canPop false: el botón de atrás del móvil minimiza, igual que la flecha
     return PopScope(
