@@ -434,8 +434,11 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
       }
     }
 
-    if (saved.records.isNotEmpty && mounted) await showRecords(context, saved.records);
-    if (saved.achievements.isNotEmpty && mounted) await showAchievements(context, saved.achievements);
+    // Récords y logros nuevos: dentro de la pantalla de marcas (tarjetas, como en el resumen),
+    // no en dos diálogos seguidos con «Genial» (#354). Si no hubo ninguno, no se abre nada
+    if ((saved.records.isNotEmpty || saved.achievements.isNotEmpty) && mounted) {
+      await showSavedMarks(context, records: saved.records, achievements: saved.achievements);
+    }
     if (mounted) Navigator.of(context).pop();
   }
 

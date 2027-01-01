@@ -216,20 +216,24 @@ void main() {
         {'exercise': {'_id': 'e1', 'name': 'Sentadilla'}, 'weight': 75},
       ]);
 
-      expect(find.text('¡Nuevo logro!'), findsOneWidget);
+      // Las tarjetas van dentro de la pantalla de marcas, no en un diálogo (#354)
+      expect(find.text('Nuevo logro'), findsNWidgets(2));
       expect(find.text('50 kg en Sentadilla'), findsOneWidget);
       expect(find.text('75 kg en Sentadilla'), findsOneWidget);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text('¡Nuevo logro!'), findsNothing);
 
       await tester.tap(find.text('Genial'));
       await tester.pumpAndSettle();
 
-      expect(find.text('¡Nuevo logro!'), findsNothing);
+      expect(find.text('50 kg en Sentadilla'), findsNothing);
     });
 
     testWidgets('si no llega a ningún hito nuevo, no sale ningún aviso', (tester) async {
       await finish(tester, achievements: []);
 
-      expect(find.text('¡Nuevo logro!'), findsNothing);
+      expect(find.text('Genial'), findsNothing);
+      expect(find.byType(AlertDialog), findsNothing);
     });
   });
 }
