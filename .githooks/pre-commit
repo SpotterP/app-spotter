@@ -3,6 +3,10 @@
 # Si encuentra problemas, el commit se cancela.
 # Se activa una sola vez en cada clon con:   git config core.hooksPath .githooks
 
+# En un worktree, git deja GIT_DIR y compañía en el entorno del hook y Flutter confunde su propio
+# repositorio con este (se cree sin versión): se quitan antes de llamarlo
+unset $(git rev-parse --local-env-vars)
+
 echo "Pasando el linter (flutter analyze)..."
 
 if ! command -v flutter >/dev/null 2>&1; then
@@ -10,7 +14,8 @@ if ! command -v flutter >/dev/null 2>&1; then
     exit 1
 fi
 
-if ! flutter analyze; then
+# Los avisos de tipo info (por ejemplo, los de material.dart) no bloquean, igual que en el CI
+if ! flutter analyze --no-fatal-infos; then
     echo ""
     echo "El linter ha encontrado problemas: arréglalos y vuelve a hacer el commit."
     exit 1
