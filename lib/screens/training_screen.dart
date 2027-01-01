@@ -464,7 +464,7 @@ class _TrainingScreenState extends State<TrainingScreen> with WidgetsBindingObse
           // El ánimo y el sueño van justo debajo del entreno de hoy, y al final el resto de días.
           // Con un fallo o una subida pendiente a la vista se ocultan, para no juntar dos botones Reintentar
           final showMood = draft == null && _error == null && _pending.isEmpty;
-          final moodFirst = todays.isNotEmpty && !doneToday;
+          final moodFirst = (workouts != null && workouts.isEmpty) || (todays.isNotEmpty && !doneToday);
           // Aquí no hay series que ajustar: la propuesta de intensidad sale al entrenar
           final mood = MoodCard(key: ValueKey(widget.reload), weeklyStreak: _summary?.weeklyStreak ?? 0);
 
