@@ -2,6 +2,7 @@ import ActivityKit
 import Flutter
 import UIKit
 import UserNotifications
+import WatchConnectivity
 import WidgetKit
 
 @main
@@ -35,6 +36,12 @@ import WidgetKit
     homeWidgetChannel.setMethodCallHandler { call, result in
       AppDelegate.handleHomeWidget(call, result: result)
     }
+    // Canal del reloj: Dart publica el entreno en curso y apunta lo que llega del Apple Watch
+    let watchChannel = FlutterMethodChannel(
+      name: "spotter/watch",
+      binaryMessenger: engineBridge.applicationRegistrar.messenger()
+    )
+    WatchLinkBridge.shared.attach(watchChannel)
   }
 
   // 'update' con el estado del entreno (arranca o actualiza la Live Activity) y 'clear' para quitarla
@@ -166,5 +173,152 @@ private final class WorkoutLiveActivityController {
       restTotalSeconds: (args["restTotalSeconds"] as? NSNumber)?.intValue,
       restRemainingSeconds: (args["restRemainingSeconds"] as? NSNumber)?.intValue
     )
+  }
+}
+
+// El puente con el Apple Watch (tarjeta app-spotter#192). El móvil sigue siendo la única fuente de
+// verdad: publica el entreno en curso en el contexto de la sesión y apunta las series que llegan del
+// reloj, que viajan como transferencias pendientes (WatchConnectivity las guarda y las reintenta sola
+// cuando el reloj y el móvil se vuelven a ver). Vive en este archivo para no tener que tocar el
+// proyecto de Xcode: el target Runner ya lo compila.
+final class WatchLinkBridge: NSObject, WCSessionDelegate {
+  static let shared = WatchLinkBridge()
+
+  // Claves del contrato con el reloj (las mismas que en Android y en Dart)
+  private static let snapshotKey = "snapshot"
+  private static let commandKey = "command"
+
+  private var channel: FlutterMethodChannel?
+  // Comandos que llegaron del reloj antes de que Flutter empezara a escuchar
+  private var pending: [String] = []
+  private var listening = false
+  // El último estado publicado, por si aún no hay sesión activada
+  private var lastSnapshot: String?
+
+  // Registra el canal 'spotter/watch' y arranca la sesión con el reloj
+  func attach(_ channel: FlutterMethodChannel) {
+    self.channel = channel
+    channel.setMethodCallHandler { [weak self] call, result in
+      switch call.method {
+      case "update":
+        // El mapa del contrato se manda al reloj como JSON, igual que en Android
+        if let state = call.arguments as? [String: Any],
+           let data = try? JSONSerialization.data(withJSONObject: state),
+           let json = String(data: data, encoding: .utf8) {
+          self?.publish(json)
+          result(nil)
+        } else {
+          result(FlutterError(code: "bad_args", message: "El estado del reloj tiene que ser un mapa", details: nil))
+        }
+      case "clear":
+        self?.clear()
+        result(nil)
+      case "listen":
+        self?.listening = true
+        self?.flushPending()
+        result(nil)
+      case "stop":
+        // La pantalla del entreno se ha cerrado. El estado publicado se queda en el reloj, que lo
+        // borra al guardar o descartar el entreno
+        self?.listening = false
+        result(nil)
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
+    start()
+  }
+
+  private func start() {
+    guard WCSession.isSupported() else { return }
+    let session = WCSession.default
+    session.delegate = self
+    session.activate()
+  }
+
+  // Publica el entreno en curso. El contexto de la aplicación es "lo último que hay" (el reloj se queda
+  // con el último estado) y el mensaje llega al momento si el reloj está cerca
+  func publish(_ json: String) {
+    lastSnapshot = json
+    guard WCSession.isSupported(), WCSession.default.activationState == .activated else { return }
+
+    let context: [String: Any] = [Self.snapshotKey: json]
+    try? WCSession.default.updateApplicationContext(context)
+    if WCSession.default.isReachable {
+      WCSession.default.sendMessage(context, replyHandler: nil, errorHandler: nil)
+    }
+  }
+
+  // Quita el entreno del reloj al guardar o descartar
+  func clear() {
+    lastSnapshot = nil
+    guard WCSession.isSupported(), WCSession.default.activationState == .activated else { return }
+
+    let context: [String: Any] = [Self.snapshotKey: ""]
+    try? WCSession.default.updateApplicationContext(context)
+    if WCSession.default.isReachable {
+      WCSession.default.sendMessage(context, replyHandler: nil, errorHandler: nil)
+    }
+  }
+
+  // Entrega a Flutter lo que haya esperando, en orden. El móvil apunta cada serie con su id, así un
+  // reenvío nunca la apunta dos veces
+  private func flushPending() {
+    guard listening, let channel = channel else { return }
+    while !pending.isEmpty {
+      let json = pending.removeFirst()
+      DispatchQueue.main.async {
+        channel.invokeMethod("command", arguments: Self.map(fromJSON: json))
+      }
+    }
+  }
+
+  private func receive(_ payload: [String: Any]) {
+    guard let json = payload[Self.commandKey] as? String else {
+      // Un estado publicado por el móvil (por ejemplo, al reabrir el reloj) no es un comando
+      return
+    }
+    pending.append(json)
+    flushPending()
+  }
+
+  // El JSON del contrato como mapa que entiende Flutter
+  private static func map(fromJSON json: String) -> [String: Any]? {
+    guard let data = json.data(using: .utf8),
+          let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+    return object
+  }
+
+  // MARK: - WCSessionDelegate
+
+  func session(
+    _ session: WCSession,
+    activationDidCompleteWith activationState: WCSessionActivationState,
+    error: Error?
+  ) {
+    guard activationState == .activated else { return }
+    // Lo último que se publicó (si el móvil se abrió antes de que hubiera sesión) se manda ahora
+    if let json = lastSnapshot { publish(json) }
+    // Y lo que el reloj apuntó mientras no había sesión
+    flushPending()
+  }
+
+  func sessionDidBecomeInactive(_ session: WCSession) {}
+
+  func sessionDidDeactivate(_ session: WCSession) {
+    // iOS puede aparcar la sesión (por ejemplo al cambiar de reloj): se vuelve a activar
+    session.activate()
+  }
+
+  func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any]) {
+    receive(userInfo)
+  }
+
+  func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
+    receive(message)
+  }
+
+  func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
+    receive(applicationContext)
   }
 }

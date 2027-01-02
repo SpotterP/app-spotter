@@ -93,6 +93,18 @@ jobs:
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
 
+      # El reloj Wear OS lleva su propia app, que se instala aparte en el reloj (adb install).
+      # Va en el mismo release para poder probarla sin compilar nada: se arma después del APK del
+      # móvil, que es el que deja listo el wrapper de Gradle.
+      - name: Build the Wear OS APK
+        run: cd android && ./gradlew :wear:assembleDebug
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android-wear-apk
+          path: build/wear/outputs/apk/debug/wear-debug.apk
+          if-no-files-found: error
+
   ios:
     name: iOS build (unsigned)
     runs-on: macos-latest
@@ -141,7 +153,13 @@ jobs:
       - uses: subosito/flutter-action@v2
         with: { channel: stable, cache: true }
       - run: flutter pub get
-      - run: flutter build ios --simulator --debug --dart-define=API_URL="${{ vars.API_URL }}" --dart-define=KEYCLOAK_URL="${{ vars.KEYCLOAK_URL }}"
+      # Con la app del reloj, Flutter necesita un simulador concreto para montar su bundle
+      - name: Elegir un simulador de iPhone
+        id: simulator
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for xs in d.values() for x in xs if "iPhone" in x["name"] and x.get("isAvailable")))')
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+      - run: flutter build ios --simulator --debug -d "${{ steps.simulator.outputs.udid }}" --dart-define=API_URL="${{ vars.API_URL }}" --dart-define=KEYCLOAK_URL="${{ vars.KEYCLOAK_URL }}"
       - run: cd build/ios/iphonesimulator && zip -qry ../../../app-simulator.zip Runner.app
       - uses: actions/upload-artifact@v7
         with:
@@ -169,5 +187,6 @@ jobs:
           cd dist
           mv app-release.apk "app-spotter-$TAG-android.apk"
           mv app.ipa "app-spotter-$TAG-ios-unsigned.ipa"
+          mv wear-debug.apk "app-spotter-$TAG-wear-debug.apk"
           gh release create "$TAG" --repo "$REPO" --draft --title "$TAG" --generate-notes \
-            "app-spotter-$TAG-android.apk" "app-spotter-$TAG-ios-unsigned.ipa"
+            "app-spotter-$TAG-android.apk" "app-spotter-$TAG-ios-unsigned.ipa" "app-spotter-$TAG-wear-debug.apk"
