@@ -34,6 +34,7 @@ import 'friend_profile_screen.dart';
 import 'friends_screen.dart';
 import 'groups_screen.dart';
 import 'pet_screen.dart';
+import 'profile_edit_screen.dart';
 
 // Pantalla de perfil: quién eres, tu mascota, tus amigos, tus objetivos, el aspecto, las conexiones y la cuenta.
 // Al abrirla pide los datos a la API (GET /users/me). Las piezas están en widgets/profile.
@@ -253,6 +254,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
             GoalsSection(
               weeklyGoal: user.weeklyGoal ?? summary?.weeklyGoal,
               onSaved: _loadSummary,
+              // El objetivo de peso y cuánto le falta (#375); se cambia en Editar perfil
+              weightKg: user.weightKg,
+              weightGoalKg: user.weightGoalKg,
+              onWeightGoal: () => _open(const ProfileEditScreen()),
               // Avisar los días que hay rutina
               reminder: ReminderCard(service: _reminders, loadWorkouts: () => WorkoutService.myWorkouts(context.read<AuthProvider>())),
             ),

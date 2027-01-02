@@ -8,6 +8,8 @@ class User {
   final String role;
   // Peso en kg, para calcular las calorías de los entrenos. Es null si el usuario no lo ha puesto
   final double? weightKg;
+  // Objetivo de peso en kg. Es null si no se ha puesto ninguno
+  final double? weightGoalKg;
   // Objetivo de calorías al día. Es null si el usuario no lo ha puesto
   final int? calorieGoal;
   // Entrenos por semana que se ha propuesto. Es null si aún no se ha pedido el perfil
@@ -22,6 +24,7 @@ class User {
       this.username,
       required this.role,
       this.weightKg,
+      this.weightGoalKg,
       this.calorieGoal,
       this.weeklyGoal,
       this.avatarUrl});
@@ -46,6 +49,7 @@ class User {
       role: json['role'] is String ? json['role'] as String : 'USER',
       weightKg:
           json['weightKg'] is num ? (json['weightKg'] as num).toDouble() : null,
+      weightGoalKg: json['weightGoalKg'] is num ? (json['weightGoalKg'] as num).toDouble() : null,
       calorieGoal: json['calorieGoal'] is num
           ? (json['calorieGoal'] as num).round()
           : null,
@@ -74,6 +78,7 @@ class User {
       if (username != null) 'username': username,
       'role': role,
       if (weightKg != null) 'weightKg': weightKg,
+      if (weightGoalKg != null) 'weightGoalKg': weightGoalKg,
       if (calorieGoal != null) 'calorieGoal': calorieGoal,
       if (weeklyGoal != null) 'weeklyGoal': weeklyGoal,
       if (avatarUrl != null) 'avatarUrl': avatarUrl,

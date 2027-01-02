@@ -6,6 +6,7 @@ import '../providers/auth_provider.dart';
 import '../services/usage_tracker.dart';
 import '../utils/calorie_goal.dart';
 import '../utils/weekly_goal.dart';
+import '../utils/weight_goal.dart';
 import '../utils/weight_input.dart';
 import '../widgets/access_field.dart';
 import '../widgets/chrome_scaffold.dart';
@@ -26,6 +27,8 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
   late final _emailController = TextEditingController(text: context.read<AuthProvider>().user?.email ?? '');
   late final _usernameController = TextEditingController(text: context.read<AuthProvider>().user?.username ?? '');
   late final _weightController = TextEditingController(text: _weightText(context.read<AuthProvider>().user?.weightKg));
+
+  late final _weightGoalController = TextEditingController(text: _weightText(context.read<AuthProvider>().user?.weightGoalKg));
 
   late final _goalController = TextEditingController(text: context.read<AuthProvider>().user?.calorieGoal?.toString() ?? '');
 
@@ -52,6 +55,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
     _emailController.dispose();
     _usernameController.dispose();
     _weightController.dispose();
+    _weightGoalController.dispose();
     _goalController.dispose();
     _weeklyController.dispose();
     super.dispose();
@@ -71,12 +75,15 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
     final username = typed.isEmpty || typed == auth.user?.username ? null : typed;
     // Vacío significa que no se toca el peso
     final weight = parseWeightKg(_weightController.text);
+    // Y el objetivo de peso, igual
+    final weightGoal = parseWeightGoalKg(_weightGoalController.text);
     // Con el objetivo pasa igual
     final goal = parseCalorieGoal(_goalController.text);
     final weekly = parseWeeklyGoal(_weeklyController.text);
 
     // Sin cambios no hay nada que guardar
     if (name == auth.user?.name && email == auth.user?.email && username == null && (weight == null || weight == auth.user?.weightKg) &&
+        (weightGoal == null || weightGoal == auth.user?.weightGoalKg) &&
         (goal == null || goal == auth.user?.calorieGoal) && (weekly == null || weekly == auth.user?.weeklyGoal)) {
       navigator.pop();
       return;
@@ -87,7 +94,8 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
       _error = null;
     });
 
-    final error = await auth.updateProfile(name: name, email: email, username: username, weightKg: weight, calorieGoal: goal, weeklyGoal: weekly);
+    final error = await auth.updateProfile(
+        name: name, email: email, username: username, weightKg: weight, weightGoalKg: weightGoal, calorieGoal: goal, weeklyGoal: weekly);
 
     if (!mounted) return;
 
@@ -155,6 +163,14 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   helperText: 'Sirve para calcular las calorías de tus entrenos',
                   validator: weightError,
+                ),
+                const SizedBox(height: 16),
+                AccessField(
+                  label: 'Objetivo de peso (kg)',
+                  controller: _weightGoalController,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  helperText: 'En tu Perfil verás cuánto te falta',
+                  validator: weightGoalError,
                 ),
                 const SizedBox(height: 16),
                 AccessField(
