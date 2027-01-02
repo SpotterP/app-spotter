@@ -166,6 +166,15 @@ class SessionController extends ChangeNotifier {
     changed();
   }
 
+  // Propone el calentamiento del ejercicio: dos series con el 50 % y el 70 % de su primera serie
+  // de trabajo. Devuelve los pesos puestos, o vacío si todavía no hay peso del que sacarlos
+  List<double> addWarmup(SetRows table) {
+    hideKeypad();
+    final weights = table.addWarmup();
+    if (weights.isNotEmpty) changed();
+    return weights;
+  }
+
   void addExercise(Exercise chosen) {
     final exercise = ActiveExercise(exercise: chosen);
     exercises.add(exercise);
@@ -189,6 +198,34 @@ class SessionController extends ChangeNotifier {
     row.rpe = set.rpe ?? row.rpe;
     row.note = set.note ?? row.note;
     return mark((rows: table, index: index));
+  }
+
+  // Cambia un ejercicio por otro del catálogo, en el mismo sitio y con las series previstas del anterior.
+  // Devuelve cómo deshacerlo
+  VoidCallback replaceExercise(ActiveExercise current, Exercise replacement) {
+    hideKeypad();
+    final index = exercises.indexOf(current);
+    if (index < 0) return () {};
+
+    final next = ActiveExercise(
+      exercise: replacement,
+      plannedSets: current.plannedSets,
+      plannedReps: current.plannedReps,
+      supersetGroup: current.supersetGroup,
+    );
+    exercises[index] = next;
+    _selected = next;
+    editing = false;
+    if (target == null) restTimer.cancel();
+    changed();
+    return () {
+      final now = exercises.indexOf(next);
+      if (now < 0) return;
+      exercises[now] = current;
+      _selected = current;
+      editing = false;
+      changed();
+    };
   }
 
   // Quita un ejercicio sin perder los demás ni cerrar el entreno. Devuelve cómo deshacerlo

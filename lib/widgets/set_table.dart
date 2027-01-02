@@ -24,6 +24,7 @@ class SetTable extends StatelessWidget {
     required this.onToggle,
     required this.onDelete,
     required this.onAdd,
+    this.onWarmup,
     this.peek = false,
   });
 
@@ -37,6 +38,8 @@ class SetTable extends StatelessWidget {
   final ValueChanged<int> onToggle;
   final ValueChanged<int> onDelete;
   final VoidCallback onAdd;
+  // Se piden las dos series de calentamiento. Sin esto no se ofrece añadirlas
+  final VoidCallback? onWarmup;
   // La fila que toca se asoma una vez para enseñar que se desliza
   final bool peek;
 
@@ -67,6 +70,8 @@ class SetTable extends StatelessWidget {
             ],
           ),
         ),
+        // La propuesta de calentamiento va antes de las series: se ponen delante de las de trabajo
+        if (onWarmup != null && rows.canAddWarmup) _warmup(context),
         for (final (i, row) in rows.rows.indexed)
           SwipeToDelete(
             key: rowKey(row),
@@ -99,6 +104,48 @@ class SetTable extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+
+  // La propuesta de calentamiento: dos series con la mitad y el 70 % de la primera de trabajo.
+  // Solo sale mientras el ejercicio no tenga calentamiento y esa serie ya tenga peso
+  Widget _warmup(BuildContext context) {
+    final p = context.palette;
+    final weights = rows.warmupPreview;
+
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Padding(
+        padding: const EdgeInsets.only(left: 26, bottom: 2),
+        child: Pressable(
+          onTap: onWarmup,
+          semanticLabel: 'Añadir calentamiento',
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.whatshot, size: 20, color: p.accentText),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Wrap(
+                      spacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text('Añadir calentamiento', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: p.accentText)),
+                        if (weights.isNotEmpty)
+                          Text('${kilos(weights.first)} y ${kilos(weights.last)} kg', style: TextStyle(fontSize: 13, color: p.inkMuted)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 

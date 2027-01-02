@@ -18,6 +18,7 @@ import '../services/rest_timer.dart';
 import '../services/training_draft_store.dart';
 import '../services/usage_tracker.dart';
 import '../services/workout_service.dart';
+import '../utils/weight_load.dart';
 import '../widgets/chrome_scaffold.dart';
 import '../widgets/exercise_media.dart';
 import '../widgets/kit/kit.dart';
@@ -47,10 +48,13 @@ class TrainingSessionScreen extends StatefulWidget {
   final Workout? workout;
   // Un entrenamiento a medias que se continúa. Si lo hay, manda sobre la rutina
   final TrainingDraft? draft;
+  // Repetir un entrenamiento de antes: sus ejercicios y series previstas, vacíos de series hechas.
+  // Manda sobre la rutina y trae la suya para que el entreno cuente igual que desde el plan
+  final RepeatWorkout? repeat;
   // El servicio de Health Connect / Apple Salud. Por defecto, el real; los tests ponen uno falso
   final HealthSyncService? healthService;
 
-  const TrainingSessionScreen({super.key, this.workout, this.draft, this.healthService});
+  const TrainingSessionScreen({super.key, this.workout, this.draft, this.repeat, this.healthService});
 
   @override
   State<TrainingSessionScreen> createState() => _TrainingSessionScreenState();
@@ -60,9 +64,10 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
   // Momento en que se empezó el entrenamiento (el del borrador, si se continúa uno)
   late final DateTime _startedAt = widget.draft?.startedAt ?? DateTime.now();
 
-  // La rutina que se hace y su nombre. Salen del borrador o de la rutina elegida; son null en un entrenamiento libre
-  String? get _workoutId => widget.draft != null ? widget.draft!.workoutId : widget.workout?.id;
-  String? get _workoutName => widget.draft != null ? widget.draft!.workoutName : widget.workout?.name;
+  // La rutina que se hace y su nombre. Salen del borrador, de la rutina elegida o del entreno que se repite;
+  // son null en un entrenamiento libre
+  String? get _workoutId => widget.draft != null ? widget.draft!.workoutId : (widget.workout?.id ?? widget.repeat?.routineId);
+  String? get _workoutName => widget.draft != null ? widget.draft!.workoutName : (widget.workout?.name ?? widget.repeat?.routineName);
 
   // Los ejercicios, la serie que toca, el descanso y el teclado
   late final SessionController _session;
@@ -99,10 +104,13 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
     if (widget.draft == null) UsageTracker.instance.workoutStarted();
     final kept = widget.draft == null ? null : TrainingDraftStore.takeRestTimer();
     _session = SessionController(
-      // Con borrador, partimos de lo que había apuntado. Con rutina, de sus ejercicios y de lo que tenía previsto en cada uno
-      exercises: widget.draft != null
-          ? widget.draft!.exercises
-          : (widget.workout?.exercises ?? []).map((e) => ActiveExercise(exercise: e.exercise, plannedSets: e.sets, plannedReps: e.reps, supersetGroup: e.supersetGroup)).toList(),
+      // Con borrador, partimos de lo que había apuntado. Al repetir uno de antes, de sus ejercicios ya
+      // montados. Con rutina, de sus ejercicios y de lo que tenía previsto en cada uno
+      exercises: widget.repeat != null
+          ? widget.repeat!.exercises
+          : widget.draft != null
+              ? widget.draft!.exercises
+              : (widget.workout?.exercises ?? []).map((e) => ActiveExercise(exercise: e.exercise, plannedSets: e.sets, plannedReps: e.reps, supersetGroup: e.supersetGroup)).toList(),
       restTimer: kept ?? (RestTimer()..load()),
       saveDraft: _saveDraft,
       workout: widget.workout,
@@ -251,6 +259,8 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
     switch (option) {
       case ExerciseOption.howTo:
         showExerciseMediaSheet(context, exercise);
+      case ExerciseOption.replace:
+        await _replaceExercise(exercise);
       case ExerciseOption.add:
         await _addExercise();
       case ExerciseOption.remove:
@@ -305,6 +315,29 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
     );
 
     if (chosen != null) _session.addExercise(chosen);
+  }
+
+  // Pone las dos series de calentamiento que propone la app: la mitad y el 70 % de la primera
+  // serie de trabajo. Solo salen mientras el ejercicio no tenga ya calentamiento
+  void _addWarmup(SetRows rows) {
+    final weights = _session.addWarmup(rows);
+    if (weights.isEmpty) return;
+    _notice('Calentamiento: ${kilos(weights.first)} y ${kilos(weights.last)} kg');
+    _showTarget();
+  }
+
+  // Abre el selector y cambia el ejercicio por el elegido, en el mismo sitio de la lista
+  Future<void> _replaceExercise(ActiveExercise current) async {
+    _session.hideKeypad();
+    final chosen = await Navigator.of(context).push<Exercise>(
+      MaterialPageRoute(builder: (_) => ExercisePickerScreen(selectedIds: _exercises.map((e) => e.exercise.id).toSet())),
+    );
+    if (!mounted || chosen == null || chosen.id == current.exercise.id) return;
+
+    final undo = _session.replaceExercise(current, chosen);
+    _notice('${current.exercise.displayName()} sustituido por ${chosen.displayName()}', onUndo: () {
+      if (mounted && !_saving) undo();
+    });
   }
 
   // Pide confirmación y, si el usuario acepta, descarta el entrenamiento y vuelve atrás
@@ -441,10 +474,10 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
       }
     }
 
-    // Récords y logros nuevos: dentro de la pantalla de marcas (tarjetas, como en el resumen),
-    // no en dos diálogos seguidos con «Genial» (#354). Si no hubo ninguno, no se abre nada
-    if ((saved.records.isNotEmpty || saved.achievements.isNotEmpty) && mounted) {
-      await showSavedMarks(context, records: saved.records, achievements: saved.achievements);
+    // Récords y logros nuevos y la foto del entreno: dentro de la pantalla de lo conseguido (tarjetas,
+    // como en el resumen), no en dos diálogos seguidos con «Genial» (#354, #376)
+    if (mounted) {
+      await showSessionSaved(context, sessionId: sessionId, records: saved.records, achievements: saved.achievements);
     }
     if (mounted) Navigator.of(context).pop();
   }
@@ -507,6 +540,7 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
                     onToggle: _toggle,
                     onDelete: _delete,
                     onAddExercise: _addExercise,
+                    onAddWarmup: _addWarmup,
                   ),
                 ),
                 if (viewed != null)

@@ -54,11 +54,25 @@ class ActiveExercise {
 
   ActiveExercise({required this.exercise, this.plannedSets, this.plannedReps, this.supersetGroup, this.height});
 
+  // Series de trabajo apuntadas. El calentamiento se guarda y se ve, pero no es una serie más:
+  // no cuenta como prevista ni como hecha
+  int get workingSets => sets.where((set) => set.type != 'WARMUP').length;
+
   // Series que cuentan como previstas: las de la rutina o, si se añadió sobre la marcha, las que lleve
-  int get targetSets => plannedSets ?? sets.length;
+  int get targetSets => plannedSets ?? workingSets;
 
   // Hecho: ya tiene todas las series previstas. Uno añadido sobre la marcha está hecho en cuanto tiene una serie
-  bool get isDone => plannedSets == null ? sets.isNotEmpty : sets.length >= plannedSets!;
+  bool get isDone => plannedSets == null ? workingSets > 0 : workingSets >= plannedSets!;
+}
+
+// Un entrenamiento de antes que se repite: los mismos ejercicios, ya montados y vacíos de series hechas,
+// con la rutina a la que pertenecían (si tenían) para que el entreno cuente igual que desde el plan
+class RepeatWorkout {
+  final String? routineId;
+  final String? routineName;
+  final List<ActiveExercise> exercises;
+
+  RepeatWorkout({required this.exercises, this.routineId, this.routineName});
 }
 
 // Cómo va el entrenamiento en curso: lo hecho, lo que toca y lo que queda.
@@ -68,8 +82,8 @@ class TrainingProgress {
 
   TrainingProgress(this.exercises);
 
-  // Series apuntadas en todo el entrenamiento
-  int get doneSets => exercises.fold(0, (sum, e) => sum + e.sets.length);
+  // Series de trabajo apuntadas en todo el entrenamiento: el calentamiento no cuenta
+  int get doneSets => exercises.fold(0, (sum, e) => sum + e.workingSets);
 
   // Series previstas en todo el entrenamiento
   int get plannedSets => exercises.fold(0, (sum, e) => sum + e.targetSets);
