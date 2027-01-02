@@ -4,15 +4,22 @@ import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../theme/app_palette.dart';
 import '../../utils/calorie_goal.dart';
+import '../../utils/weight_goal.dart';
+import '../../utils/weight_load.dart';
 import '../kit/kit.dart';
 import '../meals/calorie_balance.dart';
 import 'goal_sheet.dart';
 
 // «Tus objetivos»: entrenos por semana, calorías al día y el recordatorio
 class GoalsSection extends StatelessWidget {
-  const GoalsSection({super.key, required this.weeklyGoal, required this.reminder, required this.onSaved});
+  const GoalsSection({super.key, required this.weeklyGoal, required this.reminder, required this.onSaved, this.weightKg, this.weightGoalKg, this.onWeightGoal});
 
   final int? weeklyGoal;
+  // El peso de ahora y el objetivo de peso, para decir cuánto le falta. Los dos son opcionales
+  final double? weightKg;
+  final double? weightGoalKg;
+  // Se tocan el objetivo de peso para cambiarlo (se cambia en Editar perfil, que admite decimales)
+  final VoidCallback? onWeightGoal;
   // La fila del recordatorio
   final Widget reminder;
   final VoidCallback onSaved;
@@ -82,6 +89,16 @@ class GoalsSection extends StatelessWidget {
             onSave: (kcal) => _save(auth, calories: kcal),
           ),
         ),
+        // El objetivo de peso: lo que le falta para llegar, si lo tiene puesto (#375)
+        if (weightGoalKg != null)
+          KitRow(
+            key: const ValueKey('weight-goal'),
+            leading: const Icon(Icons.flag_outlined),
+            title: 'Objetivo de peso',
+            subtitle: weightGoalMessage(goalKg: weightGoalKg, weightKg: weightKg),
+            trailing: value('${kilos(weightGoalKg!)} kg'),
+            onTap: onWeightGoal,
+          ),
         reminder,
       ],
     );

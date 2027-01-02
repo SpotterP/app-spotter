@@ -267,9 +267,18 @@ class AuthProvider extends ChangeNotifier {
   // El rol no se manda: el servidor no deja cambiarlo. Si el email ya lo usa otra persona, la API
   // responde 409 y el usuario se queda como estaba.
   // El peso y el objetivo de calorías son opcionales: si no se mandan, la API no los toca (y no deja quitarlos una vez puestos).
-  Future<String?> updateProfile({required String name, required String email, String? username, double? weightKg, int? calorieGoal, int? weeklyGoal}) async {
+  // El objetivo de peso va igual: es opcional y, si no se manda, se queda como estaba
+  Future<String?> updateProfile({required String name, required String email, String? username, double? weightKg, double? weightGoalKg, int? calorieGoal, int? weeklyGoal}) async {
     try {
-      final body = {'name': name, 'email': email, if (username != null) 'username': username, if (weightKg != null) 'weightKg': weightKg, if (calorieGoal != null) 'calorieGoal': calorieGoal, if (weeklyGoal != null) 'weeklyGoal': weeklyGoal};
+      final body = {
+        'name': name,
+        'email': email,
+        if (username != null) 'username': username,
+        if (weightKg != null) 'weightKg': weightKg,
+        if (weightGoalKg != null) 'weightGoalKg': weightGoalKg,
+        if (calorieGoal != null) 'calorieGoal': calorieGoal,
+        if (weeklyGoal != null) 'weeklyGoal': weeklyGoal,
+      };
       final data = await authorizedRequest('/users/me', method: 'PUT', body: body);
 
       // Si mientras tanto se ha cerrado la sesión, no hay nada que guardar
@@ -318,6 +327,7 @@ class AuthProvider extends ChangeNotifier {
           email: current.email,
           role: current.role,
           weightKg: current.weightKg,
+          weightGoalKg: current.weightGoalKg,
           calorieGoal: current.calorieGoal,
         ));
       }
