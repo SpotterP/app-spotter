@@ -21,6 +21,7 @@ Usa la API de [backend-spotter](https://github.com/SpotterP/backend-spotter).
 - **Mis entrenos en el Perfil**: los tres últimos y la lista entera, que carga de 20 en 20 al llegar al final (`GET /users/me/sessions`). Cada uno abre su detalle.
 - **Fotos del entrenamiento**: en el detalle se añaden hasta 5 (cámara o galería), se elige si las ves solo tú o también tus amigas y se borran (`/users/me/sessions/:sessionId/photos`).
 - **Temporizador de descanso**: abajo del entrenamiento hay un temporizador para el descanso entre series, así no hace falta otra app. Se elige el tiempo con los botones 1:00, 1:30, 2:00 y 3:00 (por defecto 3:00) o con "Otro", que pide minutos y segundos (hasta 60 minutos). Tiene Empezar, Pausa/Seguir, Reiniciar y Cancelar; al acabar vibra y sale "¡Descanso terminado!". Con la opción "Arrancar al terminar una serie" empieza solo al apuntar una serie. El último tiempo elegido y esa opción se guardan en el móvil (`shared_preferences`). La cuenta atrás se calcula con la hora en que acaba, así que sigue bien si se bloquea el móvil unos segundos (`RestTimer`, en `services/rest_timer.dart`).
+- **Reloj Wear OS**: la app del reloj (`android/wear/`, tarjeta [#191](https://github.com/SpotterP/app-spotter/issues/191)) enseña el ejercicio que toca, la serie, las repeticiones previstas, el siguiente ejercicio y el descanso. Se cuenta cada repetición con un toque, se marca la serie, se elige el esfuerzo (RPE de 1 a 10) y, si el reloj sabe, se dicta una nota corta; después el descanso arranca solo en el móvil, igual que si la serie se hubiera marcado ahí. El móvil sigue siendo el único que guarda: publica el entreno en curso y apunta lo que llega del reloj con el mismo camino que lo apuntado a mano (así el RPE, la nota y el descanso quedan iguales en los dos). Las series que apunta el reloj sin el móvil cerca se guardan en el reloj y se envían al recuperar la conexión, con un id que evita apuntarlas dos veces.
 - **Progreso y estadísticas por ejercicio**: resumen de entrenamientos (`GET /users/me/progress`), historial paginado (`GET /users/me/sessions`) con actualización en tiempo real por Socket.IO (`session:created`) y panel de **estadísticas por ejercicio** (`GET /users/me/progress/exercises/:id`): selector de ejercicio, cifras de peso máximo, mejor serie, volumen total y entrenamientos, gráfica de evolución (peso máximo o volumen, uno a la vez) con tooltip al tocar o arrastrar y vista en tabla. Se vuelven a pedir solas al guardarse un entrenamiento nuevo.
 - **Selector de ejercicios** (`ExercisePickerScreen`): elige un ejercicio del catálogo (`GET /exercises`) con buscador por nombre, filtro por categoría y carga de más ejercicios al llegar al final de la lista. Es solo de lectura y se abre desde la edición de una rutina (y, más adelante, desde un entrenamiento).
 
@@ -35,6 +36,9 @@ lib/
   services/progress_service.dart  resumen, entrenamientos paginados y estadísticas por ejercicio
   services/workout_service.dart  rutinas y ejercicios (rutas protegidas)
   services/rest_timer.dart    temporizador de descanso entre series (cuenta atrás, pausa, tiempo guardado)
+  models/watch_workout.dart   lo que el reloj enseña del entreno en curso y lo que manda (contrato del canal 'spotter/watch')
+  services/watch_link.dart    el puente con el reloj: publica el estado y apunta las series que llegan del reloj
+  ../android/wear/            la app del reloj Wear OS (Kotlin + Compose): contador de repeticiones, RPE, nota y descanso
   widgets/rest_timer_panel.dart  el panel del temporizador dentro del entrenamiento
   widgets/line_chart.dart        gráfica de línea con tooltip
   widgets/exercise_stats_panel.dart  panel de récords y evolución por ejercicio
@@ -48,6 +52,17 @@ lib/
 ```
 
 `AuthGate` enseña el login si no hay sesión y la pantalla principal si la hay; cambia sola al hacer login o logout.
+
+## Entrenar desde el reloj (Wear OS)
+
+La app del reloj vive en `android/wear/` y es una app aparte que se instala en el reloj: no pide cuenta ni red, y todo lo que sabe se lo dice el móvil por el canal de datos de Wear OS (`/spotter/snapshot` para el entreno en curso y `/spotter/command/<id>` para cada serie apuntada). El móvil apunta la serie por el mismo camino que si se hubiera marcado a mano, así el RPE, la nota y el descanso quedan idénticos en los dos.
+
+```bash
+# El APK del reloj (con el móvil apareado, `adb -s <reloj> install`)
+cd android && ./gradlew :wear:assembleDebug   # build/wear/outputs/apk/debug/wear-debug.apk
+```
+
+Lo que apunta el reloj sin el móvil cerca se queda guardado en el reloj y se envía al recuperar la conexión; el id de cada serie evita que se apunte dos veces. El micrófono solo sale en los relojes que saben dictar (si el sistema no tiene reconocimiento de voz, la serie se guarda sin nota).
 
 ## Cómo arrancarlo
 
