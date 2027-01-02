@@ -1,0 +1,58 @@
+# Comprobación temporal: compila en CI lo mismo que arma el release (el APK del reloj Wear OS y el
+# proyecto de iOS con su app de reloj). Se borra antes de cerrar el PR.
+name: Reloj check
+
+on:
+  push:
+    paths:
+      - 'ios/**'
+      - 'android/**'
+      - '.github/workflows/ios-watch-check.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  wear-apk:
+    name: Wear OS APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      # Debug: el release en CI exige el keystore, que es un secreto y aquí no hace falta
+      - run: flutter build apk --debug
+      - run: cd android && ./gradlew :wear:assembleDebug
+      - run: ls -la build/wear/outputs/apk/debug/
+
+  ios:
+    name: iOS (con la app del reloj)
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Build iOS unsigned
+        run: flutter build ios --release --no-codesign --dart-define=API_URL=https://api.example.com
+      - name: El reloj va dentro de la app
+        run: ls -R build/ios/iphoneos/Runner.app/Watch
+      - name: Elegir un simulador de iPhone (lo mismo que el release)
+        id: simulator
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for xs in d.values() for x in xs if "iPhone" in x["name"] and x.get("isAvailable")))')
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+      - name: Build iOS simulator
+        run: flutter build ios --simulator --debug -d "${{ steps.simulator.outputs.udid }}" --dart-define=API_URL=https://api.example.com

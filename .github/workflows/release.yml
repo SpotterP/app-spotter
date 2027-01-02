@@ -93,6 +93,18 @@ jobs:
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
 
+      # El reloj Wear OS lleva su propia app, que se instala aparte en el reloj (adb install).
+      # Va en el mismo release para poder probarla sin compilar nada: se arma después del APK del
+      # móvil, que es el que deja listo el wrapper de Gradle.
+      - name: Build the Wear OS APK
+        run: cd android && ./gradlew :wear:assembleDebug
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android-wear-apk
+          path: build/wear/outputs/apk/debug/wear-debug.apk
+          if-no-files-found: error
+
   ios:
     name: iOS build (unsigned)
     runs-on: macos-latest
@@ -175,5 +187,6 @@ jobs:
           cd dist
           mv app-release.apk "app-spotter-$TAG-android.apk"
           mv app.ipa "app-spotter-$TAG-ios-unsigned.ipa"
+          mv wear-debug.apk "app-spotter-$TAG-wear-debug.apk"
           gh release create "$TAG" --repo "$REPO" --draft --title "$TAG" --generate-notes \
-            "app-spotter-$TAG-android.apk" "app-spotter-$TAG-ios-unsigned.ipa"
+            "app-spotter-$TAG-android.apk" "app-spotter-$TAG-ios-unsigned.ipa" "app-spotter-$TAG-wear-debug.apk"
