@@ -28,3 +28,5 @@ jobs:
         run: flutter build ios --release --no-codesign --dart-define=API_URL=https://api.example.com
       - name: Ver que el reloj va dentro de la app
         run: ls -R build/ios/iphoneos/Runner.app/Watch || true
+      - name: Build iOS simulator (lo que usa el workflow de release)
+        run: flutter build ios --simulator --debug --dart-define=API_URL=https://api.example.com
