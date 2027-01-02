@@ -8,26 +8,21 @@ import '../services/http_client.dart';
 import '../services/progress_service.dart';
 import '../services/socket_service.dart';
 import '../services/training_draft_store.dart';
-import '../widgets/body_measurements_card.dart';
-import '../widgets/body_weight_card.dart';
-import '../widgets/exercise_stats_panel.dart';
-import '../widgets/muscle_ranks_card.dart';
-import '../widgets/muscles_card.dart';
-import '../widgets/progress_summary_card.dart';
-import '../widgets/session_detail_stats.dart';
-import '../widgets/session_tile.dart';
-import '../widgets/soreness_card.dart';
+import '../theme/app_palette.dart';
+import '../utils/month_weeks.dart';
+import '../widgets/chrome_scaffold.dart';
+import '../widgets/kit/kit.dart';
+import '../widgets/progress/body_tab.dart';
+import '../widgets/progress/history_tab.dart';
+import '../widgets/progress/measures_tab.dart';
+import '../widgets/progress/strength_tab.dart';
 import '../widgets/state_view.dart';
-import '../widgets/trained_month.dart';
-import 'achievements_screen.dart';
-import 'progress_photos_screen.dart';
 import 'training_session_screen.dart';
 
-// Las cinco secciones de Progreso, en el orden del mockup
+// Las secciones de Progreso
 enum ProgressSection {
-  resumen('Resumen'),
-  cuerpo('Cuerpo'),
   fuerza('Fuerza'),
+  cuerpo('Cuerpo'),
   medidas('Medidas'),
   historial('Historial');
 
@@ -35,22 +30,7 @@ enum ProgressSection {
   const ProgressSection(this.label);
 }
 
-// Datos de mentira. Solo sirven para dibujar el esqueleto mientras llegan los de verdad
-final _fakeProgress = Progress(
-  totalSessions: 0,
-  trainedDays: [],
-  exercises: [
-    ProgressExercise(name: 'Nombre del ejercicio', timesDone: 1),
-    ProgressExercise(name: 'Nombre del ejercicio', timesDone: 1),
-  ],
-);
-// Tres entrenamientos en días distintos, para que el resumen tenga tres días entrenados
-final _fakeSessions = [
-  for (var day = 1; day <= 3; day++) TrainingSession(id: 'fake-$day', workoutId: null, startedAt: DateTime(2026, 1, day), exercises: []),
-];
-
-// Pestaña "Progreso": el resumen del usuario (entrenamientos, días y ejercicios)
-// y la lista de entrenamientos realizados. Al tocar uno se ve su detalle.
+// Pestaña "Progreso": fuerza, cuerpo, medidas e historial, cada dato en un solo sitio
 class ProgressScreen extends StatefulWidget {
   const ProgressScreen({super.key});
 
@@ -65,12 +45,9 @@ class _ProgressScreenState extends State<ProgressScreen> {
   // Nombre de cada rutina por su id, para enseñar la rutina de cada entrenamiento
   Map<String, String> _workoutNames = {};
   String? _error;
-  // La rutina elegida para filtrar la lista: null son todas, 'free' son los entrenamientos sin rutina
-  String? _filter;
-  ProgressSection _section = ProgressSection.resumen;
-  // Calendario compacto de días entrenados en Progreso > Historial
-  late DateTime _calendarMonth = DateTime(DateTime.now().year, DateTime.now().month);
-  Set<String> _calendarDays = {};
+  ProgressSection _section = ProgressSection.fuerza;
+  // Cambia en cada carga para que las pestañas vuelvan a pedir lo suyo
+  int _loads = 0;
 
   // Historial paginado: pide las páginas al backend y las junta sin repetir ni perder sesiones
   SessionsPager? _pager;
@@ -126,6 +103,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
 
       setState(() {
         _progress = results[0] as Progress;
+        _loads++;
         _pager = pager;
         _sessions = pager.sessions;
         _workoutNames = results[2] as Map<String, String>;
@@ -134,7 +112,6 @@ class _ProgressScreenState extends State<ProgressScreen> {
         _error = null;
       });
       _loadSummary();
-      _loadCalendar();
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -151,24 +128,6 @@ class _ProgressScreenState extends State<ProgressScreen> {
       final summary = await ProgressService.summary(auth);
       if (mounted) setState(() => _summary = summary);
     } catch (_) {}
-  }
-
-  // Pide los días entrenados del mes que enseña el calendario compacto de Historial
-  Future<void> _loadCalendar() async {
-    final auth = context.read<AuthProvider>();
-    final month = _calendarMonth;
-    try {
-      final days = await ProgressService.trainedDays(auth, monthKey(month));
-      if (mounted && month == _calendarMonth) setState(() => _calendarDays = days);
-    } catch (_) {}
-  }
-
-  void _changeCalendarMonth(int delta) {
-    setState(() {
-      _calendarMonth = DateTime(_calendarMonth.year, _calendarMonth.month + delta);
-      _calendarDays = {};
-    });
-    _loadCalendar();
   }
 
   // Trae la página siguiente del historial. Qué página toca lo decide el backend: el paginador
@@ -209,306 +168,105 @@ class _ProgressScreenState extends State<ProgressScreen> {
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => TrainingSessionScreen(draft: draft)));
   }
 
-  // Clave de filtro de un entrenamiento: su rutina, o 'free' si no tiene
-  String _filterKey(TrainingSession session) => session.workoutId ?? 'free';
-
   @override
   Widget build(BuildContext context) {
     final progress = _progress;
-    final loading = progress == null;
-    // Con datos de mentira mientras carga, y con los de verdad cuando llegan
-    final sessions = loading ? _fakeSessions : _sessions;
-    // Las rutinas que aparecen en el historial, para el selector. Si la elegida ya no está, se ven todas
-    final filterKeys = {for (final session in sessions) _filterKey(session)}.toList();
-    final filter = filterKeys.contains(_filter) ? _filter : null;
-    final shown = filter == null ? sessions : sessions.where((s) => _filterKey(s) == filter).toList();
-    final userGoal = context.select<AuthProvider, int?>((auth) => auth.user?.weeklyGoal);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Progreso'),
-        actions: [IconButton(icon: const Icon(Icons.refresh), tooltip: 'Actualizar', onPressed: _load)],
-      ),
-      body: _error != null
-          ? Center(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: StateView.error(message: _error, onRetry: _load)))
-          // Mientras cargan se pintan datos de mentira, y Skeletonizer los deja como esqueleto
-          : Skeletonizer(
-              enabled: loading,
-              child: ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  _buildHeader(context, userGoal),
-                  const SizedBox(height: 12),
-                  _buildSectionBar(context),
-                  const SizedBox(height: 16),
-                  if (_section == ProgressSection.resumen) ..._buildResumen(context, progress, sessions, userGoal),
-                  if (_section == ProgressSection.cuerpo && progress != null) ...[
-                    MusclesCard(refreshKey: progress),
-                    const SizedBox(height: 16),
-                    SorenessCard(sessions: sessions),
-                  ],
-                  if (_section == ProgressSection.fuerza) ...[
-                    if (progress != null) ...[
-                      MuscleRanksCard(refreshKey: progress),
-                      const SizedBox(height: 16),
-                    ],
-                    if (progress != null && progress.exercises.any((e) => e.id.isNotEmpty)) ...[
-                      ExerciseStatsPanel(exercises: progress.exercises.where((e) => e.id.isNotEmpty).toList(), refreshKey: progress),
-                      const SizedBox(height: 16),
-                    ],
-                    _buildSummary(progress ?? _fakeProgress, sessions),
-                  ],
-                  if (_section == ProgressSection.medidas && progress != null) ...[
-                    const BodyWeightCard(),
-                    const SizedBox(height: 16),
-                    const BodyMeasurementsCard(),
-                    const SizedBox(height: 16),
-                    Card(
-                      child: ListTile(
-                        leading: const Icon(Icons.photo_library_outlined),
-                        title: const Text('Fotos de progreso'),
-                        subtitle: const Text('Sube tus fotos y mira cómo cambias'),
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProgressPhotosScreen())),
-                      ),
-                    ),
-                  ],
-                  if (_section == ProgressSection.historial)
-                    ..._buildHistory(context, loading: loading, sessions: sessions, filterKeys: filterKeys, filter: filter, shown: shown),
-                ],
-              ),
-            ),
-    );
-  }
-
-  // Las tres cifras de cabecera: Racha, Semana y Volumen semanal
-  Widget _buildHeader(BuildContext context, int? userGoal) {
-    final summary = _summary;
-    final streak = summary?.weeklyStreak ?? 0;
-    final weekDone = summary?.weekSessions ?? 0;
-    final weekGoal = summary?.weeklyGoal ?? userGoal ?? 3;
-    final weekVolume = (summary != null && summary.weeks.isNotEmpty) ? summary.weeks.last.volume : 0;
-
-    return Row(
-      children: [
-        Expanded(child: _headerStat(context, 'RACHA', '$streak sem')),
-        const SizedBox(width: 8),
-        Expanded(child: _headerStat(context, 'SEMANA', '$weekDone de $weekGoal')),
-        const SizedBox(width: 8),
-        Expanded(child: _headerStat(context, 'VOLUMEN', '${formatThousands(weekVolume)} kg')),
-      ],
-    );
-  }
-
-  Widget _headerStat(BuildContext context, String label, String value) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: scheme.outlineVariant),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10, color: scheme.onSurfaceVariant)),
-          const SizedBox(height: 2),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(value, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSectionBar(BuildContext context) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: [
-          for (final section in ProgressSection.values) ...[
-            if (section != ProgressSection.values.first) const SizedBox(width: 8),
-            ChoiceChip(
-              label: Text(section.label),
-              selected: _section == section,
-              onSelected: (_) => setState(() => _section = section),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  List<Widget> _buildResumen(BuildContext context, Progress? progress, List<TrainingSession> sessions, int? userGoal) {
-    final recent = sessions.take(3).toList();
-    return [
-      if (progress != null) ...[
-        ProgressSummaryCard(
-          key: ValueKey(userGoal),
-          refreshKey: progress,
-          userId: context.read<AuthProvider>().user?.id,
-        ),
-        const SizedBox(height: 16),
-      ],
-      Row(
-        children: [
-          const Expanded(child: Text('Últimos entrenos', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
-          TextButton(
-            onPressed: () => setState(() => _section = ProgressSection.historial),
-            child: const Text('Ver historial'),
-          ),
-        ],
-      ),
-      const SizedBox(height: 8),
-      if (sessions.isEmpty)
-        StateView.empty(
-          icon: Icons.calendar_today_outlined,
-          title: 'Todavía no has entrenado',
-          message: 'Cuando termines un entreno, aparecerá aquí.',
-          actionLabel: 'Empezar entreno',
-          onAction: _startWorkout,
-        )
-      else
-        for (final session in recent) SessionTile(session: session, workoutNames: _workoutNames, allSessions: _sessions),
-      if (progress != null) ...[
-        const SizedBox(height: 16),
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.military_tech),
-            title: const Text('Logros'),
-            subtitle: const Text('Tus medallas por pesos clave en cada ejercicio'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AchievementsScreen())),
-          ),
-        ),
-      ],
-    ];
-  }
-
-  List<Widget> _buildHistory(
-    BuildContext context, {
-    required bool loading,
-    required List<TrainingSession> sessions,
-    required List<String> filterKeys,
-    required String? filter,
-    required List<TrainingSession> shown,
-  }) {
-    return [
-      TrainedMonth(
-        month: _calendarMonth,
-        trainedDays: _calendarDays,
-        today: DateTime.now(),
-        compact: true,
-        onPrevious: () => _changeCalendarMonth(-1),
-        onNext: () => _changeCalendarMonth(1),
-      ),
-      const SizedBox(height: 16),
-      const Text('Entrenamientos', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-      const SizedBox(height: 8),
-      if (sessions.isEmpty)
-        StateView.empty(
-          icon: Icons.calendar_today_outlined,
-          title: 'Todavía no has entrenado',
-          message: 'Cuando termines un entreno, aparecerá aquí.',
-          actionLabel: 'Empezar entreno',
-          onAction: _startWorkout,
-        ),
-      if (!loading && filterKeys.length > 1)
-        DropdownButton<String?>(
-          isExpanded: true,
-          value: filter,
-          hint: const Text('Rutina'),
-          items: [
-            const DropdownMenuItem(value: null, child: Text('Todas las rutinas')),
-            for (final key in filterKeys)
-              DropdownMenuItem(
-                value: key,
-                child: Text(key == 'free' ? 'Entrenamiento libre' : (_workoutNames[key] ?? 'Rutina borrada')),
-              ),
-          ],
-          onChanged: (value) => setState(() => _filter = value),
-        ),
-      for (final session in shown) SessionTile(session: session, workoutNames: _workoutNames, allSessions: _sessions),
-      if (_pager?.hasMore ?? false) ...[
-        const SizedBox(height: 8),
-        if (_loadingMore)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 12),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
-                SizedBox(width: 8),
-                Text('Cargando más entrenamientos...'),
-              ],
-            ),
-          )
-        else ...[
-          if (_loadMoreError != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Text(
-                _loadMoreError!,
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
-            ),
-          Center(
-            child: OutlinedButton(
-              onPressed: _loadMore,
-              child: Text(_loadMoreError == null ? 'Cargar más entrenamientos' : 'Reintentar'),
-            ),
-          ),
-        ],
-      ],
-    ];
-  }
-
-  // El resumen: número de entrenamientos, días entrenados y ejercicios hechos.
-  // El total y los ejercicios vienen tal cual de GET /users/me/progress; los días entrenados
-  // se calculan en local con las sesiones ya cargadas, para que el calendario y la lista de
-  // abajo digan el mismo día (el backend los agrupa en UTC y una sesión de noche se iba al día
-  // anterior). Si hay más páginas sin cargar, los días son los del historial cargado.
-  Widget _buildSummary(Progress progress, List<TrainingSession> sessions) {
-    final trainedDays = localTrainedDays(sessions);
-
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('${progress.totalSessions}', style: const TextStyle(fontSize: 36, fontWeight: FontWeight.bold)),
-            Text('entrenamientos', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-            const SizedBox(height: 16),
-            const Text('Días que has entrenado', style: TextStyle(fontWeight: FontWeight.bold)),
-            const SizedBox(height: 8),
-            if (trainedDays.isEmpty) const Text('Ninguno todavía'),
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              children: [for (final day in trainedDays) Chip(label: Text(formatDay(day)))],
-            ),
-            const SizedBox(height: 16),
-            const Text('Ejercicios que has hecho', style: TextStyle(fontWeight: FontWeight.bold)),
-            const SizedBox(height: 8),
-            if (progress.exercises.isEmpty) const Text('Ninguno todavía'),
-            for (final exercise in progress.exercises)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 2),
-                child: Row(
+    return ChromeScaffold(
+      body: SafeArea(
+        bottom: false,
+        child: _error != null
+            ? Center(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: StateView.error(message: _error, onRetry: _load)))
+            : RefreshIndicator(
+                onRefresh: _load,
+                child: ListView(
+                  // Margen inferior amplio para que la última fila nunca quede tapada por la barra inferior
+                  padding: EdgeInsets.fromLTRB(16, 16, 16, 96 + MediaQuery.paddingOf(context).bottom),
                   children: [
-                    Expanded(child: Text(exercise.displayName())),
-                    Text(exercise.timesDone == 1 ? '1 vez' : '${exercise.timesDone} veces'),
+                    _header(context, progress),
+                    const SizedBox(height: 16),
+                    PillSelector<ProgressSection>(
+                      options: [for (final section in ProgressSection.values) PillOption(section, section.label)],
+                      value: _section,
+                      onChanged: (section) => setState(() => _section = section),
+                      semanticLabel: 'Qué quieres ver',
+                    ),
+                    const SizedBox(height: 20),
+                    // Mientras cargan se pinta un esqueleto
+                    if (progress == null)
+                      const Skeletonizer(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Cargando tu progreso'),
+                            SizedBox(height: 16),
+                            Text('Nombre del ejercicio'),
+                            SizedBox(height: 16),
+                            Text('Nombre del ejercicio'),
+                          ],
+                        ),
+                      )
+                    else
+                      KeyedSubtree(key: ValueKey(_section), child: _body(progress)),
                   ],
                 ),
               ),
-          ],
-        ),
       ),
     );
+  }
+
+  Widget _header(BuildContext context, Progress? progress) {
+    final total = progress?.totalSessions ?? 0;
+    final days = [...?progress?.trainedDays]..sort();
+    final first = days.isEmpty ? null : DateTime.tryParse(days.first);
+    final count = total == 1 ? '1 entreno' : '$total entrenos';
+    final line = progress == null
+        ? ''
+        : total == 0
+            ? 'Todavía sin entrenos'
+            : first == null
+                ? count
+                : '$count desde el ${first.day} de ${monthNames[first.month - 1]}';
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(line, style: TextStyle(color: context.palette.inkMuted)),
+              const SizedBox(height: 4),
+              Semantics(header: true, child: FittedBox(fit: BoxFit.scaleDown, child: Text('Tu progreso', style: displayStyle(context)))),
+            ],
+          ),
+        ),
+        IconButton(icon: const Icon(Icons.refresh_rounded), tooltip: 'Actualizar', onPressed: _load),
+      ],
+    );
+  }
+
+  Widget _body(Progress progress) {
+    return switch (_section) {
+      ProgressSection.fuerza => StrengthTab(
+          progress: progress,
+          summary: _summary,
+          sessions: _sessions,
+          workoutNames: _workoutNames,
+          reload: _loads,
+          onStart: _startWorkout,
+        ),
+      ProgressSection.cuerpo => BodyTab(refreshKey: progress, sessions: _sessions),
+      ProgressSection.medidas => const MeasuresTab(),
+      ProgressSection.historial => HistoryTab(
+          sessions: _sessions,
+          workoutNames: _workoutNames,
+          hasMore: _pager?.hasMore ?? false,
+          loadingMore: _loadingMore,
+          loadError: _loadMoreError,
+          onLoadMore: _loadMore,
+          onStart: _startWorkout,
+        ),
+    };
   }
 }

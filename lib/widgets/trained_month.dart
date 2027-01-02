@@ -3,7 +3,9 @@ import 'dart:ui' show PathMetric;
 import 'package:flutter/material.dart';
 
 import '../models/workout.dart';
+import 'chrome_card.dart';
 import 'plan_week_strip.dart';
+import '../theme/app_palette.dart';
 
 const _monthNames = [
   'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
@@ -41,8 +43,10 @@ int restDaysInMonth(DateTime month, Set<String> trainedDays, DateTime? today) {
 }
 
 // Un mes del calendario de Plan: flechas, mes y año, las tres cifras (Entrenos, Racha, Descanso) y la rejilla L–D.
-// Cada día es uno de estos estados: entrenado (fondo amarillo tenue y texto amarillo), planificado (borde discontinuo,
-// porque su día de la semana tiene rutina), hoy (relleno amarillo) o sin nada. Los días de otros meses salen en gris.
+// Cada día es una celda redondeada del mapa de calor: cinco intensidades que van del fondo tenue del tema
+// al amarillo Spotter luminoso — planificado (tinte cálido suave y borde discontinuo), entrenado (amarillo
+// tenue con halo), entrenado y planificado (más fuerte) y hoy (el #FFD012 brillante con anillo de luz).
+// Al montar o cambiar de mes la rejilla entra en una onda diagonal y el cambio de mes se desliza suave.
 // Los días entrenados vienen como AAAA-MM-DD. Si hay un error, se enseña el mensaje en vez de un calendario sin marcas.
 class TrainedMonth extends StatelessWidget {
   final DateTime month;
@@ -95,7 +99,7 @@ class TrainedMonth extends StatelessWidget {
     };
     final done = trainedDays.where((d) => d.startsWith(monthKey(month))).length;
 
-    return Card(
+    return ChromeCard(
       child: Padding(
         padding: EdgeInsets.all(compact ? 12 : 16),
         child: Center(
@@ -107,16 +111,21 @@ class TrainedMonth extends StatelessWidget {
                   children: [
                     IconButton.filledTonal(icon: const Icon(Icons.chevron_left), tooltip: 'Mes anterior', onPressed: onPrevious),
                     Expanded(
-                      child: Column(
-                        children: [
-                          Text(
-                            _monthNames[month.month - 1].toUpperCase(),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: compact ? 20 : 28, fontWeight: FontWeight.w800),
-                          ),
-                          Text('${month.year}', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
-                        ],
+                      child: Semantics(
+                        header: true,
+                        child: Column(
+                          children: [
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                _monthNames[month.month - 1].toUpperCase(),
+                                maxLines: 1,
+                                style: TextStyle(fontSize: compact ? 20 : 28, fontWeight: FontWeight.w800),
+                              ),
+                            ),
+                            Text('${month.year}', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
+                          ],
+                        ),
                       ),
                     ),
                     IconButton.filledTonal(icon: const Icon(Icons.chevron_right), tooltip: 'Mes siguiente', onPressed: onNext),
@@ -164,17 +173,21 @@ class TrainedMonth extends StatelessWidget {
                   const SizedBox(height: 10),
                   Row(
                     children: [
-                      for (final letter in dayLetters) Expanded(child: Center(child: Text(letter, style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant)))),
+                      for (final letter in dayLetters)
+                        Expanded(child: Center(child: FittedBox(fit: BoxFit.scaleDown, child: Text(letter, style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant))))),
                     ],
                   ),
                   const SizedBox(height: 4),
                   // Los días en filas de siete; los huecos del principio y del final son días de los meses de al lado
-                  for (var r = 0; r < rows; r++)
-                    Row(
-                      children: [
-                        for (var c = 0; c < 7; c++) Expanded(child: _cell(context, DateTime(month.year, month.month, r * 7 + c - blanks + 1))),
-                      ],
+                  _MonthSwitcher(
+                    month: month,
+                    child: _MonthGrid(
+                      month: month,
+                      blanks: blanks,
+                      rows: rows,
+                      cellBuilder: _cell,
                     ),
+                  ),
                   const SizedBox(height: 8),
                   _legend(context),
                 ],
@@ -194,7 +207,11 @@ class TrainedMonth extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10, color: scheme.onSurfaceVariant)),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(label, maxLines: 1, style: TextStyle(fontSize: 10, color: scheme.onSurfaceVariant)),
+          ),
           const SizedBox(height: 2),
           FittedBox(
             fit: BoxFit.scaleDown,
@@ -211,10 +228,14 @@ class TrainedMonth extends StatelessWidget {
 
   Widget _cell(BuildContext context, DateTime date) {
     final scheme = Theme.of(context).colorScheme;
+    final accent = context.palette.accent;
     final inMonth = date.month == month.month;
 
     if (!inMonth) {
-      return AspectRatio(aspectRatio: 1, child: Center(child: Text('${date.day}', style: TextStyle(color: scheme.onSurfaceVariant.withValues(alpha: 0.5)))));
+      return AspectRatio(
+        aspectRatio: 1,
+        child: Center(child: FittedBox(fit: BoxFit.scaleDown, child: Text('${date.day}', style: TextStyle(color: scheme.onSurfaceVariant.withValues(alpha: 0.5))))),
+      );
     }
 
     final key = dayKey(date);
@@ -223,37 +244,75 @@ class TrainedMonth extends StatelessWidget {
     final ofDay = _ofDay(date);
     final planned = ofDay.isNotEmpty && !trained && !isToday;
     final isSelected = key == selected;
-    final textColor = isToday ? scheme.onPrimary : (trained ? scheme.primary : null);
+
+    // Las cinco intensidades del mapa de calor, del fondo tenue del tema al amarillo Spotter brillante
+    final Color fill;
+    final List<BoxShadow> glow;
+    if (isToday) {
+      // Hoy: el acento entero con su anillo de luz alrededor
+      fill = accent;
+      glow = [
+        BoxShadow(color: accent.withValues(alpha: 0.55), blurRadius: 12, spreadRadius: 0.5),
+      ];
+    } else if (trained && ofDay.isNotEmpty) {
+      fill = accent.withValues(alpha: 0.24);
+      glow = [BoxShadow(color: accent.withValues(alpha: 0.30), blurRadius: 8)];
+    } else if (trained) {
+      fill = accent.withValues(alpha: 0.14);
+      glow = [BoxShadow(color: accent.withValues(alpha: 0.18), blurRadius: 6)];
+    } else if (planned) {
+      fill = accent.withValues(alpha: 0.07);
+      glow = const [];
+    } else {
+      fill = scheme.surfaceContainerHighest.withValues(alpha: 0.4);
+      glow = const [];
+    }
+
+    // En la celda brillante va tinta oscura; sobre los tintes, el primario del tema (amarillo en oscuro,
+    // dorado oscuro en claro) se lee bien en los dos
+    final textColor = isToday ? context.palette.onAccent : (trained ? scheme.primary : null);
     final states = [if (isToday) 'hoy', if (trained) 'entrenado', if (ofDay.isNotEmpty && !trained) 'planificado'];
 
     return Semantics(
       excludeSemantics: true,
-      button: true,
+      button: onSelect != null,
+      onTap: onSelect == null ? null : () => onSelect!(date),
       selected: isSelected,
       label: states.isEmpty ? 'Día ${date.day}' : 'Día ${date.day}, ${states.join(', ')}',
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onSelect == null ? null : () => onSelect!(date),
-        child: AspectRatio(
-          aspectRatio: 1,
-          child: Container(
-            key: Key('month-$key'),
-            margin: const EdgeInsets.all(2),
-            decoration: BoxDecoration(
-              color: isToday ? scheme.primary : (trained ? scheme.primary.withValues(alpha: 0.14) : scheme.surfaceContainerHighest.withValues(alpha: 0.4)),
-              borderRadius: BorderRadius.circular(10),
-              border: isSelected ? Border.all(color: scheme.primary, width: 2) : null,
-            ),
-            child: CustomPaint(
-              key: planned ? Key('planned-$key') : null,
-              painter: planned ? _DashedBorder(scheme.onSurfaceVariant) : null,
-              child: Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text('${date.day}', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: textColor)),
-                    if (ofDay.isNotEmpty) Text(routineAbbreviation(ofDay.first.name), maxLines: 1, style: TextStyle(fontSize: 8, fontWeight: FontWeight.bold, color: textColor ?? scheme.onSurfaceVariant)),
-                  ],
+        child: AnimatedScale(
+          scale: isSelected ? 1.06 : 1.0,
+          duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 180),
+          curve: Curves.easeOutCubic,
+          child: AspectRatio(
+            aspectRatio: 1,
+            child: _CellBox(
+              cellKey: Key('month-$key'),
+              duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 180),
+              curve: Curves.easeOutCubic,
+              decoration: BoxDecoration(
+                color: fill,
+                borderRadius: BorderRadius.circular(8),
+                boxShadow: glow,
+                border: isSelected ? Border.all(color: scheme.primary, width: 2) : null,
+              ),
+              child: CustomPaint(
+                key: planned ? Key('planned-$key') : null,
+                painter: planned ? _DashedBorder(scheme.onSurfaceVariant) : null,
+                child: Center(
+                  // Con el texto grande, el contenido se encoge para caber en la ficha
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text('${date.day}', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: textColor)),
+                        if (ofDay.isNotEmpty) Text(routineAbbreviation(ofDay.first.name), maxLines: 1, style: TextStyle(fontSize: 8, fontWeight: FontWeight.bold, color: textColor ?? scheme.onSurfaceVariant)),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -265,10 +324,11 @@ class TrainedMonth extends StatelessWidget {
 
   Widget _legend(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final accent = context.palette.accent;
 
     Widget item(String label, Widget mark) => Row(
           mainAxisSize: MainAxisSize.min,
-          children: [mark, const SizedBox(width: 6), Text(label, style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant))],
+          children: [mark, const SizedBox(width: 6), Flexible(child: Text(label, style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)))],
         );
 
     Widget box({Color? fill, Color? border}) => Container(
@@ -282,7 +342,7 @@ class TrainedMonth extends StatelessWidget {
       spacing: 16,
       runSpacing: 4,
       children: [
-        item('Entrenado', box(fill: scheme.primary.withValues(alpha: 0.14), border: scheme.primary)),
+        item('Entrenado', box(fill: accent.withValues(alpha: 0.14), border: accent)),
         item('Planificado', box(border: scheme.onSurfaceVariant)),
         item('Hoy', box(fill: scheme.primary)),
       ],
@@ -302,7 +362,7 @@ class _DashedBorder extends CustomPainter {
       ..color = color
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.2;
-    final path = Path()..addRRect(RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(10)));
+    final path = Path()..addRRect(RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(8)));
 
     for (final PathMetric metric in path.computeMetrics()) {
       for (var d = 0.0; d < metric.length; d += 6) {
@@ -313,4 +373,177 @@ class _DashedBorder extends CustomPainter {
 
   @override
   bool shouldRepaint(_DashedBorder old) => old.color != color;
+}
+
+// La celda del día: un Container con su decoración animada suavemente (180 ms) cuando cambia el
+// relleno, el halo o el borde de selección. Va como Container de verdad (no AnimatedContainer) para
+// que las pruebas sigan leyendo su decoración con tester.widget<Container>.
+class _CellBox extends ImplicitlyAnimatedWidget {
+  const _CellBox({
+    required this.decoration,
+    required this.cellKey,
+    required super.duration,
+    super.curve,
+    required this.child,
+  });
+
+  final BoxDecoration decoration;
+  final Key cellKey;
+  final Widget child;
+
+  @override
+  ImplicitlyAnimatedWidgetState<_CellBox> createState() => _CellBoxState();
+}
+
+class _CellBoxState extends AnimatedWidgetBaseState<_CellBox> {
+  DecorationTween? _decoration;
+
+  @override
+  void forEachTween(TweenVisitor<dynamic> visitor) {
+    _decoration = visitor(
+      _decoration,
+      widget.decoration,
+      (dynamic value) => DecorationTween(begin: value as Decoration),
+    ) as DecorationTween?;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: widget.cellKey,
+      margin: const EdgeInsets.all(2),
+      decoration: _decoration?.evaluate(animation),
+      child: widget.child,
+    );
+  }
+}
+
+// La rejilla de días. Al montar (y al cambiar de mes, porque la parrilla nueva se crea desde cero)
+// las cellas entran en una onda diagonal rápida: cada una se retrasa (fila + columna) * 14 ms y
+// durante 260 ms sube de opacidad y escala con Curves.easeOutCubic, así el calendario brilla al
+// aparecer. Con «desactivar animaciones» del sistema se pinta estática, sin onda.
+class _MonthGrid extends StatefulWidget {
+  final DateTime month;
+  final int blanks;
+  final int rows;
+  final Widget Function(BuildContext context, DateTime date) cellBuilder;
+
+  const _MonthGrid({required this.month, required this.blanks, required this.rows, required this.cellBuilder});
+
+  @override
+  State<_MonthGrid> createState() => _MonthGridState();
+}
+
+class _MonthGridState extends State<_MonthGrid> with SingleTickerProviderStateMixin {
+  static const _staggerMs = 14; // retraso por cada paso de la diagonal (fila + columna)
+  static const _cellMs = 260; // duración de la escala + opacidad de cada cella
+  late final AnimationController _controller;
+  bool _waveStarted = false;
+
+  Duration get _waveDuration => Duration(milliseconds: _staggerMs * (widget.rows - 1 + 6) + _cellMs);
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(vsync: this, duration: _waveDuration);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // La onda arranca una sola vez, al montar; si el sistema pide desactivar animaciones, se omite
+    if (!_waveStarted) {
+      _waveStarted = true;
+      if (!MediaQuery.disableAnimationsOf(context)) _controller.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Widget _wave(Widget cell, int row, int col) {
+    if (MediaQuery.disableAnimationsOf(context)) return cell;
+    final delayMs = _staggerMs * (row + col);
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, inner) {
+        final progress = (_controller.value * _waveDuration.inMilliseconds - delayMs) / _cellMs;
+        final t = Curves.easeOutCubic.transform(progress.clamp(0.0, 1.0).toDouble());
+        return Opacity(
+          opacity: t,
+          child: Transform.scale(scale: 0.82 + 0.18 * t, child: inner),
+        );
+      },
+      child: cell,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        for (var r = 0; r < widget.rows; r++)
+          Row(
+            children: [
+              for (var c = 0; c < 7; c++)
+                Expanded(
+                  child: _wave(
+                    widget.cellBuilder(context, DateTime(widget.month.year, widget.month.month, r * 7 + c - widget.blanks + 1)),
+                    r,
+                    c,
+                  ),
+                ),
+            ],
+          ),
+      ],
+    );
+  }
+}
+
+// Al cambiar de mes, la parrilla que sale se desvanece y la que entra se desliza suave en la dirección
+// de la navegación. Con «desactivar animaciones» el cambio de mes es inmediato.
+class _MonthSwitcher extends StatefulWidget {
+  final DateTime month;
+  final Widget child;
+
+  const _MonthSwitcher({required this.month, required this.child});
+
+  @override
+  State<_MonthSwitcher> createState() => _MonthSwitcherState();
+}
+
+class _MonthSwitcherState extends State<_MonthSwitcher> {
+  // true si se navega hacia meses posteriores (la nueva parrilla entra por la derecha)
+  bool _forward = true;
+
+  @override
+  void didUpdateWidget(_MonthSwitcher old) {
+    super.didUpdateWidget(old);
+    final oldIndex = old.month.year * 12 + old.month.month;
+    final newIndex = widget.month.year * 12 + widget.month.month;
+    if (newIndex != oldIndex) _forward = newIndex > oldIndex;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedSwitcher(
+      duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 280),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      transitionBuilder: (child, animation) {
+        final slide = Tween<Offset>(begin: Offset(_forward ? 0.10 : -0.10, 0), end: Offset.zero).animate(animation);
+        return FadeTransition(
+          opacity: animation,
+          child: SlideTransition(position: slide, child: child),
+        );
+      },
+      child: KeyedSubtree(
+        key: ValueKey('${widget.month.year}-${widget.month.month}'),
+        child: widget.child,
+      ),
+    );
+  }
 }

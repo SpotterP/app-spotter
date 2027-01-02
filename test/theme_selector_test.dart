@@ -5,8 +5,10 @@
 import 'package:app_spotter/models/user.dart';
 import 'package:app_spotter/providers/auth_provider.dart';
 import 'package:app_spotter/providers/theme_provider.dart';
+import 'package:app_spotter/providers/usage_provider.dart';
 import 'package:app_spotter/theme/app_theme.dart';
 import 'package:app_spotter/screens/profile_screen.dart';
+import 'package:app_spotter/widgets/theme_mode_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -50,6 +52,7 @@ void main() {
         providers: [
           ChangeNotifierProvider<AuthProvider>.value(value: auth),
           ChangeNotifierProvider<ThemeProvider>.value(value: theme),
+          ChangeNotifierProvider(create: (_) => UsageProvider()),
         ],
         child: MaterialApp(theme: AppTheme.dark(), home: const ProfileScreen()),
       ),
@@ -59,13 +62,13 @@ void main() {
   }
 
   testWidgets(
-      'en 390 píxeles de ancho, Claro, Oscuro y Sistema se leen cada uno en una línea',
+      'en 390 píxeles de ancho, Claro, Oscuro y Automático se leen cada uno en una línea',
       (tester) async {
     await openProfile(tester);
 
     final claro = tester.getSize(find.text('Claro')).height;
     expect(tester.getSize(find.text('Oscuro')).height, claro);
-    expect(tester.getSize(find.text('Sistema')).height, claro);
+    expect(tester.getSize(find.text('Automático')).height, claro);
   });
 
   testWidgets('sigue pudiendo cambiar el tema: elige Oscuro y queda marcado',
@@ -76,8 +79,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(theme.mode, ThemeMode.dark);
-    final selector = tester.widget<SegmentedButton<ThemeMode>>(
-        find.byType(SegmentedButton<ThemeMode>));
-    expect(selector.selected, {ThemeMode.dark});
+    final selector = tester.widget<ThemeModePicker>(find.byType(ThemeModePicker));
+    expect(selector.selected, ThemeMode.dark);
   });
 }

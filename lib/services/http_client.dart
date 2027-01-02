@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 
@@ -35,8 +34,10 @@ Future<dynamic> request(
   final url = Uri.parse('${Environment.apiUrl}$path');
   final headers = <String, String>{
     'Accept': 'application/json',
-    // En web no: ahí la sesión va por cookies, no es un cliente móvil, y el CORS del backend no admite la cabecera
-    if (!kIsWeb) clientHeaderName: clientHeaderValue,
+    // Siempre, web incluida: package:http en web no envía cookies, así que el build web se comporta como
+    // cliente móvil y guarda el refresh token él mismo (el backend lo devuelve en el cuerpo con esta cabecera).
+    // Sin ella llegaría solo en la cookie HttpOnly, que en web no se puede leer.
+    clientHeaderName: clientHeaderValue,
     // solo mandamos Content-Type si hay cuerpo
     if (body != null) 'Content-Type': 'application/json',
     // la API espera "Authorization: Bearer <token>"

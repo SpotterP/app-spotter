@@ -2,8 +2,9 @@ import 'dart:async';
 
 import 'package:app_spotter/models/progress.dart';
 import 'package:app_spotter/services/http_client.dart';
+import 'package:app_spotter/theme/app_theme.dart';
 import 'package:app_spotter/widgets/exercise_stats_panel.dart';
-import 'package:app_spotter/widgets/line_chart.dart';
+import 'package:app_spotter/widgets/progress/value_line.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -71,10 +72,7 @@ void main() {
   });
 
   group('panel', () {
-    final exercises = [
-      ProgressExercise(id: 'e1', name: 'Press banca', timesDone: 6),
-      ProgressExercise(id: 'e2', name: 'Sentadilla', timesDone: 2),
-    ];
+    late ValueNotifier<String> exercise;
 
     // Abre el panel en una pantalla alta. La clave de recarga es un objeto: si cambia, el panel vuelve a pedir
     Future<ValueNotifier<Object>> open(
@@ -87,14 +85,22 @@ void main() {
       addTearDown(tester.view.reset);
 
       final key = ValueNotifier<Object>(Object());
+      exercise = ValueNotifier('e1');
 
       await tester.pumpWidget(
         MaterialApp(
+          theme: AppTheme.dark(),
           home: Scaffold(
             body: SingleChildScrollView(
-              child: ValueListenableBuilder<Object>(
-                valueListenable: key,
-                builder: (_, refreshKey, __) => ExerciseStatsPanel(exercises: exercises, refreshKey: refreshKey, loader: loader),
+              child: ListenableBuilder(
+                listenable: Listenable.merge([key, exercise]),
+                builder: (_, __) => ExerciseStatsPanel(
+                  exerciseId: exercise.value,
+                  name: exercise.value == 'e1' ? 'Press banca' : 'Sentadilla',
+                  refreshKey: key.value,
+                  loader: loader,
+                  now: () => DateTime(2026, 12, 31),
+                ),
               ),
             ),
           ),
@@ -111,7 +117,7 @@ void main() {
 
     Future<ExerciseStats> answer(String id) async => ExerciseStats.fromJson(statsJson(id: id, name: id == 'e1' ? 'Press banca' : 'Sentadilla'));
 
-    testWidgets('pide el primer ejercicio y enseña sus cifras y su gráfica', (tester) async {
+    testWidgets('pide su ejercicio y enseña sus datos y su gráfica', (tester) async {
       final asked = <String>[];
       await open(tester, (id) {
         asked.add(id);
@@ -119,51 +125,52 @@ void main() {
       });
 
       expect(asked, ['e1']);
-      expect(find.text('Estadísticas por ejercicio'), findsOneWidget);
-      // El peso máximo sale en la cifra y también como etiqueta del último punto de la gráfica
-      expect(find.text('77.5 kg'), findsWidgets);
-      expect(find.text('3 × 77.5 kg'), findsOneWidget);
-      expect(find.text('7185 kg'), findsOneWidget);
-      expect(find.text('6'), findsOneWidget);
-      expect(find.byType(LineChart), findsOneWidget);
+      expect(find.text('77.5 kg × 3'), findsOneWidget);
+      expect(find.text('85.3 kg'), findsOneWidget);
+      expect(find.text('6 veces'), findsOneWidget);
+      expect(find.text('15 kg más que la primera vez'), findsOneWidget);
+      expect(find.byType(ValueLine), findsOneWidget);
     });
 
-    testWidgets('al tocar la gráfica sale el tooltip del punto más cercano, y al tocarlo otra vez se quita', (tester) async {
+    testWidgets('al tocar la gráfica la cabecera enseña el punto más cercano', (tester) async {
       await open(tester, answer);
 
-      final topLeft = tester.getTopLeft(find.byType(LineChart));
-      final size = tester.getSize(find.byType(LineChart));
+      final chart = find.descendant(of: find.byType(ValueLine), matching: find.byType(GestureDetector));
+      final topLeft = tester.getTopLeft(chart);
+      final size = tester.getSize(chart);
 
-      // Cerca del borde derecho: el último punto (23 nov / 30 nov según el día de la semana, pero el último)
-      await tester.tapAt(topLeft + Offset(size.width - 24, 120));
+      // Cerca del borde izquierdo: el primero
+      await tester.tapAt(topLeft + const Offset(9, 90));
       await tester.pump();
-      expect(find.text('3 series'), findsOneWidget);
-      expect(find.text('77.5 kg'), findsWidgets);
+      expect(find.text('La primera vez'), findsOneWidget);
+      expect(find.text('El 19 de octubre'), findsOneWidget);
+      expect(find.textContaining('62.5'), findsWidgets);
 
-      // Cerca del borde izquierdo: el primero. Solo hay un tooltip a la vez
-      await tester.tapAt(topLeft + const Offset(56, 120));
+      // Cerca del borde derecho de la línea: el último otra vez
+      await tester.tapAt(topLeft + Offset(size.width - 50, 90));
       await tester.pump();
-      expect(find.text('3 series'), findsOneWidget);
-      expect(find.text('62.5 kg'), findsWidgets);
+      expect(find.text('15 kg más que la primera vez'), findsOneWidget);
 
-      // Tocar el mismo punto otra vez lo quita
-      await tester.tapAt(topLeft + const Offset(56, 120));
+      // Arrastrando el dedo se recorren los días
+      await tester.dragFrom(topLeft + Offset(size.width - 50, 90), Offset(-size.width, 0));
       await tester.pump();
-      expect(find.text('3 series'), findsNothing);
+      expect(find.text('La primera vez'), findsOneWidget);
     });
 
-    testWidgets('Volumen cambia lo que enseña la gráfica, no las cifras', (tester) async {
+    testWidgets('Volumen cambia lo que enseña la gráfica, no los datos', (tester) async {
       final handle = tester.ensureSemantics();
       await open(tester, answer);
 
       expect(find.bySemanticsLabel(RegExp('^Peso máximo de Press banca')), findsOneWidget);
+      expect(find.textContaining('7185 kg'), findsNothing);
 
       await tester.tap(find.text('Volumen'));
       await tester.pumpAndSettle();
 
       expect(find.bySemanticsLabel(RegExp('^Volumen \\(repeticiones × peso\\) de Press banca')), findsOneWidget);
-      // Las cifras de arriba siguen siendo las mismas
-      expect(find.text('7185 kg'), findsOneWidget);
+      expect(find.textContaining('En total llevas 7185 kg'), findsOneWidget);
+      // Los datos de abajo siguen siendo los mismos
+      expect(find.text('77.5 kg × 3'), findsOneWidget);
       handle.dispose();
     });
 
@@ -178,37 +185,52 @@ void main() {
       expect(find.text('Series'), findsOneWidget);
       // Una fila por entrenamiento, con el peso máximo de cada uno
       expect(find.text('67.5 kg'), findsOneWidget);
+      expect(find.text('Ocultar la tabla'), findsOneWidget);
       expect(find.text('1500 kg'), findsOneWidget);
     });
 
-    testWidgets('veo mi 1RM estimado y su evolución en la gráfica', (tester) async {
-      await open(tester, (id) async => ExerciseStats.fromJson(statsJson(id: id)));
+    testWidgets('veo mi máximo estimado y su evolución en la gráfica', (tester) async {
+      final handle = tester.ensureSemantics();
+      await open(tester, answer);
 
       expect(find.text('85.3 kg'), findsOneWidget);
-      expect(find.text('1RM estimado'), findsOneWidget);
+      expect(find.text('Máximo estimado'), findsOneWidget);
 
-      await tester.tap(find.text('1RM').first);
+      await tester.tap(find.text('Máximo'));
       await tester.pumpAndSettle();
 
       expect(find.bySemanticsLabel(RegExp('^1RM estimado de Press banca')), findsOneWidget);
+      expect(find.textContaining('12 repeticiones o menos'), findsOneWidget);
+      handle.dispose();
     });
 
-    testWidgets('sin haber hecho el ejercicio no sale un 1RM vacío', (tester) async {
-      await open(tester, (id) async => ExerciseStats.fromJson(statsJson(id: id, sessions: 0)));
+    testWidgets('si ninguna serie vale para estimar el máximo, se explica en vez de dibujar ceros', (tester) async {
+      final json = statsJson();
+      json['estimatedOneRepMax'] = 0;
+      for (final point in json['points'] as List) {
+        point['estimatedOneRepMax'] = 0;
+      }
+      await open(tester, (id) async => ExerciseStats.fromJson(json));
 
-      expect(find.text('1RM estimado'), findsNothing);
-      expect(find.text('Todavía no has hecho este ejercicio.'), findsOneWidget);
+      expect(find.text('Máximo estimado'), findsNothing);
+      await tester.tap(find.text('Máximo'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ValueLine), findsNothing);
+      expect(find.text('Para estimar tu 1RM hace falta alguna serie de 12 repeticiones o menos.'), findsOneWidget);
     });
 
-    testWidgets('si el ejercicio no se ha hecho, lo dice y no dibuja la gráfica', (tester) async {
+    testWidgets('si el ejercicio no se ha hecho, lo dice y no dibuja la gráfica ni datos vacíos', (tester) async {
       await open(tester, (id) async => ExerciseStats.fromJson(statsJson(sessions: 0)));
 
       expect(find.text('Todavía no has hecho este ejercicio.'), findsOneWidget);
-      expect(find.byType(LineChart), findsNothing);
-      expect(find.text('—'), findsOneWidget);
+      expect(find.byType(ValueLine), findsNothing);
+      expect(find.text('Máximo estimado'), findsNothing);
+      expect(find.text('Tu mejor serie'), findsNothing);
+      expect(find.text('Ver como tabla'), findsNothing);
     });
 
-    testWidgets('al elegir otro ejercicio pide ese', (tester) async {
+    testWidgets('al cambiar de ejercicio pide ese', (tester) async {
       final handle = tester.ensureSemantics();
       final asked = <String>[];
       await open(tester, (id) {
@@ -216,14 +238,11 @@ void main() {
         return answer(id);
       });
 
-      await tester.tap(find.byType(DropdownButtonFormField<String>));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Sentadilla').last);
+      exercise.value = 'e2';
       await tester.pumpAndSettle();
 
       expect(asked, ['e1', 'e2']);
       expect(find.bySemanticsLabel(RegExp('^Peso máximo de Sentadilla')), findsOneWidget);
-      expect(find.text('Sentadilla'), findsWidgets);
       handle.dispose();
     });
 
@@ -237,7 +256,7 @@ void main() {
       });
 
       expect(calls, 1);
-      expect(find.text('7185 kg'), findsOneWidget);
+      expect(find.text('6 veces'), findsOneWidget);
 
       // Llega un entrenamiento nuevo: la pantalla de progreso cambia la clave
       key.value = Object();
@@ -245,21 +264,21 @@ void main() {
 
       expect(calls, 2);
       // Lo de antes sigue ahí, apagado, y no sale ningún círculo de carga
-      expect(find.text('7185 kg'), findsOneWidget);
+      expect(find.text('6 veces'), findsOneWidget);
       expect(find.byType(CircularProgressIndicator), findsNothing);
-      final opacity = tester.widget<Opacity>(find.ancestor(of: find.text('7185 kg'), matching: find.byType(Opacity)).first);
+      final opacity = tester.widget<Opacity>(find.ancestor(of: find.text('6 veces'), matching: find.byType(Opacity)).first);
       expect(opacity.opacity, lessThan(1));
 
       // Llegan las cifras nuevas
       final fresh = statsJson();
       fresh['maxWeight'] = 80;
-      fresh['totalVolume'] = 7665;
+      fresh['sessions'] = 7;
       completer.complete(ExerciseStats.fromJson(fresh));
       await tester.pumpAndSettle();
 
-      expect(find.text('7665 kg'), findsOneWidget);
-      expect(find.text('7185 kg'), findsNothing);
-      final after = tester.widget<Opacity>(find.ancestor(of: find.text('7665 kg'), matching: find.byType(Opacity)).first);
+      expect(find.text('7 veces'), findsOneWidget);
+      expect(find.text('6 veces'), findsNothing);
+      final after = tester.widget<Opacity>(find.ancestor(of: find.text('7 veces'), matching: find.byType(Opacity)).first);
       expect(after.opacity, 1);
     });
 
@@ -268,32 +287,60 @@ void main() {
       final second = Completer<ExerciseStats>();
       await open(tester, (id) => id == 'e1' ? first.future : second.future, settle: false);
 
-      // Se elige otro ejercicio antes de que conteste el primero
-      await tester.tap(find.byType(DropdownButtonFormField<String>));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-      await tester.tap(find.text('Sentadilla').last);
+      // Se cambia de ejercicio antes de que conteste el primero
+      exercise.value = 'e2';
       await tester.pump();
 
       final sentadilla = statsJson(id: 'e2', name: 'Sentadilla');
-      sentadilla['totalVolume'] = 500;
+      sentadilla['sessions'] = 2;
       second.complete(ExerciseStats.fromJson(sentadilla));
       await tester.pumpAndSettle();
-      expect(find.text('500 kg'), findsOneWidget);
+      expect(find.text('2 veces'), findsOneWidget);
 
       // El primero llega tarde: no debe tapar al segundo
       first.complete(ExerciseStats.fromJson(statsJson()));
       await tester.pumpAndSettle();
 
-      expect(find.text('500 kg'), findsOneWidget);
-      expect(find.text('7185 kg'), findsNothing);
+      expect(find.text('2 veces'), findsOneWidget);
+      expect(find.text('6 veces'), findsNothing);
     });
 
     testWidgets('si la API falla, enseña el error', (tester) async {
       await open(tester, (id) async => throw ApiException('Internal server error', 500));
 
       expect(find.text('Internal server error'), findsOneWidget);
-      expect(find.byType(LineChart), findsNothing);
+      expect(find.text('Reintentar'), findsOneWidget);
+      expect(find.byType(ValueLine), findsNothing);
+    });
+
+    testWidgets('sin peso y con solo parte del historial, compara con la fecha y no con la primera vez', (tester) async {
+      tester.view.physicalSize = const Size(800, 2000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final json = statsJson();
+      json['maxWeight'] = 0;
+      json['estimatedOneRepMax'] = 0;
+
+      await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.dark(),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: ExerciseStatsPanel(
+              exerciseId: 'e1',
+              name: 'Dominadas',
+              refreshKey: 'a',
+              loader: (id) async => ExerciseStats.fromJson(json),
+              reps: [LinePoint(DateTime(2026, 11, 3), 6), LinePoint(DateTime(2026, 11, 10), 9)],
+              now: () => DateTime(2026, 12, 31),
+            ),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Peso'), findsNothing);
+      expect(find.text('3 reps más que el 3 de noviembre'), findsOneWidget);
+      expect(find.textContaining('primera vez'), findsNothing);
     });
   });
 }

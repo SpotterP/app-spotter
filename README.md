@@ -65,6 +65,23 @@ Para otra URL de la API: `flutter run --dart-define=API_URL=http://192.168.1.10:
 
 El build de release que arma GitHub toma la URL de la variable `API_URL` del repo (Settings → Secrets and variables → Actions → pestaña Variables), por ejemplo `https://api.tudominio.com`, y la pasa con el mismo `--dart-define`. Si la variable falta, el build se corta: un release sin ella apuntaría a `10.0.2.2` o a `localhost`.
 
+## Entrar con Keycloak (Google y GitHub)
+
+El login enseña "Entrar con Keycloak" si se pasa `KEYCLOAK_URL` (opcionales: `KEYCLOAK_REALM`, `KEYCLOAK_CLIENT_ID`). Abre el navegador del sistema (Authorization Code + PKCE) y vuelve por `spotter://callback`.
+
+En local, con el Keycloak y la API de `backend-spotter` (ver su README) y `KEYCLOAK_URL=http://localhost:8080` en la API:
+
+```bash
+# En el emulador o móvil Android, para que "localhost" sea el ordenador
+adb reverse tcp:8080 tcp:8080
+adb reverse tcp:1337 tcp:1337
+flutter run --dart-define=API_URL=http://localhost:1337 --dart-define=KEYCLOAK_URL=http://localhost:8080
+```
+
+No uses `10.0.2.2` para Keycloak: el emisor del token no coincidiría con el que espera la API y respondería 401.
+
+"Cerrar sesión" cierra la de Spotter, no la de Keycloak del navegador: el siguiente acceso puede entrar sin pedir la contraseña.
+
 ## Probar el recorrido completo
 
 `test/app_flow_test.dart` recorre la app entera como Marta: entra con su cuenta, empieza la rutina Pierna, apunta una serie de sentadilla, termina, cierra y vuelve a abrir la app, y ve su entreno en Progreso y en su detalle. También comprueba que una contraseña mala enseña el error. No hace falta móvil ni emulador:
@@ -79,6 +96,27 @@ Así corre con una API en memoria. Para probarlo contra el backend de verdad (ar
 flutter test test/app_flow_test.dart --dart-define=E2E=true --dart-define=API_URL=http://localhost:1337
 ```
 
+Sin arrancar nada a mano, `e2e/backend.js` levanta el backend de verdad en el puerto 1338 con un MongoDB en memoria
+y los datos del seed, así que el recorrido se puede probar de una pieza:
+
+```bash
+cd ../backend-spotter && npm ci   # una vez
+cd ../app-spotter && node e2e/backend.js &
+flutter test test/app_flow_test.dart --dart-define=E2E=true --dart-define=API_URL=http://localhost:1338
+```
+
+El CI lo hace solo: el job `End-to-end tests` descarga `backend-spotter`, lo arranca con ese script y ejecuta el
+recorrido. Si falla, el pull request se queda en rojo. Es el trabajo del Minim 2, que también está contado en
+[IA_LOG.md](IA_LOG.md).
+
+## Medir las pulsaciones
+
+En Progreso > Medidas > Pulsaciones se miden con el dedo tapando la cámara de atrás y el flash durante 20 segundos. El resultado se puede guardar en el historial (`/users/me/heart-rate`). Es orientativo, no un dato médico.
+
+- El vídeo se analiza en el móvil (`camera`): de cada fotograma solo queda su color medio, y no se guarda ni se envía. Las cuentas están en `lib/utils/heart_rate_math.dart`.
+- Si la señal no es clara, la app lo dice y no da ningún número.
+- Hay que probarlo en un móvil de verdad: el emulador no tiene ni flash ni dedo. En el navegador no sale.
+
 ## Recordatorio de entreno
 
 En Perfil hay un interruptor "Recordatorio de entreno": al activarlo, el móvil avisa cada semana, a la hora elegida (18:00 por defecto), los días que hay alguna rutina en el Calendario, con el nombre de las rutinas. Son notificaciones locales (`flutter_local_notifications`), sin servidor. Si cambian los días en el Calendario, los avisos se reprograman al abrirlo.
@@ -86,6 +124,20 @@ En Perfil hay un interruptor "Recordatorio de entreno": al activarlo, el móvil 
 - Si el móvil no deja enviar avisos, la app lo dice y explica dónde darlos. En el navegador no se pueden programar, así que ahí sale un mensaje.
 - Los tests (`reminder_*_test.dart`) usan un móvil falso: comprueban qué avisos se programan, no que el sistema los enseñe. Eso solo se ve en un móvil o emulador.
 - Android lleva el desugaring y los permisos que pide el plugin (`android/app`). iOS no está configurado ni probado.
+
+## Estadísticas de uso (Matomo)
+
+Si el usuario acepta compartir sus datos de uso, la app avisa a Matomo de cada pantalla que abre (paquete `matomo_tracker`, en `services/usage_tracker.dart`). Solo se manda el nombre fijo de la pantalla, como "Plan" o "Amigos". También se apuntan los ejercicios que se buscan en el selector y no están en el catálogo (Comportamiento > Búsqueda interna), y los entrenamientos que se empiezan, se terminan y se descartan, sin decir qué se ha entrenado (Comportamiento > Eventos). Sin permiso, o sin `MATOMO_URL`, no se manda nada.
+
+Con el Matomo en Docker de `backend-spotter` (rama `minim2-Nikita`, carpeta `matomo`), desde el emulador de Android:
+
+```bash
+flutter run --dart-define=MATOMO_URL=http://10.0.2.2:8080 --dart-define=MATOMO_SITE_ID=1
+```
+
+Las pantallas salen en Visitantes > Tiempo real, unos 10 segundos después de abrirlas.
+
+Una pantalla nueva se apunta con `UsageTracker.instance.screen('Nombre')` en su `initState`, siempre con un nombre fijo: nunca el de una persona o una rutina.
 
 ## Linter y hook de Git
 

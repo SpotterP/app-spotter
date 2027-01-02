@@ -5,6 +5,8 @@ import 'package:app_spotter/providers/auth_provider.dart';
 import 'package:app_spotter/screens/change_password_screen.dart';
 import 'package:app_spotter/screens/profile_edit_screen.dart';
 import 'package:app_spotter/services/http_client.dart';
+import 'package:app_spotter/widgets/kit/kit.dart';
+import 'package:app_spotter/widgets/access_field.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -186,7 +188,7 @@ void main() {
       expect(called, ['PUT /users/me']);
       expect(bodies.single, {'name': 'Marta Nueva', 'email': 'marta@example.com'});
       expect(find.text('Perfil guardado'), findsOneWidget);
-      expect(find.text('Editar perfil'), findsNothing);
+      expect(find.text('EDITAR PERFIL'), findsNothing);
     });
 
     testWidgets('sin cambios vuelve atrás sin llamar a la API', (tester) async {
@@ -198,7 +200,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(called, isEmpty);
-      expect(find.text('Editar perfil'), findsNothing);
+      expect(find.text('EDITAR PERFIL'), findsNothing);
     });
 
     testWidgets('si el email ya existe, enseña el error y se queda en la pantalla', (tester) async {
@@ -211,7 +213,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('email ya existe'), findsOneWidget);
-      expect(find.text('Editar perfil'), findsOneWidget);
+      expect(find.text('EDITAR PERFIL'), findsOneWidget);
     });
   });
 
@@ -238,11 +240,15 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    Future<void> fill(WidgetTester tester, {String current = 'actual-123', String next = 'nueva-12345', String? repeat}) async {
-      await tester.enterText(find.widgetWithText(TextFormField, 'Contraseña actual'), current);
-      await tester.enterText(find.widgetWithText(TextFormField, 'Contraseña nueva'), next);
-      await tester.enterText(find.widgetWithText(TextFormField, 'Repite la contraseña nueva'), repeat ?? next);
-      await tester.tap(find.widgetWithText(FilledButton, 'Cambiar contraseña'));
+    Finder field(String label) => find.descendant(of: find.widgetWithText(AccessField, label), matching: find.byType(TextFormField));
+
+  Future<void> fill(WidgetTester tester, {String current = 'actual-123', String next = 'nueva-12345', String? repeat}) async {
+      await tester.enterText(field('Contraseña actual'), current);
+      await tester.enterText(field('Contraseña nueva'), next);
+      await tester.enterText(field('Repite la contraseña nueva'), repeat ?? next);
+      await tester.ensureVisible(find.widgetWithText(MetalButton, 'Cambiar contraseña'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(MetalButton, 'Cambiar contraseña'));
       await tester.pumpAndSettle();
     }
 
@@ -264,7 +270,7 @@ void main() {
       await fill(tester);
 
       expect(find.text('La contraseña actual no es correcta'), findsOneWidget);
-      expect(find.text('Cambiar contraseña'), findsWidgets);
+      expect(find.text('CAMBIAR CONTRASEÑA'), findsOneWidget);
       expect(auth.isLoggedIn, isTrue);
     });
 

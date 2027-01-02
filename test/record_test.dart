@@ -14,10 +14,14 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'set_helpers.dart';
+import 'session_detail_rows.dart';
 
 // Los récords personales: el modelo, la insignia en el detalle del entrenamiento y el aviso al terminar.
 // El servidor dice qué series son récord con `isRecord`; la app no calcula nada.
 void main() {
+  // En los tests no hay plugin de avisos: se simula uno disponible
+  useAvailableRestAlert();
+
   Map<String, dynamic> sessionJson(List<bool?> records) => {
         '_id': 's1',
         'startedAt': '2026-11-20T18:00:00.000Z',
@@ -44,6 +48,7 @@ void main() {
     testWidgets('la serie récord lleva la insignia y las demás no', (tester) async {
       await tester.pumpWidget(detail(TrainingSession.fromJson(sessionJson([false, true, false]))));
 
+      await openExerciseRows(tester);
       expect(find.text('Récord'), findsOneWidget);
       expect(find.byIcon(Icons.emoji_events), findsOneWidget);
     });
@@ -114,28 +119,33 @@ void main() {
 
       await tickSet(tester, weight: '60');
 
-      await tester.tap(find.text('Finalizar'));
-      await tester.pumpAndSettle();
+      await finishSession(tester);
       await tester.tap(find.text('Guardar entreno'));
+      await tester.pumpAndSettle();
+      // Al venir de una rutina se pregunta qué hacer con ella: estos tests la mantienen
+      await tester.tap(find.text('Mantener la rutina original'));
       await tester.pumpAndSettle();
     }
 
-    testWidgets('si bate un récord, sale el aviso con el ejercicio y la serie', (tester) async {
+    testWidgets('si bate un récord, la tarjeta sale dentro de la pantalla de marcas, no en un diálogo', (tester) async {
       await finish(tester, isRecord: true);
 
-      expect(find.text('¡Nuevo récord!'), findsOneWidget);
-      expect(find.text('Sentadilla: 10 x 60 kg'), findsOneWidget);
+      expect(find.text('Récord en Sentadilla'), findsOneWidget);
+      expect(find.text('60 kg × 10'), findsOneWidget);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text('¡Nuevo récord!'), findsNothing);
 
       await tester.tap(find.text('Genial'));
       await tester.pumpAndSettle();
 
-      expect(find.text('¡Nuevo récord!'), findsNothing);
+      expect(find.text('Récord en Sentadilla'), findsNothing);
     });
 
     testWidgets('si no bate ningún récord, no sale ningún aviso', (tester) async {
       await finish(tester, isRecord: false);
 
-      expect(find.text('¡Nuevo récord!'), findsNothing);
+      expect(find.text('Genial'), findsNothing);
+      expect(find.byType(AlertDialog), findsNothing);
     });
   });
 }

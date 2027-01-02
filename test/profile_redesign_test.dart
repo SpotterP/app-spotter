@@ -5,27 +5,42 @@
 import 'package:app_spotter/models/user.dart';
 import 'package:app_spotter/providers/auth_provider.dart';
 import 'package:app_spotter/providers/theme_provider.dart';
+import 'package:app_spotter/providers/usage_provider.dart';
 import 'package:app_spotter/screens/friends_screen.dart';
+import 'package:app_spotter/screens/pet_screen.dart';
 import 'package:app_spotter/screens/profile_screen.dart';
 import 'package:app_spotter/services/http_client.dart';
-import 'package:app_spotter/utils/meal_math.dart';
+import 'package:app_spotter/widgets/theme_mode_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-// El Perfil rediseñado: cifras, accesos a Comidas y Amigos, secciones y tema (tarjeta ROC-10)
+// El Perfil rediseñado: mascota, amigos, objetivos y aspecto
 void main() {
   late List<String> called;
-  // Si es true, las llamadas de las cifras fallan
-  late bool numbersFail;
+  late List<Map<String, dynamic>> saved;
+  // Las llamadas que fallan
+  late Set<String> failing;
+  late Map<String, dynamic> friends;
+
+  Map<String, dynamic> person(String id, String name) => {'_id': id, 'name': name, 'username': id};
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     FlutterSecureStorage.setMockInitialValues({'token': 't', 'refreshToken': 'r'});
     called = [];
-    numbersFail = false;
+    saved = [];
+    failing = {};
+    friends = {
+      'friends': [person('ana', 'Ana'), person('beto', 'Beto'), person('carla', 'Carla'), person('dani', 'Dani')],
+      'requests': [
+        {'_id': 'r1', 'user': person('eva', 'Eva')},
+        {'_id': 'r2', 'user': person('fran', 'Fran')},
+      ],
+      'sent': [],
+    };
   });
 
   final userJson = {
@@ -45,27 +60,16 @@ void main() {
     final auth = AuthProvider(
       httpRequest: (path, {method = 'GET', body, token}) async {
         called.add('$method $path');
-        if (path == '/users/me') return {'user': userJson};
-        if (path.startsWith('/users/me/sessions')) {
-          return {'sessions': [], 'pagination': {'page': 1, 'limit': 20, 'total': 0}};
-        }
-        if (numbersFail) throw ApiException('Sin conexión', 0);
-        if (path == '/users/me/progress/summary') return {'summary': {'weeklyStreak': 3, 'weeklyGoal': 4}};
-        if (path == '/users/me/progress') return {'progress': {'totalSessions': 42}};
-        if (path.startsWith('/users/me/meals')) return {'date': dayKey(DateTime.now()), 'meals': [], 'totalCalories': 1450};
-        if (path == '/users/me/friends') {
+        if (failing.contains(path)) throw ApiException('Sin conexión', 0);
+        if (path == '/users/me' && method == 'PUT') {
+          saved.add(Map<String, dynamic>.from(body as Map));
           return {
-            'friends': [
-              {'_id': 'a', 'name': 'Ana'},
-              {'_id': 'b', 'name': 'Beto'},
-              {'_id': 'c', 'name': 'Carla'},
-            ],
-            'requests': [
-              {'_id': 'r1', 'user': {'_id': 'd', 'name': 'Dani'}},
-            ],
-            'sent': [],
+            'user': {...userJson, ...saved.last}
           };
         }
+        if (path == '/users/me') return {'user': userJson};
+        if (path == '/users/me/progress/summary') return {'summary': {'weeklyStreak': 3, 'weeklyGoal': 4}};
+        if (path == '/users/me/friends') return friends;
         return <String, dynamic>{};
       },
     );
@@ -79,6 +83,7 @@ void main() {
         providers: [
           ChangeNotifierProvider<AuthProvider>.value(value: auth),
           ChangeNotifierProvider<ThemeProvider>.value(value: theme),
+          ChangeNotifierProvider(create: (_) => UsageProvider()),
         ],
         child: const MaterialApp(home: ProfileScreen()),
       ),
@@ -87,82 +92,139 @@ void main() {
     return theme;
   }
 
-  testWidgets('arriba salen el nombre, el @usuario y el email', (tester) async {
+  testWidgets('arriba salen el @usuario, el nombre y las iniciales', (tester) async {
     await open(tester);
 
     expect(find.text('Marta Ruiz'), findsOneWidget);
     expect(find.text('@marta.entrena'), findsOneWidget);
-    expect(find.text('marta@example.com'), findsOneWidget);
     expect(find.text('MR'), findsOneWidget);
+    // El email se ve al editar el perfil
+    expect(find.text('marta@example.com'), findsNothing);
   });
 
-  testWidgets('las cifras: racha en semanas, objetivo por semana y entrenos', (tester) async {
+  testWidgets('la mascota enseña etapa y semanas, y abre su pantalla', (tester) async {
     await open(tester);
 
-    expect(find.text('RACHA'), findsOneWidget);
-    expect(find.text('3'), findsOneWidget);
-    expect(find.text('sem'), findsOneWidget);
-    expect(find.text('OBJETIVO'), findsOneWidget);
-    expect(find.text('4'), findsOneWidget);
-    expect(find.text('/sem'), findsOneWidget);
-    expect(find.text('ENTRENOS'), findsOneWidget);
-    expect(find.text('42'), findsOneWidget);
+    expect(find.text('Osi'), findsOneWidget);
+    expect(find.text('3 semanas seguidas'), findsOneWidget);
+
+    await tester.tap(find.text('Osi'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PetScreen), findsOneWidget);
   });
 
-  testWidgets('si las cifras no cargan, salen guiones y el perfil sigue usable', (tester) async {
-    numbersFail = true;
+  testWidgets('si el resumen falla no inventa un huevo y se puede reintentar', (tester) async {
+    failing.add('/users/me/progress/summary');
     await open(tester);
 
-    expect(find.text('—'), findsNWidgets(3));
+    expect(find.text('No se ha podido cargar'), findsOneWidget);
+    expect(find.text('Cumple tu semana para que nazca'), findsNothing);
     expect(find.text('Marta Ruiz'), findsOneWidget);
-    expect(find.text('Comidas'), findsNothing);
-    expect(find.text('Amigos'), findsOneWidget);
+    expect(find.text('Ana'), findsOneWidget);
+
+    failing.clear();
+    await tester.tap(find.text('Reintentar'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Osi'), findsOneWidget);
   });
 
-  testWidgets('no duplica la tarjeta de Comidas en Perfil (ya tiene pestaña propia)', (tester) async {
+  testWidgets('sale la primera solicitud, tres amigos y el acceso a todos', (tester) async {
     await open(tester);
 
-    expect(find.text('Comidas'), findsNothing);
-  });
+    expect(find.text('Eva'), findsOneWidget);
+    expect(find.text('Fran'), findsNothing);
+    expect(find.text('Ver las 2 solicitudes'), findsOneWidget);
+    expect(find.text('Carla'), findsOneWidget);
+    expect(find.text('Dani'), findsNothing);
+    expect(find.text('Grupos'), findsOneWidget);
 
-  testWidgets('el acceso a Amigos enseña amigos y solicitudes y abre Amigos', (tester) async {
-    await open(tester);
-
-    expect(find.text('3 amigos · 1 solicitud'), findsOneWidget);
-    // La insignia con las solicitudes pendientes
-    expect(find.text('1'), findsOneWidget);
-
-    await tester.tap(find.text('Amigos'));
+    await tester.tap(find.text('Ver todos'));
     await tester.pumpAndSettle();
 
     expect(find.byType(FriendsScreen), findsOneWidget);
   });
 
-  testWidgets('salen las secciones Cuenta, Preferencias, Tus datos y Zona peligrosa', (tester) async {
+  testWidgets('con solicitudes enviadas también se llega a la lista completa', (tester) async {
+    friends = {
+      'friends': [],
+      'requests': [],
+      'sent': [
+        {'_id': 's1', 'user': person('gema', 'Gema')},
+      ],
+    };
     await open(tester);
 
-    for (final title in ['Mis entrenos', 'CUENTA', 'PREFERENCIAS', 'TUS DATOS', 'ZONA PELIGROSA']) {
-      expect(find.text(title), findsOneWidget, reason: title);
-    }
-    expect(find.text('Editar perfil'), findsOneWidget);
-    expect(find.text('Cambiar contraseña'), findsOneWidget);
-    expect(find.text('Recordatorio de entreno'), findsOneWidget);
-    expect(find.text('Descargar mis datos'), findsOneWidget);
-    expect(find.text('Importar mis datos'), findsOneWidget);
-    expect(find.text('Cerrar sesión'), findsOneWidget);
-    expect(find.text('Borrar mi cuenta'), findsOneWidget);
-    expect(find.text('Te pediremos la contraseña y una segunda confirmación.'), findsOneWidget);
+    expect(find.text('Ver todos'), findsOneWidget);
   });
 
-  testWidgets('el tema se cambia a Claro, Oscuro o Sistema y se guarda en el móvil', (tester) async {
+  testWidgets('aceptar y «Ahora no» contestan la solicitud', (tester) async {
+    await open(tester);
+
+    await tester.tap(find.text('Aceptar'));
+    await tester.pumpAndSettle();
+    expect(called, contains('POST /users/me/friends/r1/accept'));
+
+    await tester.tap(find.text('Ahora no'));
+    await tester.pumpAndSettle();
+    expect(called, contains('DELETE /users/me/friends/requests/r1'));
+  });
+
+  testWidgets('sin amigos dice qué hacer y «Añadir» envía la solicitud', (tester) async {
+    friends = {'friends': [], 'requests': [], 'sent': []};
+    await open(tester);
+
+    expect(find.textContaining('Añade a alguien para comparar'), findsOneWidget);
+    await tester.tap(find.text('Añadir'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '@Aina.fit');
+    await tester.tap(find.text('Enviar solicitud'));
+    await tester.pumpAndSettle();
+
+    expect(called, contains('POST /users/me/friends'));
+    expect(find.text('Solicitud enviada a @aina.fit'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets('los entrenos por semana se cambian con + y se guardan al pulsar Listo', (tester) async {
+    await open(tester);
+
+    await tester.tap(find.text('Entrenos por semana'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Más'));
+    await tester.pumpAndSettle();
+    expect(saved, isEmpty);
+    await tester.tap(find.text('Listo'));
+    await tester.pumpAndSettle();
+
+    expect(saved.single, {'name': 'Marta Ruiz', 'email': 'marta@example.com', 'weeklyGoal': 5});
+    expect(find.text('5 días'), findsOneWidget);
+  });
+
+  testWidgets('si no se puede guardar el objetivo, lo dice en la hoja', (tester) async {
+    await open(tester);
+
+    await tester.tap(find.text('Calorías al día'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Menos'));
+    failing.add('/users/me');
+    await tester.tap(find.text('Listo'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sin conexión'), findsOneWidget);
+    expect(find.text('Listo'), findsOneWidget);
+  });
+
+  testWidgets('el tema se cambia a Claro, Oscuro o Automático y se guarda en el móvil', (tester) async {
     final theme = await open(tester);
 
-    for (final option in [('Oscuro', ThemeMode.dark), ('Claro', ThemeMode.light), ('Sistema', ThemeMode.system)]) {
+    for (final option in [('Oscuro', ThemeMode.dark), ('Claro', ThemeMode.light), ('Automático', ThemeMode.system)]) {
       await tester.tap(find.text(option.$1));
       await tester.pumpAndSettle();
 
       expect(theme.mode, option.$2);
-      expect(tester.widget<SegmentedButton<ThemeMode>>(find.byType(SegmentedButton<ThemeMode>)).selected, {option.$2});
+      expect(tester.widget<ThemeModePicker>(find.byType(ThemeModePicker)).selected, option.$2);
       expect((await SharedPreferences.getInstance()).getString('themeMode'), option.$2.name);
     }
   });

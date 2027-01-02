@@ -7,8 +7,9 @@ import 'package:app_spotter/models/training.dart';
 import 'package:app_spotter/models/workout.dart';
 import 'package:app_spotter/providers/auth_provider.dart';
 import 'package:app_spotter/screens/training_session_screen.dart';
-import 'package:app_spotter/widgets/current_exercise_card.dart';
+import 'package:app_spotter/widgets/elapsed_time.dart';
 import 'package:app_spotter/widgets/record_banner.dart';
+import 'package:app_spotter/widgets/session/session_header.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -19,6 +20,9 @@ import 'set_helpers.dart';
 
 // Entrenamiento en curso (pantalla 02 del mockup): cabecera de progreso, ejercicio que toca y aviso de récord
 void main() {
+  // En los tests no hay plugin de avisos: se simula uno disponible
+  useAvailableRestAlert();
+
   Workout pierna() => Workout(
         id: 'w1',
         name: 'Pierna',
@@ -51,7 +55,7 @@ void main() {
   Future<void> open(WidgetTester tester, {List<Map<String, dynamic>> sessions = const []}) async {
     SharedPreferences.setMockInitialValues({});
     FlutterSecureStorage.setMockInitialValues({});
-    tester.view.physicalSize = const Size(390, 3000);
+    tester.view.physicalSize = const Size(390, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
@@ -68,82 +72,96 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Finder card(String name) => find.ancestor(of: find.text(name), matching: find.byType(Card)).first;
-  Finder rich(String text) => find.byWidgetPredicate((w) => w is RichText && w.text.toPlainText() == text);
+  // Lo que anuncia el tramo de un ejercicio
+  Finder segment(String name, int done, int total) => find.bySemanticsLabel('$name, $done de $total series');
 
   group('cabecera', () {
-    testWidgets('arriba están el tiempo, Finalizar y las series hechas de total con su barra', (tester) async {
+    testWidgets('arriba están el nombre, Acabar y un tramo por ejercicio', (tester) async {
       await open(tester);
 
-      expect(find.text('Pierna'), findsOneWidget);
-      expect(find.textContaining('en curso'), findsOneWidget);
-      expect(find.text('Finalizar'), findsOneWidget);
-      expect(rich('0 de 9 series'), findsOneWidget);
-      expect(tester.widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator)).value, 0);
-      expect(rich('Ahora: Sentadilla · quedan 2 ejercicios'), findsOneWidget);
+      expect(find.descendant(of: find.byType(SessionHeader), matching: find.text('Pierna')), findsOneWidget);
+      expect(find.byType(ElapsedTime), findsOneWidget);
+      expect(find.text('Acabar'), findsOneWidget);
+      expect(segment('Sentadilla', 0, 2), findsOneWidget);
+      expect(segment('Prensa', 0, 4), findsOneWidget);
+      expect(segment('Curl femoral', 0, 3), findsOneWidget);
     });
 
-    testWidgets('al hacer una serie la cabecera pasa a 1 de 9 y la barra avanza', (tester) async {
+    testWidgets('al hacer una serie su tramo pasa a 1 de 2', (tester) async {
       await open(tester);
 
-      await tickSet(tester, weight: '60', within: card('Sentadilla'));
+      await tickSet(tester, weight: '60');
 
-      expect(rich('1 de 9 series'), findsOneWidget);
-      expect(tester.widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator)).value, closeTo(1 / 9, 0.001));
+      expect(segment('Sentadilla', 1, 2), findsOneWidget);
+    });
+
+    testWidgets('al tocar un tramo se pasa a ese ejercicio', (tester) async {
+      await open(tester);
+
+      await tapShown(tester, segment('Prensa', 0, 4));
+
+      expect(viewedExercise(tester), 'PRENSA');
+      expect(find.text('SERIE 1 DE 4'), findsOneWidget);
     });
   });
 
   group('ejercicio que toca', () {
-    testWidgets('el que toca sale destacado con su previsto y Ver cómo se hace', (tester) async {
+    testWidgets('el que toca sale en grande, con sus series, su panel y Ver cómo se hace', (tester) async {
       await open(tester);
 
-      final current = card('Sentadilla');
-      expect(find.descendant(of: current, matching: find.text('Toca ahora')), findsOneWidget);
-      expect(find.descendant(of: current, matching: find.text('Te toca: 2 series de 8')), findsOneWidget);
-      expect(find.descendant(of: current, matching: find.text('Ver cómo se hace')), findsOneWidget);
-      expect(find.descendant(of: current, matching: find.text('SERIE')), findsOneWidget);
-      expect(find.text('Toca ahora'), findsOneWidget);
+      expect(viewedExercise(tester), 'SENTADILLA');
+      expect(find.text('SERIE 1 DE 2'), findsOneWidget);
+      expect(find.byTooltip('Serie hecha'), findsNWidgets(2));
+      expect(find.bySemanticsLabel('Ver cómo se hace Sentadilla'), findsOneWidget);
     });
 
-    testWidgets('los pendientes salen en lista, plegados y sin tabla', (tester) async {
+    testWidgets('los pendientes salen en la lista de todos y al tocar uno se ven sus series', (tester) async {
       await open(tester);
 
-      expect(find.text('4 series de 12 · pendiente'), findsOneWidget);
-      expect(find.text('3 series de 12 · pendiente'), findsOneWidget);
-      expect(find.text('SERIE'), findsOneWidget);
+      await tapShown(tester, find.byTooltip('Todos los ejercicios'));
+      expect(inSheet('4 series de 12'), findsOneWidget);
+      expect(inSheet('3 series de 12'), findsOneWidget);
 
-      // Al tocar uno se despliega su tabla
-      await tester.tap(find.text('Prensa'));
+      await tapShown(tester, inSheet('Prensa'));
+      expect(viewedExercise(tester), 'PRENSA');
+      expect(find.byTooltip('Serie hecha'), findsNWidgets(4));
+    });
+
+    testWidgets('al acabar el ejercicio, tras el descanso toca el siguiente', (tester) async {
+      await open(tester);
+
+      await tickSet(tester, weight: '60');
+      await tickSet(tester, weight: '80');
+      // Mientras se descansa sigue a la vista lo hecho y abajo lo que viene
+      expect(viewedExercise(tester), 'SENTADILLA');
+      expect(find.text('Después, prensa'), findsOneWidget);
+
+      await tapShown(tester, find.text('Saltar'));
+
+      expect(viewedExercise(tester), 'PRENSA');
+      expect(find.text('SERIE 1 DE 4'), findsOneWidget);
+      await tapShown(tester, find.byTooltip('Todos los ejercicios'));
+      expect(inSheet('Hecho'), findsOneWidget);
+    });
+
+    testWidgets('los músculos de hoy van con la lista y descartar, al acabar', (tester) async {
+      await open(tester);
+
+      await tapShown(tester, find.byTooltip('Todos los ejercicios'));
+      expect(inSheet('Músculos de hoy'), findsOneWidget);
+      await tester.tapAt(const Offset(10, 10));
       await tester.pumpAndSettle();
-      expect(find.text('SERIE'), findsNWidgets(2));
-    });
 
-    testWidgets('al acabar el ejercicio se pliega con su resumen y toca el siguiente', (tester) async {
-      await open(tester);
-
-      await tickSet(tester, weight: '60', within: card('Sentadilla'));
-      await tickSet(tester, weight: '80', within: card('Sentadilla'));
-
-      expect(find.text('2 de 2 series · mejor 80 kg × 8'), findsOneWidget);
-      expect(find.descendant(of: card('Prensa'), matching: find.text('Toca ahora')), findsOneWidget);
-      expect(find.descendant(of: card('Prensa'), matching: find.text('Te toca: 4 series de 12')), findsOneWidget);
-      expect(find.text('SERIE'), findsOneWidget);
-    });
-
-    testWidgets('al final de la pantalla están Músculos de hoy y Descartar entrenamiento', (tester) async {
-      await open(tester);
-
-      expect(find.text('Descartar entrenamiento'), findsOneWidget);
-      expect(find.text('Músculos de hoy'), findsOneWidget);
-      expect(tester.getTopLeft(find.text('Músculos de hoy')).dy, lessThan(tester.getTopLeft(find.text('Descartar entrenamiento')).dy));
+      await tapShown(tester, find.text('Acabar'));
+      expect(inSheet('Descartar el entreno'), findsOneWidget);
     });
   });
 
   group('superseries', () {
-    testWidgets('dos ejercicios de la misma superserie van juntos en una tarjeta de grupo con una sola marca', (tester) async {
+    testWidgets('en una superserie se dice con quién va y se pasa al otro sin descansar', (tester) async {
       SharedPreferences.setMockInitialValues({});
       FlutterSecureStorage.setMockInitialValues({});
-      tester.view.physicalSize = const Size(390, 3000);
+      tester.view.physicalSize = const Size(390, 900);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
 
@@ -159,13 +177,13 @@ void main() {
       await tester.pumpWidget(ChangeNotifierProvider<AuthProvider>.value(value: auth, child: MaterialApp(home: TrainingSessionScreen(workout: workout))));
       await tester.pumpAndSettle();
 
-      final group = find.byType(SupersetGroupCard);
-      expect(group, findsOneWidget);
-      expect(find.descendant(of: group, matching: find.text('Press banca')), findsOneWidget);
-      expect(find.descendant(of: group, matching: find.text('Remo con barra')), findsOneWidget);
-      expect(find.descendant(of: group, matching: find.text('Curl')), findsNothing);
-      expect(find.text('Superserie 1'), findsOneWidget);
-      expect(find.descendant(of: group, matching: find.text('Toca ahora')), findsOneWidget);
+      expect(find.text('Seguido de Remo con barra, sin descansar'), findsOneWidget);
+
+      await tickSet(tester, weight: '60');
+
+      expect(viewedExercise(tester), 'REMO CON BARRA');
+      expect(find.text('Seguido de Press banca, sin descansar'), findsOneWidget);
+      expect(find.text('Saltar'), findsNothing);
     });
   });
 
@@ -173,7 +191,7 @@ void main() {
     testWidgets('sin superar lo de la última vez no hay aviso', (tester) async {
       await open(tester, sessions: history());
 
-      await tickSet(tester, weight: '70', within: card('Sentadilla'));
+      await tickSet(tester, weight: '70');
 
       expect(find.textContaining('Nuevo récord'), findsNothing);
     });
@@ -181,12 +199,11 @@ void main() {
     testWidgets('al superar el mejor peso de la última vez sale Nuevo récord y se puede cerrar', (tester) async {
       await open(tester, sessions: history());
 
-      await tickSet(tester, weight: '80', within: card('Sentadilla'));
+      await tickSet(tester, weight: '80');
 
-      expect(find.text('Nuevo récord · Sentadilla 80 kg × 8'), findsOneWidget);
+      expect(find.text('Nuevo récord: Sentadilla, 80 kg × 8'), findsOneWidget);
 
-      await tester.tap(find.byTooltip('Cerrar aviso'));
-      await tester.pump();
+      await tapShown(tester, find.byTooltip('Cerrar aviso'));
       expect(find.textContaining('Nuevo récord'), findsNothing);
     });
 

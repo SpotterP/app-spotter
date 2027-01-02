@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/progress.dart';
+import '../screens/pet_screen.dart';
+import '../theme/app_palette.dart';
 import '../utils/streak_pet.dart';
+import 'mascot_art.dart';
+import 'pet/pet_texts.dart';
 
-// La mascota de Marta: crece con las semanas seguidas cumpliendo su objetivo (weeklyStreak del resumen).
-// La última etapa que vio se guarda en el móvil, una por usuario, para avisar una sola vez cuando crece.
+// La mascota en una fila, con la elegida por cada usuario. Al tocarla se abre «Tu mascota»,
+// que es donde está todo: cómo crece y con cuál se identifica
 class StreakPet extends StatefulWidget {
   final ProgressSummary summary;
-  // Con el id se guarda la etapa vista. Sin él (o en los tests) solo se enseña la mascota
+  // Con el id se lee la especie elegida
   final String? userId;
 
   const StreakPet({super.key, required this.summary, this.userId});
@@ -18,87 +21,73 @@ class StreakPet extends StatefulWidget {
 }
 
 class _StreakPetState extends State<StreakPet> {
-  // Última etapa que vio el usuario antes de abrir la pantalla
-  PetStage? _seen;
-
-  String get _key => 'petStage.${widget.userId}';
+  PetSpecies _species = PetSpecies.osi;
 
   @override
   void initState() {
     super.initState();
-    _loadSeen();
+    _loadSpecies();
+    petSpeciesRevision.addListener(_loadSpecies);
+  }
+
+  @override
+  void dispose() {
+    petSpeciesRevision.removeListener(_loadSpecies);
+    super.dispose();
   }
 
   @override
   void didUpdateWidget(StreakPet old) {
     super.didUpdateWidget(old);
-    final before = petStage(old.summary.weeklyStreak);
-    final now = petStage(widget.summary.weeklyStreak);
-    // Si la etapa cambia con la pantalla abierta (por ejemplo al guardar un entreno), la de antes pasa a ser la vista
-    if (before != now) {
-      setState(() => _seen = before);
-      _saveStage();
-    }
+    if (old.userId != widget.userId) _loadSpecies();
   }
 
-  Future<void> _loadSeen() async {
-    if (widget.userId == null) return;
-    final prefs = await SharedPreferences.getInstance();
-    final text = prefs.getString(_key);
-    if (!mounted) return;
-    setState(() => _seen = PetStage.values.where((s) => s.name == text).firstOrNull);
-    _saveStage();
+  Future<void> _loadSpecies() async {
+    final userId = widget.userId;
+    if (userId == null) return;
+    final species = await loadPetSpecies(userId);
+    if (mounted) setState(() => _species = species);
   }
 
-  Future<void> _saveStage() async {
-    if (widget.userId == null) return;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_key, petStage(widget.summary.weeklyStreak).name);
-  }
+  void _open() => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PetScreen(summary: widget.summary, userId: widget.userId)));
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final summary = widget.summary;
-    final stage = petStage(summary.weeklyStreak);
-    final weeks = summary.weeklyStreak;
+    final name = petSpeciesNames[_species]!;
+    final weeks = widget.summary.weeklyStreak;
+    final muted = TextStyle(color: context.palette.inkMuted);
+    final streak = switch (weeks) {
+      0 => '0 semanas de racha. Cumple tu objetivo esta semana para que nazca tu mascota',
+      1 => 'Llevas 1 semana de racha',
+      _ => 'Llevas $weeks semanas de racha',
+    };
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
+    return Semantics(
+      button: true,
+      label: petSemanticLabel(_species, widget.summary),
+      excludeSemantics: true,
+      onTap: _open,
+      child: InkWell(
+        onTap: _open,
+        borderRadius: BorderRadius.circular(16),
+        child: Row(
           children: [
-            Text(petIcons[stage]!, style: const TextStyle(fontSize: 56)),
-            const SizedBox(width: 16),
+            MascotIllustration(species: _species, stage: petStage(weeks), size: 72, animate: false),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(petNames[stage]!, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
-                  Text(
-                    weeks == 0
-                        ? '0 semanas de racha. Cumple tu objetivo esta semana para que nazca tu mascota'
-                        : weeks == 1
-                            ? 'Llevas 1 semana de racha'
-                            : 'Llevas $weeks semanas de racha',
-                  ),
-                  Text(
-                    'Esta semana: ${summary.weekSessions} de ${summary.weeklyGoal} entrenos',
-                    style: TextStyle(color: scheme.onSurfaceVariant),
-                  ),
+                  Text(name, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
+                  Text(petNames[petStage(weeks)]!, style: muted),
+                  Text(streak, style: muted),
                 ],
               ),
             ),
+            const Icon(Icons.chevron_right),
           ],
         ),
-        if (petGrew(_seen, stage)) ...[
-          const SizedBox(height: 8),
-          Text(
-            '¡Tu mascota ha crecido! Ahora es ${petNames[stage]!.toLowerCase()}',
-            style: TextStyle(color: scheme.primary, fontWeight: FontWeight.bold),
-          ),
-        ],
-      ],
+      ),
     );
   }
 }

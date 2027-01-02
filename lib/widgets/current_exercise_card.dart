@@ -1,239 +1,116 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
-import '../models/progress.dart';
 import '../models/training.dart';
-import '../services/rest_timer.dart';
-import '../theme/app_colors.dart';
-import 'exercise_media.dart';
-import 'numeric_keypad.dart';
-import 'rest_timer_panel.dart';
-import 'set_table.dart';
-import 'superset_mark.dart';
+import '../theme/app_palette.dart';
+import 'kit/kit.dart';
+import 'kit/pressable.dart';
+import 'session/mini_figure.dart';
 
-// Lo que necesita la tabla de series de un ejercicio: lo de la última vez y qué hacer al apuntar o cambiar series
-class ExerciseTableData {
-  final List<SessionSet>? lastSets;
-  final VoidCallback onSetDone;
-  final VoidCallback onChanged;
-  final RestTimer restTimer;
-  final ValueChanged<NumericKeypadTarget?>? onKeypadTarget;
-
-  const ExerciseTableData({required this.lastSets, required this.onSetDone, required this.onChanged, required this.restTimer, this.onKeypadTarget});
-
-  Widget table(ActiveExercise exercise) => SetTable(
-        exercise: exercise,
-        lastSets: lastSets,
-        onSetDone: onSetDone,
-        onChanged: onChanged,
-        onKeypadTarget: onKeypadTarget,
-      );
-}
-
-// El ejercicio que toca ahora, destacado: "Toca ahora", lo previsto, Ver cómo se hace, el descanso y su tabla
+// El ejercicio que se está haciendo: su figura (al tocarla se ve cómo se hace), el nombre, lo que
+// trabaja o con quién va seguido, y las opciones
 class CurrentExerciseCard extends StatelessWidget {
+  const CurrentExerciseCard({
+    super.key,
+    required this.exercise,
+    required this.partners,
+    required this.onMedia,
+    required this.onOptions,
+  });
+
   final ActiveExercise exercise;
-  final ExerciseTableData data;
+  // Los otros ejercicios de su superserie
+  final List<ActiveExercise> partners;
+  final VoidCallback onMedia;
+  final VoidCallback onOptions;
 
-  const CurrentExerciseCard({super.key, required this.exercise, required this.data});
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: AppColors.spot)),
-      child: Padding(padding: const EdgeInsets.all(12), child: CurrentExerciseBody(exercise: exercise, data: data)),
-    );
+  // Con poco sitio o la letra grande, el título se achica lo justo para no partir ninguna palabra
+  TextStyle _titleStyle(BuildContext context, String name, double width) {
+    final style = displayStyle(context, size: name.length > 16 ? 21 : 26, height: 1.05);
+    var widest = 0.0;
+    for (final word in name.toUpperCase().split(' ')) {
+      final painter = TextPainter(
+        text: TextSpan(text: word, style: style),
+        textDirection: TextDirection.ltr,
+        textScaler: MediaQuery.textScalerOf(context),
+      )..layout();
+      widest = math.max(widest, painter.width);
+      painter.dispose();
+    }
+    return widest <= width ? style : style.copyWith(fontSize: style.fontSize! * (width - 1) / widest);
   }
-}
-
-// El contenido del ejercicio que toca, sin tarjeta: también va dentro de una superserie
-class CurrentExerciseBody extends StatelessWidget {
-  final ActiveExercise exercise;
-  final ExerciseTableData data;
-
-  const CurrentExerciseBody({super.key, required this.exercise, required this.data});
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final p = context.palette;
+    final name = exercise.exercise.displayName();
+    final detail = partners.isEmpty
+        ? musclesOf(exercise.exercise)
+        : 'Seguido de ${partners.map((e) => e.exercise.displayName()).join(' y ')}, sin descansar';
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Align(
-          alignment: Alignment.centerLeft,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(color: AppColors.spot.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(999)),
-            child: const Text('Toca ahora', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.spot)),
-          ),
-        ),
-        const SizedBox(height: 8),
-        Text(exercise.exercise.displayName(), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-        if (exercise.plannedSets != null)
-          Text('Te toca: ${exercise.plannedSets} series de ${exercise.plannedReps}', style: TextStyle(color: scheme.onSurfaceVariant)),
-        const SizedBox(height: 10),
-        // En un móvil estrecho el descanso baja a otra línea en vez de desbordarse
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            OutlinedButton.icon(
-              onPressed: () => showExerciseMediaSheet(context, exercise),
-              icon: const Icon(Icons.image_outlined, size: 18),
-              label: const Text('Ver cómo se hace'),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 4, 10, 10),
+      child: Row(
+        children: [
+          Pressable(
+            onTap: onMedia,
+            semanticLabel: 'Ver cómo se hace $name',
+            borderRadius: BorderRadius.circular(22),
+            child: MetalSurface(
+              metal: Metal.plain,
+              radius: 22,
+              child: SizedBox.square(
+                dimension: 74,
+                child: Stack(
+                  children: [
+                    MiniFigure(exercise: exercise.exercise),
+                    const Positioned(
+                      right: 5,
+                      bottom: 5,
+                      child: MetalSurface(
+                        metal: Metal.chrome,
+                        radius: 99,
+                        child: SizedBox.square(dimension: 24, child: Icon(Icons.play_arrow_rounded, size: 18)),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
-            RestButton(timer: data.restTimer, exerciseId: exercise.exercise.id),
-          ],
-        ),
-        const SizedBox(height: 8),
-        data.table(exercise),
-      ],
-    );
-  }
-}
-
-// Un ejercicio plegado, en lista: los hechos ("4 de 4 series · mejor 80 kg × 8") y los pendientes
-// ("3 series de 12 · pendiente"). Al tocarlo se despliega su tabla, para corregir o adelantar series.
-class ExerciseRow extends StatefulWidget {
-  final ActiveExercise exercise;
-  final ExerciseTableData data;
-
-  const ExerciseRow({super.key, required this.exercise, required this.data});
-
-  // La serie de más peso (a igualdad, más repeticiones) de un ejercicio, o null si no tiene series
-  static ActiveSet? bestSet(ActiveExercise exercise) {
-    ActiveSet? best;
-    for (final s in exercise.sets) {
-      if (best == null || s.weight > best.weight || (s.weight == best.weight && s.reps > best.reps)) best = s;
-    }
-    return best;
-  }
-
-  @override
-  State<ExerciseRow> createState() => _ExerciseRowState();
-}
-
-class _ExerciseRowState extends State<ExerciseRow> {
-  bool _open = false;
-
-  String _summary() {
-    final e = widget.exercise;
-    if (e.isDone) {
-      final best = ExerciseRow.bestSet(e);
-      final total = e.plannedSets ?? e.sets.length;
-      return '${e.sets.length} de $total series${best == null ? '' : ' · mejor ${formatWeight(best.weight)} kg × ${best.reps}'}';
-    }
-    final planned = e.plannedSets == null ? '' : '${e.plannedSets} series de ${e.plannedReps} · ';
-    return '${planned}pendiente';
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final e = widget.exercise;
-    final scheme = Theme.of(context).colorScheme;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        InkWell(
-          onTap: () => setState(() => _open = !_open),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Row(
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (e.isDone) ...[
-                  const CircleAvatar(radius: 14, backgroundColor: AppColors.spot, child: Icon(Icons.check, size: 18, color: AppColors.onSpot)),
-                  const SizedBox(width: 12),
-                ],
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(e.exercise.displayName(), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                      Text(_summary(), style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
-                    ],
+                Semantics(
+                  header: true,
+                  child: LayoutBuilder(
+                    builder: (context, box) => Text(
+                      name.toUpperCase(),
+                      key: const ValueKey('exercise-title'),
+                      semanticsLabel: name,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: _titleStyle(context, name, box.maxWidth),
+                    ),
                   ),
                 ),
-                Icon(_open ? Icons.expand_less : Icons.expand_more, color: scheme.onSurfaceVariant),
+                if (detail.isNotEmpty) ...[
+                  const SizedBox(height: 5),
+                  Text(detail, style: TextStyle(color: p.inkMuted, height: 1.3)),
+                ],
               ],
             ),
           ),
-        ),
-        if (_open) ...[
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              onPressed: () => showExerciseMediaSheet(context, e),
-              icon: const Icon(Icons.image_outlined, size: 18),
-              label: const Text('Ver cómo se hace'),
-            ),
+          IconButton(
+            onPressed: onOptions,
+            tooltip: 'Opciones del ejercicio',
+            icon: Icon(Icons.more_horiz, color: p.ink),
           ),
-          widget.data.table(e),
         ],
-      ],
-    );
-  }
-}
-
-// Un ejercicio suelto en su tarjeta: el que toca, destacado, y los demás plegados
-class SessionExerciseItem extends StatelessWidget {
-  final ActiveExercise exercise;
-  final bool isCurrent;
-  final ExerciseTableData data;
-
-  const SessionExerciseItem({super.key, required this.exercise, required this.isCurrent, required this.data});
-
-  @override
-  Widget build(BuildContext context) {
-    if (isCurrent) return CurrentExerciseCard(exercise: exercise, data: data);
-
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: ExerciseRow(exercise: exercise, data: data)),
-    );
-  }
-}
-
-// Los ejercicios de una misma superserie, juntos en una tarjeta: se descansa al acabar el grupo.
-// El que toca va desplegado y los demás plegados, con una franja amarilla a la izquierda.
-class SupersetGroupCard extends StatelessWidget {
-  final int group;
-  final List<ActiveExercise> exercises;
-  final ActiveExercise? current;
-  final ExerciseTableData Function(ActiveExercise) dataFor;
-
-  const SupersetGroupCard({super.key, required this.group, required this.exercises, required this.current, required this.dataFor});
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                SupersetMark(group: group),
-                const SizedBox(width: 8),
-                Expanded(child: Text('descanso al acabar el grupo', textAlign: TextAlign.end, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant))),
-              ],
-            ),
-            for (final e in exercises)
-              Container(
-                decoration: const BoxDecoration(border: Border(left: BorderSide(color: AppColors.spot, width: 3))),
-                padding: const EdgeInsets.only(left: 10),
-                child: identical(e, current)
-                    ? Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: CurrentExerciseBody(exercise: e, data: dataFor(e)))
-                    : ExerciseRow(exercise: e, data: dataFor(e)),
-              ),
-          ],
-        ),
       ),
     );
   }

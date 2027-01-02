@@ -3,6 +3,7 @@ import 'package:app_spotter/providers/auth_provider.dart';
 import 'package:app_spotter/screens/meals_screen.dart';
 import 'package:app_spotter/screens/profile_edit_screen.dart';
 import 'package:app_spotter/utils/calorie_goal.dart';
+import 'package:app_spotter/widgets/access_field.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,6 +11,12 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 // El objetivo diario de calorías: el número, el perfil y lo que queda en Comidas
+// A las 17:30 no toca ninguna comida: salen las cuatro franjas sin la tarjeta dorada
+DateTime quietHour() {
+  final today = DateTime.now();
+  return DateTime(today.year, today.month, today.day, 17, 30);
+}
+
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -88,7 +95,7 @@ void main() {
       final auth = session();
       await open(tester, auth);
 
-      await tester.enterText(find.widgetWithText(TextFormField, 'Objetivo de calorías al día'), '2500');
+      await tester.enterText(find.descendant(of: find.widgetWithText(AccessField, 'Objetivo de calorías al día'), matching: find.byType(TextFormField)), '2500');
       await tester.ensureVisible(find.text('Guardar'));
       await tester.tap(find.text('Guardar'));
       await tester.pumpAndSettle();
@@ -100,7 +107,7 @@ void main() {
     testWidgets('un objetivo de 100 enseña un mensaje y no se guarda', (tester) async {
       await open(tester, session());
 
-      await tester.enterText(find.widgetWithText(TextFormField, 'Objetivo de calorías al día'), '100');
+      await tester.enterText(find.descendant(of: find.widgetWithText(AccessField, 'Objetivo de calorías al día'), matching: find.byType(TextFormField)), '100');
       await tester.ensureVisible(find.text('Guardar'));
       await tester.tap(find.text('Guardar'));
       await tester.pumpAndSettle();
@@ -134,36 +141,41 @@ void main() {
     }
 
     Future<void> open(WidgetTester tester, AuthProvider auth) async {
-      await tester.pumpWidget(ChangeNotifierProvider<AuthProvider>.value(value: auth, child: const MaterialApp(home: MealsScreen())));
+      await tester.pumpWidget(ChangeNotifierProvider<AuthProvider>.value(value: auth, child: const MaterialApp(home: MealsScreen(now: quietHour))));
       await tester.pumpAndSettle();
     }
 
     testWidgets('Marta con objetivo 2500 y 1800 kcal ve cuánto le queda', (tester) async {
       await open(tester, session(calorieGoal: 2500, total: 1800));
 
-      expect(find.text('Total del día: 1800 kcal'), findsOneWidget);
-      expect(find.text('Te quedan 700 kcal'), findsOneWidget);
+      expect(find.text('Te quedan'), findsOneWidget);
+      expect(find.text('700'), findsOneWidget);
+      expect(find.text('kcal de las 2.500 de hoy'), findsOneWidget);
     });
 
     testWidgets('si se pasa, ve cuántas kcal de más', (tester) async {
       await open(tester, session(calorieGoal: 2500, total: 2800));
 
-      expect(find.text('Te has pasado 300 kcal'), findsOneWidget);
+      expect(find.text('Te has pasado'), findsOneWidget);
+      expect(find.text('300'), findsOneWidget);
     });
 
     testWidgets('sin objetivo ve el total y un aviso para ponerlo', (tester) async {
       await open(tester, session(total: 1800));
 
-      expect(find.text('Total del día: 1800 kcal'), findsOneWidget);
+      expect(find.text('1.800'), findsOneWidget);
       expect(find.textContaining('Pon tu objetivo de calorías en tu perfil'), findsOneWidget);
       expect(find.textContaining('Te quedan'), findsNothing);
     });
 
     testWidgets('un día sin comidas también enseña el objetivo', (tester) async {
+      tester.view.physicalSize = const Size(800, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
       await open(tester, session(calorieGoal: 2500, total: 0));
 
-      expect(find.text('Todavía no has apuntado nada este día'), findsOneWidget);
-      expect(find.text('Te quedan 2.500 kcal'), findsOneWidget);
+      expect(find.text('Sin apuntar'), findsNWidgets(4));
+      expect(find.text('2.500'), findsOneWidget);
     });
   });
 }

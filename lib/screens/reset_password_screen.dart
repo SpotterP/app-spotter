@@ -5,8 +5,10 @@ import 'package:regex_ui/regex_ui.dart';
 
 import '../providers/auth_provider.dart';
 import '../utils/reset_token.dart';
-import '../widgets/google_sign_in_section.dart';
+import '../widgets/access_field.dart';
+import '../widgets/kit/kit.dart';
 import '../widgets/spotter_logo.dart';
+import '../widgets/chrome_scaffold.dart';
 
 // Pantalla para elegir la contraseña nueva con el código del correo (POST /auth/reset-password).
 // En el correo hay un enlace y el código suelto: se puede pegar cualquiera de los dos.
@@ -75,18 +77,22 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Contraseña nueva')),
+    return ChromeScaffold(
+      // Solo la flecha para volver: el título va dentro, con el logo
+      appBar: AppBar(),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
           child: Form(
             key: _formKey,
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const SpotterLogo(height: 44),
+                const Center(child: SpotterLogo(height: 44)),
                 const SizedBox(height: 24),
-                const Text('Pega el código (o el enlace) del correo y elige tu contraseña nueva.'),
+                Text('CONTRASEÑA NUEVA', semanticsLabel: 'Contraseña nueva', textAlign: TextAlign.center, style: displayStyle(context, size: 28, height: 1.1)),
+                const SizedBox(height: 12),
+                const Text('Pega el código (o el enlace) del correo y elige tu contraseña nueva.', textAlign: TextAlign.center),
                 const SizedBox(height: 24),
                 AccessField(
                   label: 'Código del correo',
@@ -110,8 +116,13 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                   controller: _passwordController,
                   regexList: RegexModel.passwordRules(),
                   showStrength: true,
-                  strengthMode: RegexUIStrength.password,
-                  strengthLabels: const ['Débil', 'Débil', 'Media', 'Media', 'Fuerte'],
+                  // La fuerza sale de las reglas cumplidas, no de la entropía: con la entropía
+                  // «Abcdef1!» (las cinco reglas en verde) salía «Débil», contradiciendo los
+                  // requisitos mostrados (app-spotter#350)
+                  strengthMode: RegexUIStrength.rules,
+                  // El nivel lo elige el número de reglas cumplidas (k de 5) y ocupa el hueco k
+                  // de esta lista: con las cinco cumplidas, la etiqueta y la barra dicen «Fuerte»
+                  strengthLabels: const ['Débil', 'Débil', 'Débil', 'Media', 'Media', 'Fuerte'],
                 ),
                 const SizedBox(height: 16),
                 AccessField(
@@ -120,21 +131,9 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                   obscureText: true,
                   validator: RegexModel.validator([RegexModel.sameAs(_passwordController, title: 'Las contraseñas no coinciden')]),
                 ),
-                if (_error != null) ...[
-                  const SizedBox(height: 16),
-                  Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error), textAlign: TextAlign.center),
-                ],
+                if (_error != null) ...[const SizedBox(height: 16), FormMessage(_error!)],
                 const SizedBox(height: 24),
-                SizedBox(
-                  width: double.infinity,
-                  height: 48,
-                  child: FilledButton(
-                    onPressed: _saving ? null : _save,
-                    child: _saving
-                        ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                        : const Text('Cambiar contraseña'),
-                  ),
-                ),
+                MetalButton(label: 'Cambiar contraseña', kind: MetalButtonKind.gold, busy: _saving, onPressed: _save),
               ],
             ),
           ),

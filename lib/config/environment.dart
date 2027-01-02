@@ -6,17 +6,46 @@ class Environment {
   // El build de release de GitHub pasa la URL de producción desde la variable del repo API_URL.
   static const String _envApiUrl = String.fromEnvironment('API_URL');
 
-  // Client ID de Google (el de tipo "Aplicación web", el mismo que GOOGLE_CLIENT_ID de la API y
-  // VITE_GOOGLE_CLIENT_ID de la web). No es un secreto. Se pasa al arrancar:
-  // flutter run --dart-define=GOOGLE_CLIENT_ID=xxxx.apps.googleusercontent.com
-  // Si no se pasa, la app no enseña el botón "Entrar con Google".
-  static const String googleClientId = String.fromEnvironment('GOOGLE_CLIENT_ID');
+  // Keycloak para "Entrar con Keycloak" (Google, GitHub o usuario del realm). No son secretos:
+  // flutter run --dart-define=KEYCLOAK_URL=http://localhost:8080
+  static const String _envKeycloakUrl = String.fromEnvironment('KEYCLOAK_URL');
+  static const String _envKeycloakRealm = String.fromEnvironment('KEYCLOAK_REALM');
+  static const String _envKeycloakClientId = String.fromEnvironment('KEYCLOAK_CLIENT_ID');
 
-  // Solo para los tests: fuerza que el botón de Google se vea (true) o no (false) sin pasar --dart-define
+  static String get keycloakUrl => normalizeUrl(_envKeycloakUrl);
+  static String get keycloakRealm => _envKeycloakRealm.isEmpty ? 'spotter' : _envKeycloakRealm;
+  static String get keycloakClientId => _envKeycloakClientId.isEmpty ? 'spotter-app' : _envKeycloakClientId;
+
+  // Spotify para conectar la cuenta de música. No son secretos: el cliente y la vuelta a la app
+  // se pasan al compilar (--dart-define=SPOTIFY_CLIENT_ID=... --dart-define=SPOTIFY_REDIRECT_URI=spotter://callback).
+  // El secreto del cliente y los tokens viven solo en el servidor
+  static const String _envSpotifyClientId = String.fromEnvironment('SPOTIFY_CLIENT_ID');
+  static const String _envSpotifyRedirectUri = String.fromEnvironment('SPOTIFY_REDIRECT_URI');
+
   @visibleForTesting
-  static bool? googleEnabledOverride;
+  static String? spotifyClientIdOverride;
+  @visibleForTesting
+  static String? spotifyRedirectUriOverride;
 
-  static bool get googleEnabled => googleEnabledOverride ?? googleClientId.isNotEmpty;
+  static String get spotifyClientId => spotifyClientIdOverride ?? _envSpotifyClientId;
+  static String get spotifyRedirectUri => spotifyRedirectUriOverride ?? _envSpotifyRedirectUri;
+
+  // Matomo, para las estadísticas de uso. Sin MATOMO_URL no se manda nada:
+  // flutter run --dart-define=MATOMO_URL=http://10.0.2.2:8080 --dart-define=MATOMO_SITE_ID=1
+  static const String _envMatomoUrl = String.fromEnvironment('MATOMO_URL');
+  static const String _envMatomoSiteId = String.fromEnvironment('MATOMO_SITE_ID');
+
+  @visibleForTesting
+  static String? matomoUrlOverride;
+
+  static String get matomoUrl => normalizeUrl(matomoUrlOverride ?? _envMatomoUrl);
+  static String get matomoSiteId => _envMatomoSiteId.isEmpty ? '1' : _envMatomoSiteId;
+
+  @visibleForTesting
+  static bool? keycloakEnabledOverride;
+
+  // En web no: la vuelta spotter://callback es del móvil (la web de Spotter es webapp-spotter)
+  static bool get keycloakEnabled => keycloakEnabledOverride ?? (!kIsWeb && keycloakUrl.isNotEmpty);
 
   static String get apiUrl => normalizeUrl(_envApiUrl.isNotEmpty ? _envApiUrl : _defaultUrl);
 

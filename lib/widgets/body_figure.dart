@@ -1,11 +1,12 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:path_drawing/path_drawing.dart';
 
 import '../models/body_muscles.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_palette.dart';
 
 // Los trazados de una vista de la figura (frente o espalda), ya leídos del SVG.
 // El SVG tiene su dibujo en coordenadas de 0 a 200 de ancho y 0 a 430 de alto.
@@ -115,18 +116,19 @@ class BodyFigureColors {
 
   factory BodyFigureColors.of(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final palette = context.palette;
 
     return BodyFigureColors(
-      body: dark ? AppColors.darkFigureBody : AppColors.lightFigureBody,
-      skin: dark ? AppColors.darkFigureSkin : AppColors.lightFigureSkin,
-      silhouette: dark ? AppColors.darkFigureSilhouette : AppColors.lightFigureSilhouette,
-      edge: dark ? AppColors.darkFigureEdge : AppColors.lightFigureEdge,
-      intensity: dark ? AppColors.darkFigureIntensity : AppColors.lightFigureIntensity,
-      recovery: dark ? AppColors.darkFigureRecovery : AppColors.lightFigureRecovery,
+      body: palette.figureBody,
+      skin: palette.figureSkin,
+      silhouette: palette.figureSilhouette,
+      edge: palette.figureEdge,
+      intensity: palette.figureIntensity,
+      recovery: palette.figureRecovery,
       // Brillo arriba a la izquierda y sombra abajo, para dar volumen
       highlight: Colors.white.withValues(alpha: dark ? 0.16 : 0.55),
       shadow: Colors.black.withValues(alpha: dark ? 0.45 : 0.16),
-      selection: dark ? AppColors.darkInk : AppColors.lightInk,
+      selection: palette.ink,
     );
   }
 
@@ -144,7 +146,7 @@ class BodyFigureColors {
 // Las dos figuras se reparten el ancho que haya (en el móvil, la mitad cada una) y se pintan en vectores
 // a la resolución de la pantalla, así que no pierden calidad al cambiar de tamaño. maxWidth es el ancho máximo de cada una.
 class BodyFigure extends StatelessWidget {
-  const BodyFigure({super.key, required this.levels, this.selectedId, this.onMuscleTap, this.maxWidth = 220, this.mode = BodyFigureMode.trained, this.showLabels = true});
+  const BodyFigure({super.key, required this.levels, this.selectedId, this.onMuscleTap, this.maxWidth = 220, this.mode = BodyFigureMode.trained, this.showLabels = true, this.tones});
 
   // Tono (0 a 4) de cada músculo, por id. Los que no salen se ven en gris
   final Map<String, int> levels;
@@ -152,6 +154,8 @@ class BodyFigure extends StatelessWidget {
   final ValueChanged<String>? onMuscleTap;
   final double maxWidth;
   final BodyFigureMode mode;
+  // Color propio de algunos músculos, por id; manda sobre el de su tono (rangos de fuerza, molestias)
+  final Map<String, Color>? tones;
   // Si se escribe "Frente" y "Espalda" bajo cada figura (en las tarjetas pequeñas de Plan no)
   final bool showLabels;
 
@@ -165,7 +169,7 @@ class BodyFigure extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                _BodySide(view: view, levels: levels, selectedId: selectedId, onMuscleTap: onMuscleTap, mode: mode),
+                _BodySide(view: view, levels: levels, selectedId: selectedId, onMuscleTap: onMuscleTap, mode: mode, tones: tones),
                 if (showLabels) ...[
                   const SizedBox(height: 6),
                   Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: muted)),
@@ -189,13 +193,34 @@ class BodyFigure extends StatelessWidget {
 
 // Un lado de la figura (frente o espalda)
 class _BodySide extends StatelessWidget {
-  const _BodySide({required this.view, required this.levels, required this.selectedId, required this.onMuscleTap, required this.mode});
+  const _BodySide({required this.view, required this.levels, required this.selectedId, required this.onMuscleTap, required this.mode, required this.tones});
 
   final BodyView view;
+  final Map<String, Color>? tones;
   final BodyFigureMode mode;
   final Map<String, int> levels;
   final String? selectedId;
   final ValueChanged<String>? onMuscleTap;
+
+  // Lo que dice el lector de pantalla de esta vista: qué músculos hay en cada estado
+  String _summary(BodyShapes shapes) {
+    final title = view == BodyView.front ? 'Figura del cuerpo de frente' : 'Figura del cuerpo de espalda';
+    List<String> names(bool Function(int level) test) =>
+        [for (final m in bodyMuscles.values) if (shapes.muscles.containsKey(m.id) && test(levels[m.id] ?? 0)) m.name];
+
+    if (mode == BodyFigureMode.trained) {
+      final marked = names((l) => l > 0);
+      return marked.isEmpty ? '$title. Ningún músculo marcado.' : '$title. Músculos marcados: ${marked.join(', ')}.';
+    }
+
+    final groups = [
+      ('Cargados', names((l) => l == 1)),
+      ('Casi recuperados', names((l) => l == 2)),
+      ('Recuperados', names((l) => l >= 3)),
+    ];
+    final parts = [for (final (label, list) in groups) if (list.isNotEmpty) '$label: ${list.join(', ')}.'];
+    return parts.isEmpty ? '$title. Sin datos de recuperación.' : '$title. ${parts.join(' ')}';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -216,16 +241,21 @@ class _BodySide extends StatelessWidget {
               final scale = box.maxWidth / bodyViewBox.width;
 
               return Semantics(
-                label: view == BodyView.front ? 'Figura del cuerpo de frente' : 'Figura del cuerpo de espalda',
+                container: true,
+                explicitChildNodes: true,
+                label: _summary(shapes),
+                hint: onMuscleTap == null ? null : 'Toca un músculo para ver sus detalles',
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
+                  // El lector de pantalla no tiene coordenadas: activa los nodos por músculo del pintor
+                  excludeFromSemantics: true,
                   onTapUp: (details) {
                     final id = shapes.muscleAt(details.localPosition / scale);
                     if (id != null) onMuscleTap?.call(id);
                   },
                   child: CustomPaint(
                     size: Size.infinite,
-                    painter: _BodyPainter(shapes: shapes, levels: levels, selectedId: selectedId, colors: colors, mode: mode),
+                    painter: _BodyPainter(shapes: shapes, levels: levels, selectedId: selectedId, colors: colors, mode: mode, onMuscleTap: onMuscleTap, tones: tones),
                   ),
                 ),
               );
@@ -238,7 +268,11 @@ class _BodySide extends StatelessWidget {
 }
 
 class _BodyPainter extends CustomPainter {
-  _BodyPainter({required this.shapes, required this.levels, required this.selectedId, required this.colors, required this.mode});
+  _BodyPainter({required this.shapes, required this.levels, required this.selectedId, required this.colors, required this.mode, required this.onMuscleTap, required this.tones});
+
+  final Map<String, Color>? tones;
+
+  final ValueChanged<String>? onMuscleTap;
 
   final BodyShapes shapes;
   final Map<String, int> levels;
@@ -275,7 +309,7 @@ class _BodyPainter extends CustomPainter {
     _volume(canvas, shapes.skin);
 
     for (final entry in shapes.muscles.entries) {
-      canvas.drawPath(entry.value, Paint()..color = colors.levelColor(levels[entry.key] ?? 0, mode));
+      canvas.drawPath(entry.value, Paint()..color = tones?[entry.key] ?? colors.levelColor(levels[entry.key] ?? 0, mode));
       _volume(canvas, entry.value);
     }
 
@@ -286,9 +320,44 @@ class _BodyPainter extends CustomPainter {
     canvas.drawPath(shapes.detail, _stroke(colors.edge, 0.8));
   }
 
+  String _muscleState(int level) {
+    if (mode == BodyFigureMode.trained) return level > 0 ? 'marcado' : 'sin marcar';
+    return switch (level) { <= 0 => 'sin datos', 1 => 'cargado', 2 => 'casi recuperado', _ => 'recuperado' };
+  }
+
+  // Un nodo activable por músculo, solo si la figura se puede tocar
+  @override
+  SemanticsBuilderCallback? get semanticsBuilder {
+    final onTap = onMuscleTap;
+    if (onTap == null) return null;
+
+    return (size) {
+      final scale = size.width / bodyViewBox.width;
+      return [
+        for (final entry in shapes.muscles.entries)
+          if (bodyMuscles[entry.key] case final muscle?)
+            CustomPainterSemantics(
+              key: ValueKey(entry.key),
+              rect: Rect.fromPoints(entry.value.getBounds().topLeft * scale, entry.value.getBounds().bottomRight * scale),
+              properties: SemanticsProperties(
+                label: '${muscle.name}, ${_muscleState(levels[entry.key] ?? 0)}',
+                textDirection: TextDirection.ltr,
+                button: true,
+                selected: entry.key == selectedId,
+                onTap: () => onTap(entry.key),
+              ),
+            ),
+      ];
+    };
+  }
+
+  @override
+  bool shouldRebuildSemantics(_BodyPainter old) => true;
+
   @override
   bool shouldRepaint(_BodyPainter old) =>
       old.shapes != shapes ||
+      old.tones != tones ||
       old.levels != levels ||
       old.selectedId != selectedId ||
       old.mode != mode ||

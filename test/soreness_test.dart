@@ -19,6 +19,9 @@ import 'set_helpers.dart';
 
 // Las molestias musculares: el modelo, el resumen al finalizar y el detalle del entreno
 void main() {
+  // En los tests no hay plugin de avisos: se simula uno disponible
+  useAvailableRestAlert();
+
   group('modelo', () {
     final json = {'_id': 's1', 'startedAt': '2026-11-20T18:00:00.000Z', 'exercises': <dynamic>[]};
 
@@ -131,8 +134,7 @@ void main() {
 
       await tickSet(tester, weight: '60');
 
-      await tester.tap(find.text('Finalizar'));
-      await tester.pumpAndSettle();
+      await finishSession(tester);
     }
 
     // Elige un nivel en el selector de un grupo
@@ -146,7 +148,7 @@ void main() {
     testWidgets('Marta marca Pecho con un 4 y se guarda solo el pecho', (tester) async {
       await openAndDoOneSet(tester);
 
-      expect(find.text('¿Qué músculos te duelen?'), findsOneWidget);
+      expect(find.text('¿Te molesta algo?'), findsOneWidget);
       await marcar(tester, 'CHEST', '4');
       await tester.tap(find.text('Guardar entreno'));
       await tester.pumpAndSettle();
@@ -188,7 +190,7 @@ void main() {
 
       expect(find.text('level debe ser menor o igual a 5'), findsOneWidget);
       // Sigue en la pantalla del entreno, con su serie apuntada
-      expect(find.text('Finalizar'), findsOneWidget);
+      expect(find.text('Acabar'), findsOneWidget);
     });
   });
 }

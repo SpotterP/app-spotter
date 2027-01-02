@@ -5,8 +5,10 @@
 import 'package:app_spotter/models/user.dart';
 import 'package:app_spotter/providers/auth_provider.dart';
 import 'package:app_spotter/providers/theme_provider.dart';
+import 'package:app_spotter/providers/usage_provider.dart';
 import 'package:app_spotter/screens/profile_screen.dart';
 import 'package:app_spotter/services/http_client.dart';
+import 'package:app_spotter/widgets/kit/kit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -112,6 +114,7 @@ void main() {
           providers: [
             ChangeNotifierProvider<AuthProvider>.value(value: auth),
             ChangeNotifierProvider(create: (_) => ThemeProvider()),
+            ChangeNotifierProvider(create: (_) => UsageProvider()),
           ],
           child: const MaterialApp(home: ProfileScreen()),
         ),
@@ -121,7 +124,7 @@ void main() {
     }
 
     Future<void> goToDeleteScreen(WidgetTester tester) async {
-      await tester.tap(find.text('Borrar mi cuenta'));
+      await tester.tap(find.text('Borrar la cuenta'));
       await tester.pumpAndSettle();
     }
 
@@ -132,7 +135,7 @@ void main() {
       await goToDeleteScreen(tester);
 
       await tester.enterText(find.byType(TextFormField), 'seminari7');
-      await tester.tap(find.widgetWithText(FilledButton, 'Borrar mi cuenta'));
+      await tester.tap(find.widgetWithText(MetalButton, 'Borrar mi cuenta'));
       await tester.pumpAndSettle();
       expect(find.text('¿Borrar tu cuenta?'), findsOneWidget);
 
@@ -151,7 +154,7 @@ void main() {
       await openProfile(tester);
       await goToDeleteScreen(tester);
 
-      await tester.tap(find.widgetWithText(FilledButton, 'Borrar mi cuenta'));
+      await tester.tap(find.widgetWithText(MetalButton, 'Borrar mi cuenta'));
       await tester.pumpAndSettle();
 
       expect(find.text('Escribe tu contraseña'), findsOneWidget);
@@ -166,7 +169,7 @@ void main() {
       await goToDeleteScreen(tester);
 
       await tester.enterText(find.byType(TextFormField), 'seminari7');
-      await tester.tap(find.widgetWithText(FilledButton, 'Borrar mi cuenta'));
+      await tester.tap(find.widgetWithText(MetalButton, 'Borrar mi cuenta'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Cancelar'));
       await tester.pumpAndSettle();
@@ -184,7 +187,7 @@ void main() {
       await goToDeleteScreen(tester);
 
       await tester.enterText(find.byType(TextFormField), 'mala');
-      await tester.tap(find.widgetWithText(FilledButton, 'Borrar mi cuenta'));
+      await tester.tap(find.widgetWithText(MetalButton, 'Borrar mi cuenta'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Borrar'));
       await tester.pumpAndSettle();
@@ -201,7 +204,7 @@ void main() {
       await goToDeleteScreen(tester);
 
       await tester.enterText(find.byType(TextFormField), 'seminari7');
-      await tester.tap(find.widgetWithText(FilledButton, 'Borrar mi cuenta'));
+      await tester.tap(find.widgetWithText(MetalButton, 'Borrar mi cuenta'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Borrar'));
       await tester.pumpAndSettle();

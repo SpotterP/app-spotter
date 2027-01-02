@@ -8,7 +8,9 @@ import '../services/http_client.dart';
 import '../screens/routine_edit_screen.dart';
 import '../screens/template_picker_screen.dart';
 import '../services/workout_service.dart';
+import 'chrome_card.dart';
 import 'routine_dialogs.dart';
+import 'tactile_press.dart';
 
 // Rutinas de mentira. Solo sirven para dibujar el esqueleto mientras llegan las de verdad
 final _fakeWorkouts = List.filled(3, Workout(id: '', name: 'Nombre de la rutina', days: [], exercises: []));
@@ -115,47 +117,50 @@ class _RoutinesSectionState extends State<RoutinesSection> {
     _load();
   }
 
-  // Una rutina: su nombre, sus ejercicios y el botón para empezarla. Al tocarla se edita
+  // Una rutina: su nombre, sus ejercicios y el botón para empezarla. Al tocarla se edita.
+  // El feedback táctil va dentro de la tarjeta: TactilePress sin callbacks no le roba el tap
+  // al InkWell que ya abre la edición
   Widget _card(Workout workout, bool today) {
     final scheme = Theme.of(context).colorScheme;
     final names = workout.exercises.map((e) => e.exercise.displayName()).join(', ');
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => _open(workout),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 8, 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Expanded(child: Text(workout.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold))),
-                  if (today) Text('Hoy toca', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: scheme.primary)),
-                  PopupMenuButton<String>(
-                    tooltip: 'Opciones de la rutina',
-                    onSelected: (choice) => choice == 'edit' ? _open(workout) : _delete(workout),
-                    itemBuilder: (_) => const [
-                      PopupMenuItem(value: 'edit', child: Text('Editar')),
-                      PopupMenuItem(value: 'delete', child: Text('Borrar')),
-                    ],
-                  ),
-                ],
-              ),
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+    return TactilePress(
+      child: ChromeCard(
+        margin: const EdgeInsets.only(bottom: 12),
+        child: InkWell(
+          onTap: () => _open(workout),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 8, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
                   children: [
-                    Text(names.isEmpty ? 'Sin ejercicios todavía' : names, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: scheme.onSurfaceVariant)),
-                    const SizedBox(height: 12),
-                    FilledButton(onPressed: () => widget.onStart(workout), child: const Text('Empezar rutina')),
+                    Expanded(child: Text(workout.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold))),
+                    if (today) Text('Hoy toca', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: scheme.primary)),
+                    PopupMenuButton<String>(
+                      tooltip: 'Opciones de la rutina',
+                      onSelected: (choice) => choice == 'edit' ? _open(workout) : _delete(workout),
+                      itemBuilder: (_) => const [
+                        PopupMenuItem(value: 'edit', child: Text('Editar')),
+                        PopupMenuItem(value: 'delete', child: Text('Borrar')),
+                      ],
+                    ),
                   ],
                 ),
-              ),
-            ],
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(names.isEmpty ? 'Sin ejercicios todavía' : names, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: scheme.onSurfaceVariant)),
+                      const SizedBox(height: 12),
+                      FilledButton(onPressed: () => widget.onStart(workout), child: const Text('Empezar rutina')),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -197,10 +202,81 @@ class _RoutinesSectionState extends State<RoutinesSection> {
           Skeletonizer(
             enabled: workouts == null,
             child: Column(
-              children: [for (final workout in ordered) _card(workout, workout.days.contains(todayKey))],
+              // Cada tarjeta entra con un ligero retardo escalonado (30 ms por índice, tope
+              // 180 ms) para que la lista se sienta viva sin marear
+              children: [
+                for (var i = 0; i < ordered.length; i++)
+                  _StaggeredEntrance(index: i, child: _card(ordered[i], ordered[i].days.contains(todayKey))),
+              ],
             ),
           ),
       ],
+    );
+  }
+}
+
+// Entrada escalonada de una tarjeta de la lista: fundido y deslizamiento suave (240 ms) que
+// arranca con `index * 30 ms`, con tope de 180 ms, para que las tarjetas entren una detrás
+// de otra. Con `MediaQuery.disableAnimationsOf` la entrada se salta y se muestra directa.
+class _StaggeredEntrance extends StatefulWidget {
+  final int index;
+  final Widget child;
+
+  const _StaggeredEntrance({required this.index, required this.child});
+
+  @override
+  State<_StaggeredEntrance> createState() => _StaggeredEntranceState();
+}
+
+class _StaggeredEntranceState extends State<_StaggeredEntrance> with SingleTickerProviderStateMixin {
+  static const _duration = Duration(milliseconds: 240);
+  static const _stepMs = 30;
+  static const _maxDelayMs = 180;
+
+  late final AnimationController _controller;
+  late final CurvedAnimation _fade;
+
+  @override
+  void initState() {
+    super.initState();
+    final delayMs = (widget.index * _stepMs).clamp(0, _maxDelayMs);
+    final totalMs = _duration.inMilliseconds + delayMs;
+    _controller = AnimationController(vsync: this, duration: Duration(milliseconds: totalMs));
+    // Cada tarjeta empieza su tramo cuando le toca en el escalón
+    _fade = CurvedAnimation(
+      parent: _controller,
+      curve: Interval(delayMs / totalMs, 1.0, curve: Curves.easeOutCubic),
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      // Sin animaciones: la tarjeta se muestra directa
+      _controller.stop();
+      _controller.value = 1.0;
+    } else {
+      _controller.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _fade.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      key: Key('routine-entrance-${widget.index}'),
+      opacity: _fade,
+      child: SlideTransition(
+        position: Tween<Offset>(begin: const Offset(0, 0.06), end: Offset.zero).animate(_fade),
+        child: widget.child,
+      ),
     );
   }
 }

@@ -3,9 +3,13 @@ import 'package:form_builder_validators/form_builder_validators.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
+import '../services/usage_tracker.dart';
 import '../utils/calorie_goal.dart';
 import '../utils/weekly_goal.dart';
 import '../utils/weight_input.dart';
+import '../widgets/access_field.dart';
+import '../widgets/chrome_scaffold.dart';
+import '../widgets/kit/kit.dart';
 
 // Pantalla para editar el nombre y el email del usuario (PUT /users/me).
 // Los campos salen con los datos de ahora. Si no se cambia nada, se vuelve atrás sin llamar a la API.
@@ -35,6 +39,12 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
 
   bool _saving = false;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    UsageTracker.instance.screen('Editar perfil');
+  }
 
   @override
   void dispose() {
@@ -95,18 +105,20 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Editar perfil')),
+    return ChromeScaffold(
+      appBar: AppBar(title: Text('EDITAR PERFIL', semanticsLabel: 'Editar perfil', style: displayStyle(context, size: 24))),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
           child: Form(
             key: _formKey,
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                TextFormField(
+                const SectionTitle('Quién eres'),
+                AccessField(
+                  label: 'Nombre',
                   controller: _nameController,
-                  decoration: const InputDecoration(labelText: 'Nombre', border: OutlineInputBorder()),
                   // Antes de mirarlo se quitan los espacios de los lados: un nombre de solo espacios no vale
                   validator: FormBuilderValidators.transform(
                     (value) => (value ?? '').trim(),
@@ -114,15 +126,12 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                TextFormField(
+                AccessField(
+                  label: 'Nombre de usuario',
                   controller: _usernameController,
                   autocorrect: false,
-                  decoration: const InputDecoration(
-                    labelText: 'Nombre de usuario',
-                    prefixText: '@',
-                    helperText: 'Con él te añaden tus amigos',
-                    border: OutlineInputBorder(),
-                  ),
+                  prefixText: '@',
+                  helperText: 'Con él te añaden tus amigos',
                   validator: (value) {
                     final text = (value ?? '').trim().replaceFirst('@', '').toLowerCase();
                     if (text.isEmpty || RegExp(r'^[a-z0-9._]{3,20}$').hasMatch(text)) return null;
@@ -130,63 +139,42 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                   },
                 ),
                 const SizedBox(height: 16),
-                TextFormField(
+                AccessField(
+                  label: 'Email',
                   controller: _emailController,
                   keyboardType: TextInputType.emailAddress,
-                  decoration: const InputDecoration(labelText: 'Email', border: OutlineInputBorder()),
                   validator: FormBuilderValidators.transform(
                     (value) => (value ?? '').trim(),
                     FormBuilderValidators.email(errorText: 'Escribe un email válido'),
                   ),
                 ),
-                const SizedBox(height: 16),
-                TextFormField(
+                const SectionTitle('Tus objetivos'),
+                AccessField(
+                  label: 'Peso (kg)',
                   controller: _weightController,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(
-                    labelText: 'Peso (kg)',
-                    helperText: 'Sirve para calcular las calorías de tus entrenos',
-                    border: OutlineInputBorder(),
-                  ),
+                  helperText: 'Sirve para calcular las calorías de tus entrenos',
                   validator: weightError,
                 ),
                 const SizedBox(height: 16),
-                TextFormField(
+                AccessField(
+                  label: 'Objetivo de calorías al día',
                   controller: _goalController,
                   keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'Objetivo de calorías al día',
-                    helperText: 'Sirve para ver cuántas calorías te quedan en Comidas',
-                    border: OutlineInputBorder(),
-                  ),
+                  helperText: 'Sirve para ver cuántas calorías te quedan en Comidas',
                   validator: calorieGoalError,
                 ),
                 const SizedBox(height: 16),
-                TextFormField(
+                AccessField(
+                  label: 'Entrenos por semana',
                   controller: _weeklyController,
                   keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'Entrenos por semana',
-                    helperText: 'Tu racha cuenta las semanas en las que lo cumples',
-                    border: OutlineInputBorder(),
-                  ),
+                  helperText: 'Tu racha cuenta las semanas en las que lo cumples',
                   validator: weeklyGoalError,
                 ),
-                if (_error != null) ...[
-                  const SizedBox(height: 16),
-                  Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error), textAlign: TextAlign.center),
-                ],
+                if (_error != null) ...[const SizedBox(height: 16), FormMessage(_error!)],
                 const SizedBox(height: 24),
-                SizedBox(
-                  width: double.infinity,
-                  height: 48,
-                  child: FilledButton(
-                    onPressed: _saving ? null : _save,
-                    child: _saving
-                        ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                        : const Text('Guardar'),
-                  ),
-                ),
+                MetalButton(label: 'Guardar', kind: MetalButtonKind.gold, busy: _saving, onPressed: _save),
               ],
             ),
           ),

@@ -18,6 +18,9 @@ import 'set_helpers.dart';
 
 // Los logros por pesos clave (tarjeta #137): la pantalla Logros y el aviso al terminar un entrenamiento
 void main() {
+  // En los tests no hay plugin de avisos: se simula uno disponible
+  useAvailableRestAlert();
+
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     FlutterSecureStorage.setMockInitialValues({});
@@ -105,6 +108,51 @@ void main() {
       expect(find.text('Sin conexión con el servidor'), findsOneWidget);
       expect(find.text('Reintentar'), findsOneWidget);
     });
+
+    testWidgets('las tarjetas son compactas (caben más de 6 en un móvil) y distinguen ejercicios con y sin medallas', (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      await open(
+        tester,
+        () async => {
+          'achievements': [
+            {
+              'exercise': {'_id': 'e1', 'name': 'Sentadilla'},
+              'bestWeight': 75,
+              'unlocked': [
+                {'weight': 25, 'date': '2026-10-01T12:00:00.000Z'},
+                {'weight': 50, 'date': '2026-10-15T12:00:00.000Z'},
+                {'weight': 75, 'date': '2026-11-01T12:00:00.000Z'},
+              ],
+              'next': 100,
+            },
+            for (var i = 2; i <= 8; i++)
+              {
+                'exercise': {'_id': 'e$i', 'name': 'Ejercicio $i'},
+                'bestWeight': 20,
+                'unlocked': <dynamic>[],
+                'next': 25,
+              },
+          ],
+        },
+      );
+
+      // En un móvil de 844 px caben al menos 6 tarjetas completas sin desplazar
+      final visibleCards = find.byType(Card).evaluate().where((e) {
+        final box = e.renderObject! as RenderBox;
+        final rect = box.localToGlobal(Offset.zero) & box.size;
+        return rect.bottom <= 844;
+      }).length;
+      expect(visibleCards, greaterThanOrEqualTo(6));
+      expect(find.text('25 kg'), findsOneWidget);
+      expect(find.text('50 kg'), findsOneWidget);
+      expect(find.text('75 kg'), findsOneWidget);
+      expect(find.text('Siguiente: 100 kg'), findsOneWidget);
+      expect(find.text('Todavía sin medallas'), findsWidgets);
+      expect(tester.takeException(), isNull);
+    });
   });
 
   group('al terminar el entrenamiento', () {
@@ -154,9 +202,11 @@ void main() {
 
       await tickSet(tester, weight: '60');
 
-      await tester.tap(find.text('Finalizar'));
-      await tester.pumpAndSettle();
+      await finishSession(tester);
       await tester.tap(find.text('Guardar entreno'));
+      await tester.pumpAndSettle();
+      // Al venir de una rutina se pregunta qué hacer con ella: estos tests la mantienen
+      await tester.tap(find.text('Mantener la rutina original'));
       await tester.pumpAndSettle();
     }
 
@@ -166,20 +216,24 @@ void main() {
         {'exercise': {'_id': 'e1', 'name': 'Sentadilla'}, 'weight': 75},
       ]);
 
-      expect(find.text('¡Nuevo logro!'), findsOneWidget);
+      // Las tarjetas van dentro de la pantalla de marcas, no en un diálogo (#354)
+      expect(find.text('Nuevo logro'), findsNWidgets(2));
       expect(find.text('50 kg en Sentadilla'), findsOneWidget);
       expect(find.text('75 kg en Sentadilla'), findsOneWidget);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text('¡Nuevo logro!'), findsNothing);
 
       await tester.tap(find.text('Genial'));
       await tester.pumpAndSettle();
 
-      expect(find.text('¡Nuevo logro!'), findsNothing);
+      expect(find.text('50 kg en Sentadilla'), findsNothing);
     });
 
     testWidgets('si no llega a ningún hito nuevo, no sale ningún aviso', (tester) async {
       await finish(tester, achievements: []);
 
-      expect(find.text('¡Nuevo logro!'), findsNothing);
+      expect(find.text('Genial'), findsNothing);
+      expect(find.byType(AlertDialog), findsNothing);
     });
   });
 }

@@ -8,32 +8,36 @@ const setTypes = {
   'DROPSET': 'Dropset',
 };
 
-// Una serie que el usuario ha apuntado durante el entrenamiento: repeticiones, peso en kg y tipo.
-// Sin elegir tipo es una serie normal
+// Una serie que el usuario ha apuntado durante el entrenamiento: repeticiones, peso en kg, tipo y RPE.
+// Sin elegir tipo es una serie normal. El RPE (esfuerzo, de 1 a 10) es opcional: sin apuntarlo es null
 class ActiveSet {
   final int reps;
   final double weight;
   final String type;
+  final int? rpe;
 
-  ActiveSet({required this.reps, required this.weight, this.type = 'NORMAL'});
+  ActiveSet({required this.reps, required this.weight, this.type = 'NORMAL', this.rpe});
 }
 
 // Una fila de la tabla de series tal como se ve: lo escrito, el tipo y la serie si tiene el tick
-typedef TableRowData = ({String weight, String reps, String type, ActiveSet? saved});
+typedef TableRowData = ({String weight, String reps, String type, int? rpe, ActiveSet? saved});
 
 // Un ejercicio del entrenamiento en curso, con las series que se van apuntando
 class ActiveExercise {
   final Exercise exercise;
   // Lo que la rutina tenía previsto. Es null si el ejercicio se añadió sobre la marcha
-  final int? plannedSets;
+  // Se puede cambiar al empezar si Marta acepta el ajuste de la readiness
+  int? plannedSets;
   final int? plannedReps;
   // Número de la superserie, si la rutina lo une con otros
   final int? supersetGroup;
+  // Altura opcional a la que se deja la máquina (0 a 500, admite medios puntos como 7.5)
+  double? height;
   final List<ActiveSet> sets = [];
   // La tabla tal como estaba al minimizar, con las filas sin tick. No se guarda en el móvil
   List<TableRowData>? tableRows;
 
-  ActiveExercise({required this.exercise, this.plannedSets, this.plannedReps, this.supersetGroup});
+  ActiveExercise({required this.exercise, this.plannedSets, this.plannedReps, this.supersetGroup, this.height});
 
   // Series que cuentan como previstas: las de la rutina o, si se añadió sobre la marcha, las que lleve
   int get targetSets => plannedSets ?? sets.length;
@@ -81,6 +85,28 @@ class TrainingProgress {
 
   // Los que faltan por hacer, en orden (el que toca ahora también cuenta)
   List<ActiveExercise> get pending => exercises.where((e) => !e.isDone).toList();
+
+  // El próximo ejercicio distinto del que toca ahora: el que elegiría current sin él. En una superserie
+  // sigue otro del grupo mientras quede alguno pendiente; solo si no queda ninguno se sale fuera del grupo.
+  // Es null únicamente cuando no queda ningún otro pendiente
+  ActiveExercise? get next {
+    final now = current;
+    if (now == null) return null;
+
+    // Los demás del entrenamiento, o solo los de la misma superserie. Por identidad: una rutina puede repetir ejercicio
+    List<ActiveExercise> others({int? group}) => [
+          for (final e in exercises)
+            if (!identical(e, now) && (group == null || e.supersetGroup == group)) e,
+        ];
+
+    final group = now.supersetGroup;
+    if (group != null) {
+      final behind = TrainingProgress(others(group: group)).current;
+      if (behind != null) return behind;
+    }
+
+    return TrainingProgress(others()).current;
+  }
 
   int get doneExercises => exercises.length - pending.length;
 

@@ -1,6 +1,5 @@
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../models/session_photo.dart';
@@ -8,6 +7,10 @@ import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
 import '../services/session_photo_picker.dart';
 import '../services/session_photo_service.dart';
+import '../utils/camera_permission.dart';
+
+import 'chrome_card.dart';
+import 'kit/kit.dart';
 
 // Las fotos de un entrenamiento, dentro de su detalle: añadir, elegir quién las ve y borrar
 class SessionPhotos extends StatefulWidget {
@@ -68,6 +71,16 @@ class _SessionPhotosState extends State<SessionPhotos> {
     setState(() => _busy = false);
   }
 
+  // Abre la cámara o la galería. Si no puede (por ejemplo, sin permiso para la cámara), dice por qué
+  Future<PickedPhoto?> _pick({required bool camera}) async {
+    try {
+      return await widget.pick(camera: camera);
+    } on PlatformException catch (e) {
+      if (mounted) setState(() => _error = photoPickError(e));
+      return null;
+    }
+  }
+
   Future<void> _add() async {
     if ((_photos?.length ?? 0) >= maxSessionPhotos) {
       setState(() => _error = 'El máximo son $maxSessionPhotos fotos por entrenamiento');
@@ -80,7 +93,7 @@ class _SessionPhotosState extends State<SessionPhotos> {
     );
     if (choice == null || !mounted) return;
 
-    final picked = await widget.pick(camera: choice.camera);
+    final picked = await _pick(camera: choice.camera);
     if (picked == null || !mounted) return;
 
     final type = sessionPhotoType(picked.name);
@@ -127,7 +140,7 @@ class _SessionPhotosState extends State<SessionPhotos> {
 
     return SizedBox(
       width: 160,
-      child: Card(
+      child: ChromeCard(
         clipBehavior: Clip.antiAlias,
         child: Column(
           children: [
@@ -186,8 +199,7 @@ class _SessionPhotosState extends State<SessionPhotos> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('Fotos', style: TextStyle(fontWeight: FontWeight.bold)),
-        const SizedBox(height: 8),
+        const SectionTitle('Fotos'),
         if (photos != null && photos.isNotEmpty)
           Wrap(spacing: 8, runSpacing: 8, children: [for (final photo in photos) _tile(photo)]),
         if (_error != null)
@@ -196,10 +208,8 @@ class _SessionPhotosState extends State<SessionPhotos> {
             child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
           ),
         if (_busy) const LinearProgressIndicator(),
-        OutlinedButton.icon(
-            onPressed: _busy ? null : _add,
-            icon: const Icon(Icons.add_a_photo_outlined),
-            label: const Text('Añadir foto')),
+        const SizedBox(height: 8),
+        MetalButton(label: 'Añadir foto', icon: Icons.add_a_photo_outlined, onPressed: _busy ? null : _add),
       ],
     );
   }

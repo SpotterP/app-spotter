@@ -9,7 +9,6 @@ import 'package:app_spotter/screens/session_detail_screen.dart';
 import 'package:app_spotter/screens/training_session_screen.dart';
 import 'package:app_spotter/services/training_draft_store.dart';
 import 'package:app_spotter/utils/supersets.dart';
-import 'package:app_spotter/widgets/current_exercise_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -19,6 +18,9 @@ import 'set_helpers.dart';
 
 // Superseries: unir y separar en la rutina, y entrenarlas sin descanso entre los dos ejercicios
 void main() {
+  // En los tests no hay plugin de avisos: se simula uno disponible
+  useAvailableRestAlert();
+
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     TrainingDraftStore.current.value = null;
@@ -95,17 +97,30 @@ void main() {
     });
     await open(tester, auth, const RoutineEditScreen(workoutId: 'w1'));
 
-    await tester.tap(find.text('Superserie con el siguiente'));
-    await tester.pumpAndSettle();
-    expect(find.text('Superserie 1'), findsNWidgets(2));
+    Future<void> tapText(String text) async {
+      await tester.ensureVisible(find.text(text));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(text));
+      await tester.pumpAndSettle();
+    }
+
+    await tapText('Press banca');
+    await tapText('Superserie con Remo con barra');
+    await tapText('Listo');
+    expect(find.byKey(const Key('superset-e1')), findsOneWidget);
+    expect(find.text('4 × 10, superserie'), findsNWidgets(2));
 
     await tester.tap(find.text('Guardar cambios'));
     await tester.pumpAndSettle();
     expect((saved!['exercises'] as List).map((e) => e['supersetGroup']), [1, 1]);
 
-    await tester.tap(find.text('Separar del siguiente'));
+    await tester.pump(const Duration(seconds: 7));
     await tester.pumpAndSettle();
-    expect(find.text('Superserie 1'), findsNothing);
+    await tapText('Press banca');
+    await tapText('Superserie con Remo con barra');
+    await tapText('Listo');
+    expect(find.byKey(const Key('superset-e1')), findsNothing);
+    expect(find.text('4 × 10'), findsNWidgets(2));
   });
 
   testWidgets('al entrenar, el descanso solo salta al acabar el segundo ejercicio', (tester) async {
@@ -115,16 +130,16 @@ void main() {
     ]);
     await open(tester, session((path, method, body) async => {'sessions': <dynamic>[]}), TrainingSessionScreen(workout: workout));
 
-    // Los dos van juntos en una tarjeta de grupo, con la marca una sola vez
-    expect(find.text('Superserie 1'), findsOneWidget);
-    final group = find.byType(SupersetGroupCard);
+    // Se ve con quién va seguido
+    expect(find.text('Seguido de Remo con barra, sin descansar'), findsOneWidget);
 
-    await tickSet(tester, weight: '40', within: group);
-    expect(find.text('Descansando'), findsNothing);
+    await tickSet(tester, weight: '40');
+    expect(find.text('DESCANSA'), findsNothing);
 
-    // Se alternan: ahora toca el segundo, que sale desplegado en el mismo grupo
-    await tickSet(tester, weight: '40', within: group);
-    expect(find.text('Descansando'), findsOneWidget);
+    // Se alternan: ahora toca el segundo, que ya está a la vista
+    expect(viewedExercise(tester), 'REMO CON BARRA');
+    await tickSet(tester, weight: '40');
+    expect(find.text('DESCANSA'), findsOneWidget);
 
     // Se desmonta para que el temporizador no quede encendido al acabar el test
     await tester.pumpWidget(const SizedBox());

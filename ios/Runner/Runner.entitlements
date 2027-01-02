@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Apple Salud: escribir los entrenamientos terminados y leer el sueño y el HRV (HealthKit) -->
+	<key>com.apple.developer.healthkit</key>
+	<true/>
+	<!-- App Group compartido con la extensión SpotterWidgets: estado del widget de la pantalla de inicio -->
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>group.com.example.eaSeminari9Flutter</string>
+	</array>
+</dict>
+</plist>

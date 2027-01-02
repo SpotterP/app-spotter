@@ -25,13 +25,14 @@ typedef ApiUpload = Future<dynamic> Function(
 // Lo mismo que ApiRequest, para descargar un archivo: devuelve sus bytes
 typedef ApiDownload = Future<List<int>> Function(String path, {String? token});
 
-// Lo que devuelve el login: los dos tokens y el usuario
+// Lo que devuelve el login: el token, el usuario y (en móvil) el refresh token.
+// En web el backend manda el refresh token en una cookie HttpOnly y no en el cuerpo JSON.
 class Session {
   final String token;
-  final String refreshToken;
+  final String? refreshToken;
   final User user;
 
-  Session({required this.token, required this.refreshToken, required this.user});
+  Session({required this.token, this.refreshToken, required this.user});
 }
 
 // Llamadas a la API de autenticación
@@ -42,19 +43,19 @@ class AuthService {
 
     return Session(
       token: data['token'],
-      refreshToken: data['refreshToken'],
+      refreshToken: data['refreshToken'] is String ? data['refreshToken'] as String : null,
       user: User.fromJson(data['user']),
     );
   }
 
-  // POST /auth/google. Manda el ID token que da Google y devuelve lo mismo que el login (los dos tokens
-  // y el usuario). Si el token es falso o ha caducado, request() lanza un ApiException (401)
-  static Future<Session> googleLogin(String idToken, {ApiRequest? httpRequest}) async {
-    final data = await (httpRequest ?? request)('/auth/google', method: 'POST', body: {'idToken': idToken});
+  // POST /auth/keycloak. Manda el access token que da Keycloak y devuelve lo mismo que el login
+  // (los dos tokens y el usuario). Si el token es falso o ha caducado, request() lanza un ApiException (401)
+  static Future<Session> keycloakLogin(String accessToken, {ApiRequest? httpRequest}) async {
+    final data = await (httpRequest ?? request)('/auth/keycloak', method: 'POST', body: {'accessToken': accessToken});
 
     return Session(
       token: data['token'],
-      refreshToken: data['refreshToken'],
+      refreshToken: data['refreshToken'] is String ? data['refreshToken'] as String : null,
       user: User.fromJson(data['user']),
     );
   }

@@ -6,8 +6,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/user.dart';
 import '../services/auth_service.dart';
-import '../services/google_sign_in_service.dart';
 import '../services/http_client.dart';
+import '../services/keycloak_sign_in_service.dart';
 
 // Guarda la sesión del usuario (token y datos) y avisa a las pantallas cuando cambia.
 // La sesión se guarda también en el móvil para no tener que hacer login cada vez que se abre la app:
@@ -19,19 +19,19 @@ class AuthProvider extends ChangeNotifier {
     ApiRequest? httpRequest,
     ApiUpload? httpUpload,
     ApiDownload? httpDownload,
-    GoogleIdTokenProvider? googleIdToken,
+    KeycloakTokenProvider? keycloakToken,
   })  : _httpRequest = httpRequest ?? request,
         _httpUpload = httpUpload ?? uploadFile,
         _httpDownload = httpDownload ?? downloadFile,
-        _googleIdToken = googleIdToken ?? requestGoogleIdToken;
+        _keycloakToken = keycloakToken ?? requestKeycloakToken;
 
   final ApiRequest _httpRequest;
   // Cómo se sube un archivo (la foto de perfil)
   final ApiUpload _httpUpload;
   // Cómo se descarga un archivo (los datos del usuario)
   final ApiDownload _httpDownload;
-  // Cómo se pide el ID token a Google (null = el usuario cerró la ventana)
-  final GoogleIdTokenProvider _googleIdToken;
+  // Cómo se pide el access token a Keycloak (null = cerró el navegador o canceló)
+  final KeycloakTokenProvider _keycloakToken;
 
   // Almacenamiento seguro para los tokens
   final _storage = const FlutterSecureStorage();
@@ -107,6 +107,9 @@ class AuthProvider extends ChangeNotifier {
     } on FormatException catch (e) {
       // La API ha contestado sin algún campo del usuario: se avisa con el campo por su nombre
       error = e.message.toString();
+    } catch (_) {
+      // dev ya cubrió este caso con su propio mensaje: se queda el suyo
+      error = 'No se ha podido iniciar sesión';
     }
 
     loading = false;
@@ -114,39 +117,43 @@ class AuthProvider extends ChangeNotifier {
     return false;
   }
 
-  // Entra con Google: pide el ID token a Google, lo manda a POST /auth/google y guarda la sesión
-  // igual que el login. Devuelve true si ha ido bien. Si el usuario cierra la ventana de Google
-  // devuelve false sin error; si la API falla, deja su mensaje y se puede volver a intentar.
-  Future<bool> loginWithGoogle() async {
+  // Entra con Keycloak: pide el access token en el navegador y lo manda a POST /auth/keycloak,
+  // guardando la sesión igual que el login. Devuelve true si ha ido bien. Si el usuario cancela
+  // el acceso devuelve false con su mensaje; si la API falla, deja su mensaje y se puede volver
+  // a intentar.
+  Future<bool> loginWithKeycloak() async {
     loading = true;
     error = null;
     notice = null;
     notifyListeners();
 
     try {
-      final String? idToken;
+      final String? accessToken;
       try {
-        idToken = await _googleIdToken();
+        accessToken = await _keycloakToken();
       } catch (_) {
-        // El móvil o Google han fallado antes de llegar a la API
-        error = 'No se ha podido entrar con Google';
+        // El navegador o Keycloak han fallado antes de llegar a la API
+        error = 'No se ha podido entrar con Keycloak';
         loading = false;
         notifyListeners();
         return false;
       }
 
-      if (idToken == null) {
+      if (accessToken == null) {
+        error = 'Has cancelado el acceso con Keycloak';
         loading = false;
         notifyListeners();
         return false;
       }
 
-      final session = await AuthService.googleLogin(idToken, httpRequest: _httpRequest);
+      final session = await AuthService.keycloakLogin(accessToken, httpRequest: _httpRequest);
       return await _acceptSession(session);
     } on ApiException catch (e) {
       error = e.message;
     } on FormatException catch (e) {
       error = e.message.toString();
+    } catch (_) {
+      error = 'No se ha podido entrar con Keycloak';
     }
 
     loading = false;
@@ -154,7 +161,7 @@ class AuthProvider extends ChangeNotifier {
     return false;
   }
 
-  // Guarda la sesión que ha devuelto la API (login o Google) si la cuenta puede usar la app.
+  // Guarda la sesión que ha devuelto la API (login o Keycloak) si la cuenta puede usar la app.
   // Devuelve true si ha entrado.
   Future<bool> _acceptSession(Session session) async {
     // El login sólo se acepta si la cuenta puede usar la app. Un administrador tiene su
@@ -178,13 +185,18 @@ class AuthProvider extends ChangeNotifier {
       return false;
     }
 
+    _sessionNumber++;
     token = session.token;
     refreshToken = session.refreshToken;
     user = session.user;
 
     final prefs = await SharedPreferences.getInstance();
     await _storage.write(key: 'token', value: session.token);
-    await _storage.write(key: 'refreshToken', value: session.refreshToken);
+    if (session.refreshToken != null) {
+      await _storage.write(key: 'refreshToken', value: session.refreshToken);
+    } else {
+      await _storage.delete(key: 'refreshToken');
+    }
     await prefs.setString('user', jsonEncode(session.user.toJson()));
 
     loading = false;
@@ -398,6 +410,11 @@ class AuthProvider extends ChangeNotifier {
   // caduca el token: todas esperan esta misma renovación en vez de pedir cada una la suya.
   Future<String>? _renewal;
 
+  // Cambia cada vez que se abre o se cierra una sesión (renovar el token no la cambia)
+  int _sessionNumber = 0;
+
+  ApiException _expired() => ApiException('La sesión ha caducado, inicia sesión otra vez', 401);
+
   // Hace una petición a una ruta protegida con el token de la sesión.
   // El access token del backend dura 15 minutos: si la API responde 401, pedimos uno nuevo
   // con el refresh token y repetimos la petición una vez. Si tampoco se puede renovar,
@@ -419,13 +436,30 @@ class AuthProvider extends ChangeNotifier {
 
   // Lo que tienen en común las tres: `send` hace la petición con el token que se le da
   Future<dynamic> _authorized(Future<dynamic> Function(String? token) send) async {
-    // El token con el que sale esta petición, para saber luego si sigue siendo el de la sesión
+    // El token y la sesión con los que sale esta petición, para saber luego si siguen siendo los mismos
     final sentToken = token;
+    final sentSession = _sessionNumber;
 
     try {
       return await send(sentToken);
     } on ApiException catch (e) {
-      if (e.status != 401 || refreshToken == null) rethrow;
+      if (e.status != 401) rethrow;
+
+      // La petición era de una sesión que ya no está (logout, o logout y login con otra cuenta):
+      // ni se cierra la de ahora ni se repite la petición con su token
+      if (sentSession != _sessionNumber) {
+        if (user == null) throw _expired();
+        rethrow;
+      }
+
+      // Sin refresh token (o con uno vacío) no hay nada que canjear: este 401 no se arregla
+      // reintentando, así que se cierra la sesión aquí y la app vuelve al login, en vez de
+      // dejar las pestañas con «Token no válido» (app-spotter#347)
+      final currentRefresh = refreshToken;
+      if (currentRefresh == null || currentRefresh.isEmpty) {
+        if (user != null) await _clearSession();
+        throw _expired();
+      }
 
       // Si el token ya ha cambiado, otra petición lo ha renovado mientras ésta iba de camino:
       // su 401 habla del token viejo, así que basta con reintentar con el que hay ahora.
@@ -485,8 +519,12 @@ class AuthProvider extends ChangeNotifier {
       token = fresh;
       await _storage.write(key: 'token', value: fresh);
       return fresh;
-    } on ApiException {
-      // No se pudo renovar el token (caducado, revocado o sin conexión): damos la sesión por
+    } on ApiException catch (e) {
+      // Sin conexión (estado 0), con el límite de peticiones (429) o con el servidor caído (5xx) el
+      // refresh token puede seguir valiendo: la sesión se queda abierta y se avisa del error
+      if (refreshToken == currentRefreshToken && !const [401, 403, 404, 422].contains(e.status)) rethrow;
+
+      // El backend no acepta el refresh token (caducado o revocado): damos la sesión por
       // perdida y la borramos del móvil una sola vez, aquí, para que no la cierren a la vez
       // todas las peticiones que estaban esperando. No se avisa al servidor porque no tenemos
       // ningún token que vaya a aceptar.
@@ -539,6 +577,7 @@ class AuthProvider extends ChangeNotifier {
 
   // Borra la sesión del móvil y avisa a las pantallas (la app vuelve al login)
   Future<void> _clearSession() async {
+    _sessionNumber++;
     user = null;
     token = null;
     refreshToken = null;

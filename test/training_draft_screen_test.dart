@@ -20,6 +20,9 @@ import 'set_helpers.dart';
 
 // El entrenamiento en curso se guarda en el móvil: sin red no se pierde y se puede continuar
 void main() {
+  // En los tests no hay plugin de avisos: se simula uno disponible
+  useAvailableRestAlert();
+
   late bool offline;
   // true si el servidor contesta con un error (422) en vez de no tener red
   late bool rejected;
@@ -120,8 +123,7 @@ void main() {
     await chooseInSetMenu(tester, 1, 'Al fallo');
     await addSet(tester, '85');
 
-    await tester.tap(find.text('Finalizar'));
-    await tester.pumpAndSettle();
+    await finishSession(tester);
     await tester.tap(find.text('Guardar entreno'));
     await tester.pumpAndSettle();
 
@@ -154,10 +156,7 @@ void main() {
     await open(tester, workout: pecho());
     await addSet(tester, '60');
 
-    await tester.tap(find.text('Descartar entrenamiento'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Descartar'));
-    await tester.pumpAndSettle();
+    await discardSession(tester);
 
     expect(await saved(tester), isNull);
   });
@@ -166,8 +165,7 @@ void main() {
     await open(tester, workout: pecho());
     await addSet(tester, '60');
 
-    await tester.tap(find.text('Finalizar'));
-    await tester.pumpAndSettle();
+    await finishSession(tester);
     await tester.tap(find.text('Guardar entreno'));
     await tester.pumpAndSettle();
 
@@ -179,8 +177,7 @@ void main() {
     await addSet(tester, '60');
     rejected = true;
 
-    await tester.tap(find.text('Finalizar'));
-    await tester.pumpAndSettle();
+    await finishSession(tester);
     await tester.tap(find.text('Guardar entreno'));
     await tester.pumpAndSettle();
 
@@ -192,8 +189,7 @@ void main() {
     await addSet(tester, '60');
     offline = true;
 
-    await tester.tap(find.text('Finalizar'));
-    await tester.pumpAndSettle();
+    await finishSession(tester);
     await tester.tap(find.text('Guardar entreno'));
     await tester.pumpAndSettle();
 
@@ -210,8 +206,7 @@ void main() {
     await addSet(tester, '60');
     rejected = true;
 
-    await tester.tap(find.text('Finalizar'));
-    await tester.pumpAndSettle();
+    await finishSession(tester);
     await tester.tap(find.text('Guardar entreno'));
     await tester.pumpAndSettle();
 

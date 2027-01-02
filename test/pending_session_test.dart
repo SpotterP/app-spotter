@@ -123,6 +123,20 @@ void main() {
       expect(await PendingSessionStore.list('u1'), isEmpty);
     });
 
+    test('el RPE de las series se guarda en el móvil y se sube; sin RPE no se manda el campo', () async {
+      final entreno = pending();
+      entreno.exercises.single.sets.add(ActiveSet(reps: 8, weight: 65, rpe: 8));
+      await PendingSessionStore.add(entreno);
+
+      expect((await PendingSessionStore.list('u1')).single.exercises.single.sets.map((s) => s.rpe), [null, 8]);
+
+      await PendingSessionSync.syncAll(session());
+
+      final sets = posted.single['exercises'][0]['sets'] as List;
+      expect(sets[0].containsKey('rpe'), isFalse);
+      expect(sets[1]['rpe'], 8);
+    });
+
     test('si ya estaba en el servidor no se sube otra vez', () async {
       await PendingSessionStore.add(pending());
       onServer = ['2026-12-05T17:00:00.000Z'];

@@ -4,6 +4,7 @@ import 'package:app_spotter/providers/auth_provider.dart';
 import 'package:app_spotter/screens/profile_edit_screen.dart';
 import 'package:app_spotter/services/friend_service.dart';
 import 'package:app_spotter/services/http_client.dart';
+import 'package:app_spotter/widgets/access_field.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -42,7 +43,7 @@ void main() {
     addTearDown(tester.view.reset);
 
     await tester.pumpWidget(ChangeNotifierProvider<AuthProvider>.value(value: auth, child: const MaterialApp(home: ProfileEditScreen())));
-    await tester.enterText(find.widgetWithText(TextFormField, 'Nombre de usuario'), username);
+    await tester.enterText(find.descendant(of: find.widgetWithText(AccessField, 'Nombre de usuario'), matching: find.byType(TextFormField)), username);
     await tester.tap(find.text('Guardar'));
     await tester.pumpAndSettle();
   }
@@ -80,6 +81,6 @@ void main() {
     await save(tester, session(), 'ana');
 
     expect(find.text('Ese nombre de usuario ya está cogido'), findsOneWidget);
-    expect(find.text('Editar perfil'), findsOneWidget);
+    expect(find.text('EDITAR PERFIL'), findsOneWidget);
   });
 }

@@ -1,404 +1,241 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
-import '../models/progress.dart';
 import '../models/training.dart';
-import '../theme/app_colors.dart';
-import 'numeric_keypad.dart';
+import '../theme/app_palette.dart';
+import '../utils/equipment.dart';
+import '../utils/weight_load.dart';
+import 'kit/kit.dart';
+import 'kit/pressable.dart';
+import 'session/set_rows.dart';
 
-// Las letras que salen en la casilla de la serie según su tipo. Una serie normal enseña su número
-const _typeLetters = {'WARMUP': 'C', 'FAILURE': 'F', 'DROPSET': 'D'};
+// Las letras que salen en vez del número según el tipo de la serie
+const setTypeLetters = {'WARMUP': 'C', 'FAILURE': 'F', 'DROPSET': 'D'};
 
-// Anchos de las columnas. "Anterior" se queda con el sitio que sobra
-const _setWidth = 40.0;
-const _kgWidth = 62.0;
-const _repsWidth = 52.0;
-const _tickWidth = 48.0;
-
-// Una fila de la tabla: lo escrito en sus casillas, el tipo y, si tiene el tick, la serie hecha
-class _SetRow {
-  final TextEditingController weight;
-  final TextEditingController reps;
-  String type;
-  ActiveSet? saved;
-
-  _SetRow({this.saved})
-      : weight = TextEditingController(text: saved == null ? '' : formatWeight(saved.weight)),
-        reps = TextEditingController(text: saved?.reps.toString() ?? ''),
-        type = saved?.type ?? 'NORMAL';
-
-  _SetRow.from(TableRowData data)
-      : weight = TextEditingController(text: data.weight),
-        reps = TextEditingController(text: data.reps),
-        type = data.type,
-        saved = data.saved;
-
-  TableRowData get data => (weight: weight.text, reps: reps.text, type: type, saved: saved);
-
-  void dispose() {
-    weight.dispose();
-    reps.dispose();
-  }
-}
-
-// Las series de un ejercicio como en una tabla: Serie, Anterior, Kg, Reps y el tick.
-// Solo cuentan (y se guardan) las filas con el tick: son las que quedan en exercise.sets.
-// Una casilla vacía enseña en gris lo que se apuntará si se marca la fila sin escribir nada.
-class SetTable extends StatefulWidget {
-  final ActiveExercise exercise;
-  // Las series de la última vez, para la columna "Anterior". Es null si no hay
-  final List<SessionSet>? lastSets;
-  // Se llama al marcar una serie como hecha
-  final VoidCallback onSetDone;
-  // Se llama cuando cambia lo apuntado sin marcar ninguna nueva (desmarcar, corregir, quitar)
-  final VoidCallback onChanged;
-  // Si la pantalla padre aloja el teclado numérico, recibe aquí la casilla activa (null para ocultarlo)
-  final ValueChanged<NumericKeypadTarget?>? onKeypadTarget;
-
+// Las series de un ejercicio: lo de hoy, lo de la última vez y el círculo para marcarla.
+// La que toca va en acero con su marca de oro y las hechas en cromo. Deslizando a la izquierda se borran
+class SetTable extends StatelessWidget {
   const SetTable({
     super.key,
-    required this.exercise,
-    required this.lastSets,
-    required this.onSetDone,
-    required this.onChanged,
-    this.onKeypadTarget,
+    required this.rows,
+    required this.current,
+    required this.onOpen,
+    required this.onToggle,
+    required this.onDelete,
+    required this.onAdd,
+    this.peek = false,
   });
 
-  @override
-  State<SetTable> createState() => _SetTableState();
-}
+  // La clave de cada fila: sirve también para llevar la vista hasta ella
+  static GlobalKey rowKey(SetRow row) => GlobalObjectKey(row);
 
-class _SetTableState extends State<SetTable> with AutomaticKeepAliveClientMixin {
-  late final List<_SetRow> _rows;
-  String? _error;
-  NumericKeypadTarget? _inlineKeypad;
-
-  // Así lo escrito en filas sin marcar no se pierde al desplazar la lista
-  @override
-  bool get wantKeepAlive => true;
-
-  @override
-  void initState() {
-    super.initState();
-    // Al volver a un entreno minimizado, la tabla sale como se dejó
-    final kept = widget.exercise.tableRows;
-    if (kept != null) {
-      _rows = [for (final data in kept) _SetRow.from(data)];
-      return;
-    }
-    // Primero las ya hechas (al continuar un borrador) y después filas vacías hasta las previstas
-    _rows = [for (final set in widget.exercise.sets) _SetRow(saved: set)];
-    final planned = widget.exercise.plannedSets ?? 1;
-    while (_rows.length < planned) {
-      _rows.add(_SetRow());
-    }
-  }
-
-  @override
-  void dispose() {
-    widget.exercise.tableRows = [for (final row in _rows) row.data];
-    for (final row in _rows) {
-      row.dispose();
-    }
-    super.dispose();
-  }
-
-  SessionSet? _previous(int i) {
-    final last = widget.lastSets;
-    return last != null && i < last.length ? last[i] : null;
-  }
-
-  double? _parseWeight(String text) {
-    final weight = double.tryParse(text.trim().replaceAll(',', '.'));
-    return weight == null || weight < 0 ? null : weight;
-  }
-
-  int? _parseReps(String text) {
-    final reps = int.tryParse(text.trim());
-    return reps == null || reps < 1 ? null : reps;
-  }
-
-  // El peso en gris de una fila: el de la última vez o, si no hay, el de la fila de arriba
-  double? _weightHint(int i) {
-    final saved = _rows[i].saved;
-    if (saved != null) return saved.weight;
-    final previous = _previous(i);
-    if (previous != null) return previous.weight.toDouble();
-    if (i == 0) return null;
-    return _parseWeight(_rows[i - 1].weight.text) ?? _weightHint(i - 1);
-  }
-
-  // Las repeticiones en gris: las de la última vez, las previstas o las de la fila de arriba
-  int? _repsHint(int i) {
-    final saved = _rows[i].saved;
-    if (saved != null) return saved.reps;
-    final hint = _previous(i)?.reps ?? widget.exercise.plannedReps;
-    if (hint != null) return hint;
-    if (i == 0) return null;
-    return _parseReps(_rows[i - 1].reps.text) ?? _repsHint(i - 1);
-  }
-
-  // La serie que sale de una fila. Es null si falta un dato o no vale
-  ActiveSet? _read(int i) {
-    final row = _rows[i];
-    final weight = row.weight.text.trim().isEmpty ? _weightHint(i) : _parseWeight(row.weight.text);
-    final reps = row.reps.text.trim().isEmpty ? _repsHint(i) : _parseReps(row.reps.text);
-    if (weight == null || reps == null) return null;
-    return ActiveSet(reps: reps, weight: weight, type: row.type);
-  }
-
-  // Deja en el ejercicio las filas marcadas, en el orden de la tabla
-  void _sync() {
-    widget.exercise.sets
-      ..clear()
-      ..addAll([for (final row in _rows) if (row.saved != null) row.saved!]);
-  }
-
-  // Marca o desmarca una serie
-  void _toggle(int i) {
-    final row = _rows[i];
-
-    if (row.saved != null) {
-      setState(() {
-        row.saved = null;
-        _error = null;
-        _sync();
-      });
-      widget.onChanged();
-      return;
-    }
-
-    final set = _read(i);
-    if (set == null) {
-      setState(() => _error = 'Escribe las repeticiones (1 o más) y el peso en kg (0 o más)');
-      return;
-    }
-
-    setState(() {
-      row.saved = set;
-      // Si se ha usado lo que salía en gris, queda escrito en la casilla
-      row.weight.text = formatWeight(set.weight);
-      row.reps.text = set.reps.toString();
-      _error = null;
-      _sync();
-    });
-    widget.onSetDone();
-  }
-
-  // Al escribir en una fila ya marcada se corrige la serie. Si lo escrito no vale, se queda la anterior
-  void _onTyped(int i) {
-    final row = _rows[i];
-    final changed = row.saved == null ? null : _read(i);
-
-    setState(() {
-      _error = null;
-      if (changed != null) {
-        row.saved = changed;
-        _sync();
-      }
-    });
-    if (changed != null) widget.onChanged();
-  }
-
-  // El menú de la casilla de la serie: elegir su tipo o quitarla
-  Future<void> _openSetMenu(int i) async {
-    final row = _rows[i];
-
-    final choice = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      builder: (sheetContext) => SafeArea(
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final type in setTypes.entries)
-                ListTile(
-                  leading: Text(_typeLetters[type.key] ?? '1', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                  title: Text(type.value),
-                  trailing: row.type == type.key ? const Icon(Icons.check) : null,
-                  onTap: () => Navigator.of(sheetContext).pop(type.key),
-                ),
-              ListTile(
-                leading: const Icon(Icons.delete_outline),
-                title: const Text('Quitar serie'),
-                onTap: () => Navigator.of(sheetContext).pop('REMOVE'),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-
-    if (choice == null || !mounted) return;
-
-    setState(() {
-      if (choice == 'REMOVE') {
-        _rows.remove(row);
-        // Se liberan cuando la fila ya no está en pantalla
-        WidgetsBinding.instance.addPostFrameCallback((_) => row.dispose());
-      } else {
-        row.type = choice;
-        final saved = row.saved;
-        if (saved != null) row.saved = ActiveSet(reps: saved.reps, weight: saved.weight, type: choice);
-      }
-      _error = null;
-      _sync();
-    });
-    widget.onChanged();
-  }
-
-  void _selectField(int rowIndex, {required bool isKg}) {
-    if (rowIndex < 0 || rowIndex >= _rows.length) {
-      _setKeypad(null);
-      return;
-    }
-    final row = _rows[rowIndex];
-    final target = NumericKeypadTarget(
-      controller: isKg ? row.weight : row.reps,
-      decimal: isKg,
-      label: isKg
-          ? 'Kg de la serie ${rowIndex + 1} · «Siguiente» pasa a reps'
-          : 'Reps de la serie ${rowIndex + 1} · «Siguiente» pasa a la siguiente',
-      onChanged: () => _onTyped(rowIndex),
-      onNext: () {
-        if (isKg) {
-          _selectField(rowIndex, isKg: false);
-        } else if (rowIndex + 1 < _rows.length) {
-          _selectField(rowIndex + 1, isKg: true);
-        } else {
-          _setKeypad(null);
-        }
-      },
-    );
-    _setKeypad(target);
-  }
-
-  void _setKeypad(NumericKeypadTarget? target) {
-    if (widget.onKeypadTarget != null) {
-      widget.onKeypadTarget!(target);
-    } else {
-      setState(() => _inlineKeypad = target);
-    }
-  }
+  final SetRows rows;
+  // La fila que toca. Es null si la que toca es de otro ejercicio
+  final int? current;
+  final ValueChanged<int> onOpen;
+  final ValueChanged<int> onToggle;
+  final ValueChanged<int> onDelete;
+  final VoidCallback onAdd;
+  // La fila que toca se asoma una vez para enseñar que se desliza
+  final bool peek;
 
   @override
   Widget build(BuildContext context) {
-    super.build(context);
-    final scheme = Theme.of(context).colorScheme;
-    final header = TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: scheme.onSurfaceVariant);
+    final p = context.palette;
+    final muted = TextStyle(fontSize: 13, color: p.inkMuted);
+    final hasPrevious = [for (var i = 0; i < rows.rows.length; i++) rows.previous(i)].any((set) => set != null);
 
     // El calentamiento no cuenta para el número de las series
     var number = 0;
     final labels = <String>[];
-    for (final row in _rows) {
+    for (final row in rows.rows) {
       if (row.type != 'WARMUP') number++;
-      labels.add(_typeLetters[row.type] ?? '$number');
+      labels.add(setTypeLetters[row.type] ?? '$number');
     }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            SizedBox(width: _setWidth, child: Text('SERIE', textAlign: TextAlign.center, style: header)),
-            Expanded(child: Text('ANTERIOR', textAlign: TextAlign.center, style: header)),
-            SizedBox(width: _kgWidth, child: Text('KG', textAlign: TextAlign.center, style: header)),
-            SizedBox(width: _repsWidth, child: Text('REPS', textAlign: TextAlign.center, style: header)),
-            SizedBox(width: _tickWidth, child: Icon(Icons.check, size: 16, color: scheme.onSurfaceVariant)),
-          ],
-        ),
-        for (var i = 0; i < _rows.length; i++) _buildRow(context, i, labels[i]),
-        if (_error != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(_error!, style: TextStyle(color: scheme.error)),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(40, 0, 48, 2),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text('Hoy', style: muted),
+              if (hasPrevious) Flexible(child: Text('La última vez', textAlign: TextAlign.end, style: muted)),
+            ],
           ),
-        const SizedBox(height: 8),
-        FilledButton.tonalIcon(
-          onPressed: () => setState(() => _rows.add(_SetRow())),
-          icon: const Icon(Icons.add),
-          label: const Text('Agregar serie'),
         ),
-        if (_inlineKeypad != null) ...[
-          const SizedBox(height: 8),
-          NumericKeypad(target: _inlineKeypad!, onHide: () => setState(() => _inlineKeypad = null)),
-        ],
+        for (final (i, row) in rows.rows.indexed)
+          SwipeToDelete(
+            key: rowKey(row),
+            peek: peek && i == current,
+            // Por la fila y no por su número: al borrar tarda un momento y puede haber cambiado
+            onDelete: () => onDelete(rows.rows.indexOf(row)),
+            child: _row(context, i, labels[i]),
+          ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Padding(
+            padding: const EdgeInsets.only(left: 26),
+            child: Pressable(
+              onTap: onAdd,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 44),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.add, size: 20, color: p.accentText),
+                      const SizedBox(width: 8),
+                      Flexible(child: Text('Añadir serie', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: p.accentText))),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
       ],
     );
   }
 
-  Widget _buildRow(BuildContext context, int i, String label) {
-    final row = _rows[i];
-    final done = row.saved != null;
-    final scheme = Theme.of(context).colorScheme;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final success = dark ? AppColors.darkSuccess : AppColors.lightSuccess;
-    final previous = _previous(i);
-    final weightHint = _weightHint(i);
+  Widget _row(BuildContext context, int i, String label) {
+    final p = context.palette;
+    final row = rows.rows[i];
+    final gold = i == current;
+    final equipment = equipmentOf(rows.exercise.exercise);
+    final time = timeUnitOf(rows.exercise.exercise);
+    final weight = rows.weight(i);
+    final reps = rows.reps(i);
+    final previous = rows.previous(i);
+    final ink = row.done || gold ? p.ink : p.inkMuted;
+    // Debajo del nombre del tipo no hace falta el esfuerzo: se ve al abrir la serie
+    final detail = row.type != 'NORMAL' ? setTypes[row.type]! : (row.rpe == null ? null : 'Esfuerzo ${row.rpe}');
+    final reduce = reducedMotion(context);
 
-    return Container(
-      key: ObjectKey(row),
-      // La fila hecha se tiñe del color de "conseguido"
-      color: done ? success.withValues(alpha: 0.18) : null,
-      padding: const EdgeInsets.symmetric(vertical: 3),
+    return AnimatedContainer(
+      duration: reduce ? Duration.zero : const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+      decoration: gold ? metalDecoration(context, Metal.steel, radius: 99) : BoxDecoration(borderRadius: BorderRadius.circular(99)),
+      padding: const EdgeInsets.only(left: 10, right: 2),
       child: Row(
         children: [
-          SizedBox(
-            width: _setWidth,
-            child: IconButton(
-              tooltip: 'Opciones de la serie',
-              padding: EdgeInsets.zero,
-              onPressed: () => _openSetMenu(i),
-              icon: Text(label, style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: row.type == 'NORMAL' ? scheme.onSurface : scheme.primary)),
-            ),
-          ),
           Expanded(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                previous == null ? '-' : '${formatWeight(previous.weight)}kg x ${previous.reps}',
-                style: TextStyle(color: scheme.onSurfaceVariant),
+            child: Tooltip(
+              message: 'Opciones de la serie',
+              excludeFromSemantics: true,
+              child: Pressable(
+                onTap: () => onOpen(i),
+                semanticLabel: 'Serie ${i + 1}: ${setSummary(equipment, time, weight, reps)}${row.done ? ', hecha' : ''}. Opciones de la serie',
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 46),
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: 26,
+                        child: Text(label, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: gold ? p.ink : p.inkMuted)),
+                      ),
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          child: Wrap(
+                            spacing: 7,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text(
+                                setSummary(equipment, time, weight, reps),
+                                key: const ValueKey('set-row'),
+                                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: ink),
+                              ),
+                              if (detail != null) Text(detail, style: TextStyle(fontSize: 13, color: p.inkMuted)),
+                            ],
+                          ),
+                        ),
+                      ),
+                      if (previous != null)
+                        Text(
+                          time != null || previous.weight == 0 ? '${previous.reps}' : '${kilos(previous.weight)} × ${previous.reps}',
+                          textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.15),
+                          style: TextStyle(fontSize: 14, color: p.inkMuted),
+                        ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
-          _buildField(const ValueKey('kg'), row.weight, _kgWidth, weightHint == null ? '-' : formatWeight(weightHint), true, () => _onTyped(i), () => _selectField(i, isKg: true)),
-          _buildField(const ValueKey('reps'), row.reps, _repsWidth, _repsHint(i)?.toString() ?? '-', false, () => _onTyped(i), () => _selectField(i, isKg: false)),
-          SizedBox(
-            width: _tickWidth,
-            child: IconButton.filled(
-              tooltip: done ? 'Desmarcar serie' : 'Serie hecha',
-              visualDensity: VisualDensity.compact,
-              onPressed: () => _toggle(i),
-              icon: const Icon(Icons.check, size: 20),
-              style: IconButton.styleFrom(
-                backgroundColor: done ? success : scheme.surfaceContainerHighest,
-                foregroundColor: done ? scheme.surface : scheme.onSurfaceVariant,
-              ),
-            ),
-          ),
+          _SetTick(done: row.done, current: gold, onPressed: () => onToggle(i)),
         ],
       ),
     );
   }
+}
 
-  Widget _buildField(Key key, TextEditingController controller, double width, String hint, bool decimal, VoidCallback onChanged, VoidCallback onTap) {
-    return SizedBox(
-      width: width,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 3),
-        child: TextField(
-          key: key,
-          controller: controller,
-          textAlign: TextAlign.center,
-          keyboardType: TextInputType.none,
-          onTap: onTap,
-          onChanged: (_) => onChanged(),
-          decoration: InputDecoration(
-            hintText: hint,
-            isDense: true,
-            filled: true,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide.none),
+// El círculo de la serie: hueco si falta, de oro si toca y de cromo con su marca si está hecha.
+// Al marcar o desmarcar da un salto corto; con "reducir movimiento" cambia sin más
+class _SetTick extends StatefulWidget {
+  const _SetTick({required this.done, required this.current, required this.onPressed});
+
+  final bool done;
+  final bool current;
+  final VoidCallback onPressed;
+
+  @override
+  State<_SetTick> createState() => _SetTickState();
+}
+
+class _SetTickState extends State<_SetTick> with SingleTickerProviderStateMixin {
+  late final AnimationController _pop = AnimationController(vsync: this, duration: const Duration(milliseconds: 320));
+
+  @override
+  void didUpdateWidget(covariant _SetTick oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.done != oldWidget.done && !reducedMotion(context)) _pop.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _pop.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final label = widget.done ? 'Desmarcar serie' : 'Serie hecha';
+    final shape = BorderRadius.circular(99);
+    final decoration = widget.done
+        ? metalDecoration(context, Metal.chrome, borderRadius: shape)
+        : widget.current
+            ? metalDecoration(context, Metal.gold, borderRadius: shape)
+            : BoxDecoration(borderRadius: shape, border: Border.all(color: p.borderStrong, width: 2));
+
+    return Tooltip(
+      message: label,
+      excludeFromSemantics: true,
+      child: Pressable(
+        onTap: widget.onPressed,
+        semanticLabel: label,
+        child: SizedBox.square(
+          dimension: 44,
+          child: Center(
+            child: AnimatedBuilder(
+              animation: _pop,
+              builder: (context, child) {
+                final t = Curves.easeOutBack.transform(_pop.value).clamp(0.0, 1.0);
+                return Transform.scale(scale: 1 + 0.18 * math.sin(math.pi * t), child: child);
+              },
+              child: AnimatedContainer(
+                duration: reducedMotion(context) ? Duration.zero : const Duration(milliseconds: 220),
+                width: 27,
+                height: 27,
+                decoration: decoration,
+                child: widget.done ? Icon(Icons.check_rounded, size: 18, color: onMetal(context, Metal.chrome)) : null,
+              ),
+            ),
           ),
         ),
       ),

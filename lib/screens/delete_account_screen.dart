@@ -3,6 +3,10 @@ import 'package:form_builder_validators/form_builder_validators.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
+import '../services/usage_tracker.dart';
+import '../widgets/access_field.dart';
+import '../widgets/chrome_scaffold.dart';
+import '../widgets/kit/kit.dart';
 
 // Pantalla para borrar la cuenta (DELETE /users/me). Pide la contraseña y luego una confirmación más,
 // para no borrarla sin querer. Si va bien, el servidor cierra todas las sesiones y la app vuelve al login con un aviso.
@@ -24,6 +28,12 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
 
   // Cualquier otro error de la API (sin conexión, único administrador...)
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    UsageTracker.instance.screen('Borrar mi cuenta');
+  }
 
   @override
   void dispose() {
@@ -88,43 +98,34 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Borrar mi cuenta')),
+    return ChromeScaffold(
+      appBar: AppBar(title: FittedBox(fit: BoxFit.scaleDown, child: Text('BORRAR MI CUENTA', semanticsLabel: 'Borrar mi cuenta', style: displayStyle(context, size: 24)))),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(20),
           child: Form(
             key: _formKey,
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text('Se borrarán tu cuenta y tus datos y se cerrarán todas tus sesiones. No se puede deshacer.'),
-                const SizedBox(height: 16),
-                TextFormField(
+                const Text('Se borrarán tu cuenta y tus datos y se cerrarán todas tus sesiones. No se puede deshacer.',
+                    style: TextStyle(fontSize: 16, height: 1.4)),
+                const SizedBox(height: 20),
+                AccessField(
+                  label: 'Tu contraseña',
                   controller: _passwordController,
                   obscureText: true,
                   // errorText enseña el motivo si la API dice que la contraseña no es correcta
-                  decoration: InputDecoration(labelText: 'Tu contraseña', border: const OutlineInputBorder(), errorText: _passwordError),
+                  errorText: _passwordError,
                   onChanged: (_) {
                     if (_passwordError != null) setState(() => _passwordError = null);
                   },
                   validator: FormBuilderValidators.required(errorText: 'Escribe tu contraseña'),
                 ),
-                if (_error != null) ...[
-                  const SizedBox(height: 16),
-                  Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error), textAlign: TextAlign.center),
-                ],
+                if (_error != null) ...[const SizedBox(height: 16), FormMessage(_error!)],
                 const SizedBox(height: 24),
-                SizedBox(
-                  width: double.infinity,
-                  height: 48,
-                  child: FilledButton(
-                    style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
-                    onPressed: _deleting ? null : _delete,
-                    child: _deleting
-                        ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                        : const Text('Borrar mi cuenta'),
-                  ),
-                ),
+                // En rojo y sin relleno: nunca es lo que se anima a tocar
+                MetalButton(label: 'Borrar mi cuenta', kind: MetalButtonKind.danger, busy: _deleting, onPressed: _delete),
               ],
             ),
           ),

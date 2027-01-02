@@ -2,7 +2,8 @@ import 'package:app_spotter/providers/auth_provider.dart';
 import 'package:app_spotter/screens/login_screen.dart';
 import 'package:app_spotter/services/http_client.dart';
 import 'package:app_spotter/utils/reset_token.dart';
-import 'package:app_spotter/widgets/google_sign_in_section.dart';
+import 'package:app_spotter/widgets/access_field.dart';
+import 'package:app_spotter/widgets/kit/kit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -121,7 +122,7 @@ void main() {
       await tester.tap(find.text('He olvidado mi contraseña'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Recuperar contraseña'), findsOneWidget);
+      expect(find.text('RECUPERAR CONTRASEÑA'), findsOneWidget);
     });
 
     testWidgets('con un email mal escrito no llama a la API', (tester) async {
@@ -153,7 +154,7 @@ void main() {
 
       await tester.tap(find.text('Ya tengo el código'));
       await tester.pumpAndSettle();
-      expect(find.text('Contraseña nueva'), findsWidgets);
+      expect(find.text('CONTRASEÑA NUEVA'), findsOneWidget);
       expect(find.text('Código del correo'), findsOneWidget);
     });
 
@@ -169,7 +170,7 @@ void main() {
       await tester.enterText(field('Código del correo'), code.isEmpty ? token : code);
       await tester.enterText(field('Contraseña nueva'), next);
       await tester.enterText(field('Repite la contraseña nueva'), repeat ?? next);
-      await tester.tap(find.widgetWithText(FilledButton, 'Cambiar contraseña'));
+      await tester.tap(find.widgetWithText(MetalButton, 'Cambiar contraseña'));
       await tester.pumpAndSettle();
     }
 
@@ -179,7 +180,7 @@ void main() {
 
       await tester.enterText(field('Contraseña nueva'), 'corta');
       await tester.enterText(field('Repite la contraseña nueva'), 'otra');
-      await tester.tap(find.widgetWithText(FilledButton, 'Cambiar contraseña'));
+      await tester.tap(find.widgetWithText(MetalButton, 'Cambiar contraseña'));
       await tester.pumpAndSettle();
 
       expect(find.text('Pega el código del correo'), findsOneWidget);
@@ -216,7 +217,7 @@ void main() {
       expect(called, ['POST /auth/reset-password']);
       // Las pantallas de recuperar ya no están y se ve el login con su aviso
       expect(find.text('Código del correo'), findsNothing);
-      expect(find.widgetWithText(FilledButton, 'Entrar'), findsOneWidget);
+      expect(find.widgetWithText(MetalButton, 'Entrar'), findsOneWidget);
       expect(find.text('Contraseña cambiada. Inicia sesión con la nueva.'), findsOneWidget);
     });
   });

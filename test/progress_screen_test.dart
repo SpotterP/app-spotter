@@ -53,11 +53,14 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text('No se ha podido cargar'), findsNothing);
-    expect(find.text('Últimos entrenos'), findsOneWidget);
+    expect(find.text('Tu progreso'), findsOneWidget);
+    expect(find.text('Todavía sin entrenos'), findsOneWidget);
   });
 
   testWidgets('sin entrenamientos sale "Todavía no has entrenado" y Empezar entreno abre uno vacío', (tester) async {
     await open(tester);
+    await tester.tap(find.text('Historial'));
+    await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text('Todavía no has entrenado'), findsOneWidget);
     expect(find.text('Cuando termines un entreno, aparecerá aquí.'), findsOneWidget);

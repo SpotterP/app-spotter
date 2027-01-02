@@ -35,3 +35,58 @@ jobs:
       - run: flutter analyze --no-fatal-infos
       # Si un test falla, el job falla y el pull request se queda en rojo.
       - run: flutter test
+
+  # Prueba el recorrido de Marta con el backend de verdad
+  e2e:
+    name: End-to-end tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Los binarios de MongoDB en memoria se guardan en la caché del job
+    # para no descargarlos en cada ejecución.
+    env:
+      MONGOMS_DOWNLOAD_DIR: ${{ github.workspace }}/.cache/mongodb-binaries
+    steps:
+      - uses: actions/checkout@v7
+
+      # El backend, en la carpeta backend
+      - uses: actions/checkout@v7
+        with:
+          repository: SpotterP/backend-spotter
+          ref: dev
+          path: backend
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - run: npm ci
+        working-directory: backend
+
+      # La clave depende del sistema y del package-lock del backend, que es
+      # lo que decide la versión de mongodb-memory-server y su binario.
+      - uses: actions/cache@v4
+        with:
+          path: .cache/mongodb-binaries
+          key: ${{ runner.os }}-mongodb-binaries-${{ hashFiles('backend/package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-mongodb-binaries-
+
+      - run: flutter pub get
+
+      # Arranca el backend y espera a que responda (hasta 180 segundos)
+      - run: |
+          node e2e/backend.js 2>&1 | tee "$RUNNER_TEMP/backend.log" &
+          if ! curl --retry 179 --retry-delay 1 --retry-connrefused --silent --fail http://localhost:1338/ping; then
+            echo "El backend no ha respondido en 180 segundos. Log del backend:"
+            cat "$RUNNER_TEMP/backend.log"
+            exit 1
+          fi
+        env:
+          BACKEND_DIR: backend
+
+      - run: flutter test test/app_flow_test.dart --dart-define=E2E=true --dart-define=API_URL=http://localhost:1338

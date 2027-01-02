@@ -9,8 +9,13 @@ import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
 import '../services/progress_photo_picker.dart';
 import '../services/progress_photo_service.dart';
+import '../services/usage_tracker.dart';
+import '../theme/app_palette.dart';
 import '../widgets/state_view.dart';
 import 'progress_photo_compare_screen.dart';
+import '../widgets/kit/kit.dart';
+import '../widgets/kit/pressable.dart';
+import '../widgets/chrome_scaffold.dart';
 
 // "Fotos de progreso": mis fotos con su fecha (la más reciente primero), subir una de la galería y borrarla
 class ProgressPhotosScreen extends StatefulWidget {
@@ -38,6 +43,7 @@ class _ProgressPhotosScreenState extends State<ProgressPhotosScreen> {
   @override
   void initState() {
     super.initState();
+    UsageTracker.instance.screen('Fotos de progreso');
     _load();
   }
 
@@ -55,7 +61,7 @@ class _ProgressPhotosScreenState extends State<ProgressPhotosScreen> {
   }
 
   void _say(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    showNotice(context, message, icon: Icons.error_outline_rounded, bottom: 96);
   }
 
   // Elige una foto de la galería y la sube. Si no vale, se enseña el motivo que da el servicio
@@ -101,6 +107,7 @@ class _ProgressPhotosScreenState extends State<ProgressPhotosScreen> {
     if (chosen.length != 2) return;
     chosen.sort((a, b) => a.date.compareTo(b.date));
 
+    UsageTracker.instance.screen('Comparar fotos');
     Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => ProgressPhotoCompareScreen(
         older: chosen[0],
@@ -143,50 +150,53 @@ class _ProgressPhotosScreenState extends State<ProgressPhotosScreen> {
 
     final selected = _selected.contains(photo.id);
 
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      shape: selected
-          ? RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-              side: BorderSide(color: Theme.of(context).colorScheme.primary, width: 3),
-            )
-          : null,
-      child: InkWell(
-        onTap: _comparing ? () => _toggleSelected(photo) : null,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SizedBox(
-              height: 240,
-              child: FutureBuilder<List<int>>(
-                future: image,
-                builder: (context, snapshot) {
-                  if (snapshot.hasError) {
-                    return const Center(child: Icon(Icons.broken_image_outlined));
-                  }
-                  if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+    final shape = BorderRadius.circular(18);
+    final picture = ClipRRect(
+      borderRadius: shape,
+      child: SizedBox(
+        height: 240,
+        child: FutureBuilder<List<int>>(
+          future: image,
+          builder: (context, snapshot) {
+            if (snapshot.hasError) return const Center(child: Icon(Icons.broken_image_outlined));
+            if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
 
-                  return Image.memory(
-                    Uint8List.fromList(snapshot.data!),
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.broken_image_outlined)),
-                  );
-                },
-              ),
-            ),
-            ListTile(
-              title: Text(formatDate(photo.date)),
-              trailing: _comparing
-                  ? Icon(selected ? Icons.check_circle : Icons.circle_outlined)
-                  : IconButton(
-                      icon: const Icon(Icons.delete_outline),
-                      tooltip: 'Borrar foto',
-                      onPressed: () => _delete(photo),
-                    ),
-            ),
-          ],
+            return Image.memory(
+              Uint8List.fromList(snapshot.data!),
+              fit: BoxFit.cover,
+              width: double.infinity,
+              errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.broken_image_outlined)),
+            );
+          },
         ),
       ),
+    );
+    final card = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // La foto elegida para comparar se marca con un marco del color de acento
+        DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(borderRadius: shape, border: selected ? Border.all(color: context.palette.accent, width: 3) : null),
+          child: picture,
+        ),
+        KitRow(
+          title: formatDate(photo.date),
+          trailing: _comparing
+              ? Icon(selected ? Icons.check_circle : Icons.circle_outlined)
+              : IconButton(
+                  icon: const Icon(Icons.delete_outline),
+                  tooltip: 'Borrar foto',
+                  onPressed: () => _delete(photo),
+                ),
+          last: true,
+        ),
+      ],
+    );
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: _comparing ? Pressable(onTap: () => _toggleSelected(photo), selected: selected, borderRadius: shape, child: card) : card,
     );
   }
 
@@ -203,9 +213,9 @@ class _ProgressPhotosScreenState extends State<ProgressPhotosScreen> {
     }
     if (photos == null) return const Center(child: StateView.loading());
     if (photos.isEmpty) {
-      return Center(
+      return const Center(
         child: Padding(
-          padding: const EdgeInsets.all(24),
+          padding: EdgeInsets.all(24),
           child: StateView.empty(
             title: 'Todavía no tienes fotos',
             message: '¡Sube la primera para ver cómo cambias!',
@@ -222,7 +232,7 @@ class _ProgressPhotosScreenState extends State<ProgressPhotosScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return ChromeScaffold(
       appBar: AppBar(
         title: Text(_comparing ? 'Elige dos fotos' : 'Fotos de progreso'),
         leading: _comparing ? IconButton(icon: const Icon(Icons.close), tooltip: 'Cancelar', onPressed: _toggleComparing) : null,
@@ -234,12 +244,13 @@ class _ProgressPhotosScreenState extends State<ProgressPhotosScreen> {
         ],
       ),
       body: _buildBody(),
-      floatingActionButton: _comparing
+      bottomNavigationBar: _comparing
           ? null
-          : FloatingActionButton.extended(
-              onPressed: _busy ? null : _add,
-              icon: const Icon(Icons.add_a_photo),
-              label: const Text('Subir foto'),
+          : SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                child: MetalButton(label: 'Subir foto', kind: MetalButtonKind.gold, icon: Icons.add_a_photo_outlined, busy: _busy, onPressed: _add),
+              ),
             ),
     );
   }

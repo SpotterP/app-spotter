@@ -10,6 +10,7 @@ import 'package:app_spotter/services/meal_photo_picker.dart';
 import 'package:app_spotter/services/meal_service.dart';
 import 'package:app_spotter/utils/meal_math.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -22,6 +23,12 @@ final _png = base64Decode(
 // Estimar las calorías de una comida con una foto del plato (de la galería o de la cámara): el
 // tipo de contenido según la extensión, el modelo de la respuesta y el servicio que sube la foto
 // y guarda por comida.
+// A las 17:30 no toca ninguna comida: salen las cuatro franjas sin la tarjeta dorada
+DateTime quietHour() {
+  final today = DateTime.now();
+  return DateTime(today.year, today.month, today.day, 17, 30);
+}
+
 void main() {
   group('el tipo de la foto', () {
     test('jpg y jpeg son image/jpeg, con cualquier mayúscula', () {
@@ -282,7 +289,7 @@ void main() {
       return auth;
     }
 
-    Future<void> open(WidgetTester tester) async {
+    Future<void> open(WidgetTester tester, {PlatformException? pickError}) async {
       // Pantalla alta: la tarjeta de revisión de la estimación es larga
       tester.view.physicalSize = const Size(800, 1600);
       tester.view.devicePixelRatio = 1;
@@ -293,8 +300,9 @@ void main() {
           value: session(),
           // El picker falso: devuelve la foto de siempre, con su nombre, y apunta si era la cámara
           child: MaterialApp(
-            home: MealsScreen(pick: ({required camera}) async {
+            home: MealsScreen(now: quietHour, pick: ({required camera}) async {
               pickedCameras.add(camera);
+              if (pickError != null) throw pickError;
               return PickedMealPhoto(bytes: _png, name: 'foto.png');
             }),
           ),
@@ -303,12 +311,22 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    // Abre Apuntar comida y elige de dónde sale la foto
+    Future<void> takePhoto(WidgetTester tester, String source) async {
+      if (find.byTooltip('Hacer una foto').evaluate().isEmpty) {
+        await tester.tap(find.byTooltip('Apuntar en Comida'));
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.byTooltip('Hacer una foto'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(source));
+      await tester.pumpAndSettle();
+    }
+
     // Marta elige la foto de la galería y pide la estimación
     Future<void> estimateFromPhoto(WidgetTester tester) async {
-      await tester.ensureVisible(find.text('Elegir foto'));
-      await tester.tap(find.text('Elegir foto'));
-      await tester.pumpAndSettle();
-      expect(find.text('Foto del plato'), findsOneWidget);
+      await takePhoto(tester, 'Elegir foto');
+      expect(find.text('Foto del plato'), findsWidgets);
 
       await tester.ensureVisible(find.text('Estimar con foto'));
       await tester.tap(find.text('Estimar con foto'));
@@ -323,9 +341,9 @@ void main() {
       expect(find.text('En la foto veo: «un plato de pollo con arroz»'), findsOneWidget);
       expect(find.text('Pollo a la plancha'), findsOneWidget);
       expect(find.text('Arroz blanco'), findsOneWidget);
-      expect(find.text('200 g · 320 kcal aprox.'), findsOneWidget);
-      expect(find.text('150 g · 150 kcal aprox.'), findsOneWidget);
-      expect(find.text('Comida · 470 kcal'), findsOneWidget);
+      expect(find.text('200 g, 320 kcal aprox.'), findsOneWidget);
+      expect(find.text('150 g, 150 kcal aprox.'), findsOneWidget);
+      expect(find.text('Comida, 470 kcal'), findsOneWidget);
       expect(find.text('Total aproximado del día: 470 kcal'), findsOneWidget);
       // Todavía no se ha guardado nada
       expect(savedBodies, isEmpty);
@@ -341,10 +359,13 @@ void main() {
       await tester.pump();
 
       // Las calorías se actualizan al escribir
-      expect(find.text('150 g · 240 kcal aprox.'), findsOneWidget);
+      expect(find.text('150 g, 240 kcal aprox.'), findsOneWidget);
       expect(find.text('Total aproximado del día: 390 kcal'), findsOneWidget);
 
-      await tester.ensureVisible(find.text('Guardar estimación'));
+      // La pantalla es una lista que se desplaza y el resumen de macros alarga el día:
+      // hay que bajar hasta el botón antes de pulsarlo
+      await tester.dragUntilVisible(find.text('Guardar estimación'), find.byType(ListView).first, const Offset(0, -200));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Guardar estimación'));
       await tester.pumpAndSettle();
 
@@ -359,14 +380,15 @@ void main() {
       // La estimación se limpia y la comida aparece en el diario con los datos corregidos
       expect(find.text('Estimación por foto (aproximada)'), findsNothing);
       expect(find.text('Foto del plato'), findsNothing);
-      expect(find.text('Total del día: 390 kcal'), findsOneWidget);
+      expect(find.text('390'), findsOneWidget);
     });
 
     testWidgets('descarto la estimación: no se apunta nada', (tester) async {
       await open(tester);
       await estimateFromPhoto(tester);
 
-      await tester.ensureVisible(find.text('Descartar'));
+      await tester.dragUntilVisible(find.text('Descartar'), find.byType(ListView).first, const Offset(0, -200));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Descartar'));
       await tester.pumpAndSettle();
 
@@ -374,15 +396,14 @@ void main() {
       expect(find.text('Estimación por foto (aproximada)'), findsNothing);
       expect(find.text('Foto del plato'), findsNothing);
       expect(savedBodies, isEmpty);
-      expect(find.text('Todavía no has apuntado nada este día'), findsOneWidget);
+      // Se puede seguir apuntando a mano
+      expect(find.byKey(const Key('meal-text')), findsOneWidget);
     });
 
     testWidgets('hago la foto con la cámara: el picker se usa con la cámara y la estimación sale', (tester) async {
       await open(tester);
 
-      await tester.ensureVisible(find.text('Hacer foto'));
-      await tester.tap(find.text('Hacer foto'));
-      await tester.pumpAndSettle();
+      await takePhoto(tester, 'Hacer foto');
       expect(pickedCameras, [true]);
       expect(find.text('Foto del plato'), findsOneWidget);
 
@@ -393,12 +414,17 @@ void main() {
       expect(calls, contains('POST /users/me/meals/estimate-photo'));
     });
 
+    testWidgets('sin permiso de cámara explica cómo darlo', (tester) async {
+      await open(tester, pickError: PlatformException(code: 'camera_access_denied'));
+
+      await takePhoto(tester, 'Hacer foto');
+      expect(find.textContaining('no tiene permiso para usar la cámara'), findsOneWidget);
+    });
+
     testWidgets('elijo la foto de la galería: el picker se usa sin la cámara', (tester) async {
       await open(tester);
 
-      await tester.ensureVisible(find.text('Elegir foto'));
-      await tester.tap(find.text('Elegir foto'));
-      await tester.pumpAndSettle();
+      await takePhoto(tester, 'Elegir foto');
       expect(pickedCameras, [false]);
       expect(find.text('Foto del plato'), findsOneWidget);
     });
@@ -410,9 +436,8 @@ void main() {
 
       expect(find.text('No se reconoce ninguna comida en la foto. Prueba con otra foto o apunta la comida a mano.'), findsOneWidget);
       // Las dos opciones están: probar con otra foto y apuntar la comida a mano
-      expect(find.text('Elegir foto'), findsOneWidget);
-      expect(find.text('Hacer foto'), findsOneWidget);
-      expect(find.text('Apuntar comida'), findsOneWidget);
+      expect(find.byTooltip('Hacer una foto'), findsOneWidget);
+      expect(find.byKey(const Key('meal-text')), findsOneWidget);
       // La foto sigue elegida, así que se puede reintentar con la misma
       expect(find.text('Estimar con foto'), findsOneWidget);
       expect(savedBodies, isEmpty);
@@ -424,7 +449,7 @@ void main() {
       await estimateFromPhoto(tester);
 
       expect(find.text('El servicio de estimación no está disponible. Prueba con otra foto o apunta la comida a mano.'), findsOneWidget);
-      expect(find.text('Apuntar comida'), findsOneWidget);
+      expect(find.byKey(const Key('meal-text')), findsOneWidget);
       expect(savedBodies, isEmpty);
     });
   });

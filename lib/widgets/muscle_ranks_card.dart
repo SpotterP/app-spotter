@@ -1,13 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../models/body_muscles.dart';
 import '../models/muscle_rank.dart';
 import '../models/progress.dart';
 import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
 import '../services/progress_service.dart';
+import '../theme/app_palette.dart';
+import '../utils/exercise_groups.dart';
+import 'body_figure.dart';
+import 'medal_badge.dart';
+import 'progress/body_answer.dart';
 
-// Los rangos de fuerza de cada grupo muscular, en Progreso (GET /users/me/progress/muscle-ranks).
+// Cuerpo > Nivel: los rangos de fuerza de cada grupo muscular (GET /users/me/progress/muscle-ranks).
 // Cada grupo enseña su rango con su color (y el nombre escrito) y cuánto le falta para el siguiente.
 // Sin rango sale "Sin rango" con el motivo. Si falla la carga, dice el error y deja reintentar.
 // Se vuelve a pedir sola cuando cambia refreshKey (la pantalla de progreso lo cambia al llegar un entrenamiento nuevo).
@@ -59,7 +65,9 @@ class _MuscleRanksCardState extends State<MuscleRanksCard> {
     }
   }
 
-  Widget _row(MuscleRank item, ColorScheme scheme) {
+  static String _name(MuscleRank item) => groupNames[item.category] ?? item.categoryName;
+
+  Widget _row(BuildContext context, MuscleRank item) {
     final color = item.isReady ? rankColors[item.rank] : null;
     final missing = item.missing;
     final next = item.nextRank;
@@ -71,89 +79,77 @@ class _MuscleRanksCardState extends State<MuscleRanksCard> {
       detail = 'Faltan series válidas (sin calentamiento y de 12 repeticiones o menos).';
     }
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(child: Text(item.categoryName, style: const TextStyle(fontWeight: FontWeight.bold))),
-              Container(
-                width: 12,
-                height: 12,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: color,
-                  border: Border.all(color: scheme.outline),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Text(item.isReady ? item.rank! : 'Sin rango'),
-            ],
-          ),
-          if (item.isReady) ...[
-            const SizedBox(height: 4),
-            LinearProgressIndicator(value: item.progress, color: color, backgroundColor: scheme.surfaceContainerHighest),
-          ],
-          if (detail != null) ...[
-            const SizedBox(height: 4),
-            Text(detail, style: TextStyle(color: scheme.onSurfaceVariant)),
-          ],
-        ],
+    return BodyRow(
+      label: _name(item),
+      fill: item.isReady ? item.progress : 0,
+      color: color ?? context.palette.border,
+      badge: MedalBadge(
+        tier: MedalBadge.tierForRank(item.rank),
+        shape: MedalBadge.shapeForTier(MedalBadge.tierForRank(item.rank)),
+        locked: !item.isReady,
+        size: 24,
+        semanticLabel: item.isReady ? 'Rango ${item.rank}' : 'Sin rango',
       ),
+      value: item.isReady ? item.rank! : 'Sin rango',
+      detail: detail,
     );
+  }
+
+  // El grupo con el rango más alto y, a igualdad, el que más cerca está del siguiente
+  static MuscleRank? _strongest(List<MuscleRank> muscles) {
+    final ready = muscles.where((m) => m.isReady).toList()
+      ..sort((a, b) {
+        final byRank = rankMinimums[b.rank]!.compareTo(rankMinimums[a.rank]!);
+        return byRank != 0 ? byRank : b.progress.compareTo(a.progress);
+      });
+    return ready.isEmpty ? null : ready.first;
   }
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final p = context.palette;
     final ranks = _ranks;
 
-    Widget content;
-    if (ranks == null && _error != null) {
-      content = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    if (ranks == null) {
+      if (_error == null) return const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()));
+      return Column(
         children: [
-          Text(_error!, style: TextStyle(color: scheme.error)),
-          const SizedBox(height: 8),
-          OutlinedButton(onPressed: _load, child: const Text('Reintentar')),
-        ],
-      );
-    } else if (ranks == null) {
-      content = const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()));
-    } else {
-      content = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Sin peso corporal no se puede calcular ningún rango
-          if (ranks.bodyWeightKg == null)
-            Text('Apunta tu peso corporal para poder calcular tus rangos.', style: TextStyle(color: scheme.onSurfaceVariant)),
-          for (final item in ranks.muscles) _row(item, scheme),
+          Text(_error!, style: TextStyle(color: p.danger)),
+          TextButton(onPressed: _load, child: const Text('Reintentar')),
         ],
       );
     }
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: SizedBox(
-          width: double.infinity,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Rangos de fuerza', style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 4),
-              Text(
-                'Tu fuerza en cada grupo comparada con tu peso corporal: el 1RM estimado de tus ejercicios entre tu peso.',
-                style: TextStyle(color: scheme.onSurfaceVariant),
-              ),
-              const SizedBox(height: 8),
-              content,
-            ],
-          ),
+    final best = _strongest(ranks.muscles);
+    final tones = {
+      for (final item in ranks.muscles)
+        if (item.isReady && rankColors[item.rank] != null) item.category: rankColors[item.rank]!,
+    };
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        BodyHeadline(
+          title: best == null ? 'Aún sin nivel' : 'Lo más fuerte, ${_name(best).toLowerCase()}',
+          text: 'Compara lo que levantas con lo que pesas: tu 1RM estimado entre tu peso. Con la barra llena, subes de nivel.',
         ),
-      ),
+        // Sin peso corporal no se puede calcular ningún rango
+        if (ranks.bodyWeightKg == null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text('Apunta tu peso corporal para poder calcular tus rangos.', style: TextStyle(color: p.inkMuted)),
+          ),
+        BodyAnswerFigure(BodyFigure(
+          levels: muscleLevels({for (final category in tones.keys) category: 1}),
+          tones: {
+            for (final muscle in bodyMuscles.values)
+              if (tones[muscle.category] != null) muscle.id: tones[muscle.category]!,
+          },
+        )),
+        BodyLegend([for (final rank in rankColors.entries) (rank.value, rank.key)]),
+        const SizedBox(height: 12),
+        for (final item in ranks.muscles) _row(context, item),
+      ],
     );
   }
 }

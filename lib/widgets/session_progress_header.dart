@@ -1,60 +1,71 @@
 import 'package:flutter/material.dart';
 
-import '../models/training.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_palette.dart';
+import 'kit/kit.dart';
+import 'kit/pressable.dart';
+import 'session/set_rows.dart';
 
-// Cómo va el entrenamiento: "6 de 18 series" con su barra y, a la derecha, el ejercicio de ahora y los que quedan
+// Los tramos de arriba: un trozo por ejercicio y una raya por serie. Las hechas van en tinta y la
+// que toca en el acento. Al tocar un trozo se va a ese ejercicio
 class SessionProgressHeader extends StatelessWidget {
-  final TrainingProgress progress;
+  const SessionProgressHeader({
+    super.key,
+    required this.exercises,
+    required this.current,
+    required this.target,
+    required this.onSelect,
+  });
 
-  const SessionProgressHeader({super.key, required this.progress});
+  final List<SetRows> exercises;
+  // El ejercicio que se está viendo
+  final SetRows? current;
+  // La serie que toca: su ejercicio y su fila
+  final (SetRows, int)? target;
+  final ValueChanged<SetRows> onSelect;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final muted = TextStyle(fontSize: 12, color: scheme.onSurfaceVariant);
-    final current = progress.current;
-    final planned = progress.plannedSets;
-    final done = progress.doneSets;
-    // Los que quedan después del que toca
-    final left = progress.pending.length - 1;
-
-    final String now;
-    if (current == null) {
-      now = '¡Todo hecho! Pulsa Finalizar para guardarlo.';
-    } else if (left <= 0) {
-      now = 'Ahora: ${current.exercise.displayName()} · es el último';
-    } else {
-      now = 'Ahora: ${current.exercise.displayName()} · ${left == 1 ? 'queda 1 ejercicio' : 'quedan $left ejercicios'}';
-    }
+    final p = context.palette;
+    final reduce = reducedMotion(context);
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      child: Row(
         children: [
-          Row(
-            children: [
-              Text.rich(TextSpan(children: [
-                TextSpan(text: '$done', style: const TextStyle(fontWeight: FontWeight.bold)),
-                const TextSpan(text: ' de '),
-                TextSpan(text: '$planned', style: const TextStyle(fontWeight: FontWeight.bold)),
-                const TextSpan(text: ' series'),
-              ])),
-              const SizedBox(width: 12),
-              Expanded(child: Text(now, textAlign: TextAlign.end, overflow: TextOverflow.ellipsis, style: muted)),
-            ],
-          ),
-          const SizedBox(height: 6),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: LinearProgressIndicator(
-              value: planned == 0 ? 0 : (done / planned).clamp(0, 1).toDouble(),
-              minHeight: 6,
-              color: AppColors.spot,
-              backgroundColor: scheme.surfaceContainerHighest,
+          for (final rows in exercises)
+            Expanded(
+              flex: rows.rows.isEmpty ? 1 : rows.rows.length,
+              child: Pressable(
+                onTap: () => onSelect(rows),
+                selected: identical(rows, current),
+                semanticLabel: '${rows.exercise.exercise.displayName()}, ${rows.doneCount} de ${rows.rows.length} series',
+                borderRadius: BorderRadius.circular(8),
+                child: SizedBox(
+                  height: 44,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Row(
+                      children: [
+                        for (final (i, row) in rows.rows.indexed)
+                          Expanded(
+                            child: AnimatedContainer(
+                              duration: reduce ? Duration.zero : const Duration(milliseconds: 300),
+                              height: 6,
+                              margin: EdgeInsets.only(left: i == 0 ? 0 : 3),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(3),
+                                color: row.done
+                                    ? p.ink
+                                    : (identical(target?.$1, rows) && target?.$2 == i ? p.accent : p.border),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             ),
-          ),
         ],
       ),
     );

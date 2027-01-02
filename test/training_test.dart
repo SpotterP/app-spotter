@@ -134,4 +134,170 @@ void main() {
       expect(TrainingProgress(exercises).levelByCategory, {'LEGS': 2, 'BACK': 1});
     });
   });
+
+  // El que viene después del que toca, tal como lo elegiría current al apuntar la serie siguiente
+  group('el siguiente ejercicio', () {
+    ActiveExercise exercise(String name, int target, {int? group}) =>
+        ActiveExercise(exercise: Exercise(id: name, name: name), plannedSets: target, plannedReps: 10, supersetGroup: group);
+
+    void addSets(ActiveExercise exercise, int n) {
+      for (var i = 0; i < n; i++) {
+        exercise.sets.add(ActiveSet(reps: 10, weight: 60));
+      }
+    }
+
+    String? name(ActiveExercise? exercise) => exercise?.exercise.name;
+
+    test('un ejercicio suelto: el siguiente pendiente en orden, saltando los hechos', () {
+      final squat = exercise('Sentadilla', 4);
+      final deadlift = exercise('Peso muerto', 3);
+      final lunges = exercise('Zancadas', 3);
+      addSets(deadlift, 3);
+
+      final progress = TrainingProgress([squat, deadlift, lunges]);
+      expect(name(progress.current), 'Sentadilla');
+      expect(name(progress.next), 'Zancadas');
+    });
+
+    test('el último pendiente no tiene siguiente, y con todo hecho tampoco', () {
+      final squat = exercise('Sentadilla', 4);
+      final lunges = exercise('Zancadas', 3);
+      addSets(squat, 4);
+
+      final progress = TrainingProgress([squat, lunges]);
+      expect(name(progress.current), 'Zancadas');
+      expect(progress.next, isNull);
+
+      addSets(lunges, 3);
+      final done = TrainingProgress([squat, lunges]);
+      expect(done.current, isNull);
+      expect(done.next, isNull);
+    });
+
+    test('en una superserie de dos se alterna y el siguiente nunca es el que ya toca', () {
+      final squat = exercise('Sentadilla', 3, group: 1);
+      final deadlift = exercise('Peso muerto', 3, group: 1);
+      final progress = TrainingProgress([squat, deadlift]);
+
+      expect(name(progress.current), 'Sentadilla');
+      expect(name(progress.next), 'Peso muerto');
+
+      addSets(squat, 1);
+      expect(name(progress.current), 'Peso muerto');
+      expect(name(progress.next), 'Sentadilla');
+    });
+
+    test('en una superserie de tres se alterna en orden', () {
+      final press = exercise('Press banca', 3, group: 1);
+      final row = exercise('Remo', 3, group: 1);
+      final overhead = exercise('Press militar', 3, group: 1);
+      final progress = TrainingProgress([press, row, overhead]);
+
+      expect(name(progress.current), 'Press banca');
+      expect(name(progress.next), 'Remo');
+
+      addSets(press, 1);
+      expect(name(progress.current), 'Remo');
+      expect(name(progress.next), 'Press militar');
+
+      addSets(row, 1);
+      expect(name(progress.current), 'Press militar');
+      expect(name(progress.next), 'Press banca');
+
+      addSets(overhead, 1);
+      expect(name(progress.current), 'Press banca');
+      expect(name(progress.next), 'Remo');
+    });
+
+    test('con series desiguales dentro del grupo manda el que va por detrás', () {
+      final squat = exercise('Sentadilla', 4, group: 1);
+      final deadlift = exercise('Peso muerto', 3, group: 1);
+      final progress = TrainingProgress([squat, deadlift]);
+
+      // Dos series de sentadilla y una de peso muerto: toca el peso muerto y detrás vuelve la sentadilla
+      addSets(squat, 2);
+      addSets(deadlift, 1);
+      expect(name(progress.current), 'Peso muerto');
+      expect(name(progress.next), 'Sentadilla');
+    });
+
+    test('si en la superserie solo queda pendiente el actual, el siguiente está fuera del grupo', () {
+      final squat = exercise('Sentadilla', 3, group: 1);
+      final deadlift = exercise('Peso muerto', 2, group: 1);
+      final lunges = exercise('Zancadas', 3);
+
+      // El peso muerto ya está hecho y a la sentadilla le queda una serie
+      addSets(squat, 2);
+      addSets(deadlift, 2);
+      final progress = TrainingProgress([squat, deadlift, lunges]);
+
+      expect(name(progress.current), 'Sentadilla');
+      expect(name(progress.next), 'Zancadas');
+    });
+
+    test('si la superserie es lo último que queda, no hay siguiente', () {
+      final squat = exercise('Sentadilla', 3, group: 1);
+      final deadlift = exercise('Peso muerto', 2, group: 1);
+
+      addSets(squat, 3);
+      addSets(deadlift, 1);
+      final progress = TrainingProgress([squat, deadlift]);
+
+      expect(name(progress.current), 'Peso muerto');
+      expect(progress.next, isNull);
+    });
+
+    test('con el actual por detrás en el grupo, el siguiente es otro del grupo y no de fuera', () {
+      final squat = exercise('Sentadilla', 3, group: 1);
+      final deadlift = exercise('Peso muerto', 3, group: 1);
+      final lunges = exercise('Zancadas', 3);
+
+      // Desde la rutina completa se pueden adelantar series: sentadilla 0 de 3 y peso muerto 2 de 3
+      addSets(deadlift, 2);
+      final progress = TrainingProgress([squat, deadlift, lunges]);
+
+      expect(name(progress.current), 'Sentadilla');
+      expect(name(progress.next), 'Peso muerto');
+    });
+
+    test('aunque no quede nada fuera del grupo, el siguiente es el otro de la superserie', () {
+      final squat = exercise('Sentadilla', 3, group: 1);
+      final deadlift = exercise('Peso muerto', 3, group: 1);
+      addSets(deadlift, 2);
+      final progress = TrainingProgress([squat, deadlift]);
+
+      expect(name(progress.current), 'Sentadilla');
+      expect(name(progress.next), 'Peso muerto');
+    });
+
+    test('desde un ejercicio suelto la superserie empieza por el que menos series lleva', () {
+      final lunges = exercise('Zancadas', 3);
+      final press = exercise('Press banca', 3, group: 1);
+      final row = exercise('Remo', 3, group: 1);
+      addSets(press, 1);
+      final progress = TrainingProgress([lunges, press, row]);
+
+      expect(name(progress.current), 'Zancadas');
+      expect(name(progress.next), 'Remo');
+    });
+
+    test('compara por identidad: una rutina puede repetir el mismo ejercicio', () {
+      final first = exercise('Sentadilla', 3);
+      final second = exercise('Sentadilla', 3);
+      final progress = TrainingProgress([first, second]);
+
+      expect(progress.next, same(second));
+    });
+
+    test('mirar el siguiente no apunta ninguna serie', () {
+      final squat = exercise('Sentadilla', 3, group: 1);
+      final deadlift = exercise('Peso muerto', 3, group: 1);
+      addSets(squat, 1);
+      final progress = TrainingProgress([squat, deadlift]);
+
+      expect(progress.next, same(squat));
+      expect(squat.sets.length, 1);
+      expect(deadlift.sets.length, 0);
+    });
+  });
 }

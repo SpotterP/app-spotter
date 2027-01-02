@@ -5,8 +5,10 @@ import 'package:provider/provider.dart';
 import 'package:regex_ui/regex_ui.dart';
 
 import '../providers/auth_provider.dart';
-import '../widgets/google_sign_in_section.dart';
+import '../widgets/access_field.dart';
+import '../widgets/kit/kit.dart';
 import '../widgets/spotter_logo.dart';
+import '../widgets/chrome_scaffold.dart';
 
 // Pantalla para crear una cuenta nueva. La API no devuelve token al registrar,
 // así que después volvemos al login para que el usuario inicie sesión.
@@ -53,27 +55,30 @@ class _RegisterScreenState extends State<RegisterScreen> {
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
 
-    return Scaffold(
+    return ChromeScaffold(
       // Solo la flecha para volver: el título va dentro, con el logo, como en el login
       appBar: AppBar(),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
+            // Aire recortado para que el enlace «¿Ya tienes cuenta? Entrar» quepa entero
+            // en un móvil de 390x844 sin desplazarse (app-spotter#360)
+            padding: const EdgeInsets.fromLTRB(24, 12, 24, 2),
             child: Form(
               key: _formKey,
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const SpotterLogo(height: 44),
-                  const SizedBox(height: 24),
-                  Text('Crea tu cuenta'.toUpperCase(), style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 24),
+                  const Center(child: SpotterLogo(height: 32)),
+                  const SizedBox(height: 8),
+                  Text('CREA TU CUENTA', semanticsLabel: 'Crea tu cuenta', textAlign: TextAlign.center, style: displayStyle(context, size: 28, height: 1.1)),
+                  const SizedBox(height: 8),
                   AccessField(
                     label: 'Nombre',
                     controller: _nameController,
                     validator: FormBuilderValidators.required(errorText: 'Escribe tu nombre'),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 8),
                   AccessField(
                     label: 'Email',
                     controller: _emailController,
@@ -85,7 +90,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       FormBuilderValidators.email(errorText: 'Escribe un email válido'),
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 12),
                   AccessField(
                     label: 'Contraseña',
                     controller: _passwordController,
@@ -105,11 +110,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     controller: _passwordController,
                     regexList: RegexModel.passwordRules(),
                     showStrength: true,
-                    strengthMode: RegexUIStrength.password,
-                    // El paquete usa 5 niveles y aquí se enseñan 3
-                    strengthLabels: const ['Débil', 'Débil', 'Media', 'Media', 'Fuerte'],
+                    // La fuerza sale de las reglas cumplidas, no de la entropía: con la entropía
+                    // «Abcdef1!» (las cinco reglas en verde) salía «Débil», contradiciendo los
+                    // requisitos mostrados (app-spotter#350)
+                    strengthMode: RegexUIStrength.rules,
+                    // El nivel lo elige el número de reglas cumplidas (k de 5) y ocupa el hueco k
+                    // de esta lista: con las cinco cumplidas, la etiqueta y la barra dicen «Fuerte»
+                    strengthLabels: const ['Débil', 'Débil', 'Débil', 'Media', 'Media', 'Fuerte'],
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 12),
                   AccessField(
                     label: 'Repite la contraseña',
                     controller: _confirmController,
@@ -117,30 +126,21 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     // Solo se comprueba aquí: a la API le llega una sola contraseña
                     validator: RegexModel.validator([RegexModel.sameAs(_passwordController, title: 'Las contraseñas no coinciden')]),
                   ),
-                  if (auth.error != null) ...[
-                    const SizedBox(height: 16),
-                    Text(auth.error!, style: TextStyle(color: Theme.of(context).colorScheme.error), textAlign: TextAlign.center),
-                  ],
-                  const SizedBox(height: 24),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 48,
-                    child: FilledButton(
-                      onPressed: auth.loading ? null : _submit,
-                      child: auth.loading
-                          ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                          : const Text('Crear cuenta'),
-                    ),
-                  ),
-                  // "o" y el botón de Google. Esta pantalla se abre encima del login: al entrar, el
-                  // AuthGate de debajo ya enseña la app, así que se cierra para dejarla ver
-                  GoogleSignInSection(onSignedIn: () => Navigator.of(context).pop()),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    alignment: WrapAlignment.center,
-                    crossAxisAlignment: WrapCrossAlignment.center,
+                  if (auth.error != null) ...[const SizedBox(height: 16), FormMessage(auth.error!)],
+                  const SizedBox(height: 12),
+                  MetalButton(label: 'Crear cuenta', kind: MetalButtonKind.gold, busy: auth.loading, onPressed: _submit),
+                  // Una sola línea (no Wrap): al partirse en dos, «Entrar» caía fuera de
+                  // 390x844 (app-spotter#360). Si el texto no cabe, se reduce de tamaño
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text('¿Ya tienes cuenta?', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text('¿Ya tienes cuenta?', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                        ),
+                      ),
                       TextButton(
                         onPressed: () {
                           auth.clearError();

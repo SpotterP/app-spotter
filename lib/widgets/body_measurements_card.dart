@@ -2,38 +2,30 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/body_measurement.dart';
-import '../models/progress.dart';
 import '../providers/auth_provider.dart';
 import '../services/body_measurement_service.dart';
 import '../services/http_client.dart';
-import '../utils/meal_math.dart';
-import '../utils/weight_input.dart';
-import 'line_chart.dart';
+import '../theme/app_palette.dart';
+import 'kit/kit.dart';
+import 'kit/pressable.dart';
+import 'progress/measure_sheets.dart';
 
-// La tarjeta "Medidas" de Progreso, con el mismo estilo que la del peso: apuntar las medidas de hoy,
-// la gráfica de cada una y las últimas apuntadas, con una papelera
+// Los contornos en Medidas: una fila por medida con su cambio respecto a la vez anterior. Al tocarla se ve
+// su historia y se apunta otra; "Apuntar medidas" apunta varias a la vez
 class BodyMeasurementsCard extends StatefulWidget {
-  const BodyMeasurementsCard({super.key});
+  // La hora de ahora; los tests ponen la suya
+  final DateTime Function() now;
+
+  const BodyMeasurementsCard({super.key, this.now = DateTime.now});
 
   @override
   State<BodyMeasurementsCard> createState() => _BodyMeasurementsCardState();
 }
 
 class _BodyMeasurementsCardState extends State<BodyMeasurementsCard> {
-  // Un campo de texto por medida
-  final _controllers = {for (final measure in Measure.values) measure: TextEditingController()};
-
-  // De la más reciente a la más vieja. null mientras cargan
-  List<BodyMeasurement>? _measurements;
+  // De la más reciente a la más vieja. null mientras cargan. Las hojas abiertas la escuchan
+  final _measurements = ValueNotifier<List<BodyMeasurement>?>(null);
   String? _loadError;
-  String? _inputError;
-  // El formulario está recogido hasta que se pide, para que la tarjeta no ocupe toda la pantalla
-  bool _adding = false;
-  bool _saving = false;
-  // La medida que enseña la gráfica; null es "la primera que tenga datos"
-  Measure? _chosen;
-
-  static const _recent = 5;
 
   @override
   void initState() {
@@ -43,13 +35,9 @@ class _BodyMeasurementsCardState extends State<BodyMeasurementsCard> {
 
   @override
   void dispose() {
-    for (final controller in _controllers.values) {
-      controller.dispose();
-    }
+    _measurements.dispose();
     super.dispose();
   }
-
-  static String _cm(num value) => '${formatWeight(value)} cm';
 
   Future<void> _load() async {
     final auth = context.read<AuthProvider>();
@@ -57,193 +45,127 @@ class _BodyMeasurementsCardState extends State<BodyMeasurementsCard> {
     try {
       final measurements = await BodyMeasurementService.list(auth);
       if (!mounted) return;
-      setState(() {
-        _measurements = measurements;
-        _loadError = null;
-      });
+      _measurements.value = measurements;
+      setState(() => _loadError = null);
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() => _loadError = e.message);
     }
   }
 
-  Future<void> _save() async {
-    final values = <Measure, double>{};
-
-    for (final entry in _controllers.entries) {
-      final text = entry.value.text.trim();
-      if (text.isEmpty) continue;
-
-      // Se lee igual que el peso: vale con coma o con punto
-      final value = parseWeightKg(text);
-      if (value == null || value < minMeasureCm || value > maxMeasureCm) {
-        setState(() => _inputError =
-            '${entry.key.label}: escribe una medida entre $minMeasureCm y $maxMeasureCm cm');
-        return;
-      }
-      values[entry.key] = value;
-    }
-
-    if (values.isEmpty) {
-      setState(() => _inputError = 'Escribe al menos una medida');
-      return;
-    }
-
-    final auth = context.read<AuthProvider>();
-    setState(() {
-      _saving = true;
-      _inputError = null;
-    });
-
-    try {
-      await BodyMeasurementService.add(auth, values: values, date: dayKey(DateTime.now()));
-      for (final controller in _controllers.values) {
-        controller.clear();
-      }
-      _adding = false;
-      await _load();
-    } on ApiException catch (e) {
-      _inputError = e.message;
-    }
-
-    if (!mounted) return;
-    setState(() => _saving = false);
-  }
-
-  Future<void> _delete(BodyMeasurement measurement) async {
-    final auth = context.read<AuthProvider>();
-
-    try {
-      await BodyMeasurementService.delete(auth, measurement.id);
-      await _load();
-    } on ApiException catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
-    }
-  }
-
-  Widget _form(ColorScheme scheme) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final measure in Measure.values)
-              SizedBox(
-                width: 140,
-                child: TextField(
-                  controller: _controllers[measure],
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: InputDecoration(
-                      labelText: '${measure.label} (cm)',
-                      border: const OutlineInputBorder(),
-                      isDense: true),
-                ),
-              ),
-          ],
-        ),
-        if (_inputError != null) ...[
-          const SizedBox(height: 8),
-          Text(_inputError!, style: TextStyle(color: scheme.error)),
-        ],
-        const SizedBox(height: 8),
-        // Wrap y no Row: en un móvil estrecho "Cancelar" baja a la línea siguiente
-        Wrap(
-          spacing: 8,
-          children: [
-            FilledButton(onPressed: _saving ? null : _save, child: const Text('Guardar medidas')),
-            TextButton(
-                onPressed: () => setState(() {
-                      _adding = false;
-                      _inputError = null;
-                    }),
-                child: const Text('Cancelar')),
-          ],
-        ),
-      ],
+  void _addSeveral() {
+    showKitSheet<void>(
+      context,
+      title: 'Apuntar medidas',
+      builder: (sheet) => MeasureForm(
+        measures: Measure.values,
+        saveLabel: 'Guardar medidas',
+        now: widget.now,
+        onSaved: () async {
+          Navigator.of(sheet).pop();
+          await _load();
+        },
+      ),
     );
   }
 
-  List<Widget> _history(List<BodyMeasurement> measurements) {
-    // Solo se puede elegir una medida que se haya apuntado alguna vez
-    final available = Measure.values
-        .where((measure) => measurements.any((m) => m.values.containsKey(measure)))
-        .toList();
-    if (available.isEmpty) return const [];
+  void _openMeasure(Measure measure) {
+    showKitSheet<void>(
+      context,
+      title: measure.label,
+      builder: (_) => MeasureSheet(measure: measure, measurements: _measurements, onChanged: _load, now: widget.now),
+    );
+  }
 
-    final shown = available.contains(_chosen) ? _chosen! : available.first;
+  Widget _row(Measure measure, List<BodyMeasurement> measurements) {
+    // La última y la anterior de esta medida
+    final values = [for (final m in measurements) if (m.values[measure] != null) m.values[measure]!].take(2).toList();
+    String change() {
+      if (values.isEmpty) return 'Sin medir';
+      if (values.length == 1) return 'Primera medida';
+      final diff = double.parse((values[0] - values[1]).toStringAsFixed(2));
+      if (diff == 0) return 'Igual que la vez anterior';
+      return '${cmText(diff.abs())} ${diff > 0 ? 'más' : 'menos'} que la vez anterior';
+    }
 
-    return [
-      Wrap(
-        spacing: 8,
+    return KitRow(
+      title: measure.label,
+      subtitle: change(),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          for (final measure in available)
-            ChoiceChip(
-              label: Text(measure.label),
-              selected: measure == shown,
-              onSelected: (_) => setState(() => _chosen = measure),
-            ),
+          if (values.isNotEmpty) Text(cmText(values.first), style: displayStyle(context, size: 20)),
+          const Icon(Icons.chevron_right_rounded),
         ],
       ),
-      const SizedBox(height: 8),
-      LineChart(
-        points: measurePoints(measurements, shown),
-        formatValue: _cm,
-        formatDate: formatDate,
-        semanticsLabel: 'Gráfica de ${shown.label.toLowerCase()} en el tiempo',
-      ),
-      const SizedBox(height: 8),
-      for (final measurement in measurements.take(_recent))
-        ListTile(
-          dense: true,
-          contentPadding: EdgeInsets.zero,
-          title: Text(measurement.values.entries
-              .map((e) => '${e.key.label} ${_cm(e.value)}')
-              .join(' · ')),
-          subtitle: Text(formatDate(measurement.day)),
-          trailing: IconButton(
-              icon: const Icon(Icons.delete_outline),
-              tooltip: 'Borrar estas medidas',
-              onPressed: () => _delete(measurement)),
-        ),
-    ];
+      onTap: () => _openMeasure(measure),
+      last: measure == Measure.values.last,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final measurements = _measurements;
+    final muted = TextStyle(color: context.palette.inkMuted);
+    final measurements = _measurements.value;
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Medidas', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 12),
-            if (_adding)
-              _form(scheme)
-            else
-              OutlinedButton.icon(
-                  onPressed: () => setState(() => _adding = true),
-                  icon: const Icon(Icons.straighten),
-                  label: const Text('Apuntar medidas')),
-            const SizedBox(height: 12),
-            if (_loadError != null)
-              Text(_loadError!, style: TextStyle(color: scheme.error))
-            else if (measurements == null)
-              const Center(child: CircularProgressIndicator())
-            else if (measurements.isEmpty)
-              Text(
-                  'Todavía no has apuntado ninguna medida. Apunta la primera y aquí verás cómo cambia.',
-                  style: TextStyle(color: scheme.onSurfaceVariant))
-            else
-              ..._history(measurements),
-          ],
-        ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _Heading(onAdd: _addSeveral),
+        if (_loadError != null) ...[
+          Text(_loadError!, style: TextStyle(color: context.palette.danger)),
+          Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: _load, child: const Text('Reintentar'))),
+        ],
+        if (measurements == null && _loadError == null)
+          const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()))
+        else if (measurements != null) ...[
+          if (measurements.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Text('Todavía no has apuntado ninguna medida. Apunta la primera y aquí verás cómo cambia.', style: muted),
+            ),
+          for (final measure in Measure.values) _row(measure, measurements),
+        ],
+      ],
+    );
+  }
+}
+
+// El título del apartado con su acción. Si con la letra grande no caben juntos, la acción pasa debajo
+class _Heading extends StatelessWidget {
+  const _Heading({required this.onAdd});
+
+  final VoidCallback onAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 16, 4, 0),
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 10,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(
+              'Contornos',
+              style: TextStyle(fontFamily: 'Hanken Grotesk', fontSize: 19, height: 1.25, fontWeight: FontWeight.w700, color: p.ink),
+            ),
+          ),
+          Pressable(
+            onTap: onAdd,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+              child: Center(
+                widthFactor: 1,
+                heightFactor: 1,
+                child: Text('Apuntar medidas', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: p.accentText)),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

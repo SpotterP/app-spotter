@@ -1,114 +1,197 @@
 import 'package:flutter/material.dart';
 
 import '../models/workout.dart';
+import 'home/hero_figure.dart';
+import 'kit/kit.dart';
 
-// La tarjeta "Hoy toca" de Entrenar: la rutina asignada a hoy con sus tres primeros ejercicios y un único botón
-// amarillo para empezarla. Sin rutina hoy lo dice y el botón empieza un entrenamiento vacío.
+// Minutos aproximados de una rutina: unos 3 por serie, redondeado a 5
+int estimatedMinutes(Workout w) {
+  final sets = w.exercises.fold<int>(0, (sum, e) => sum + e.sets);
+  return (sets * 3 / 5).round() * 5;
+}
+
+// El bloque de Entrenar con lo que toca hoy: la única pieza de oro de la pantalla.
+// Sin rutina hoy es una tarjeta tranquila de descanso.
 class TodayCard extends StatelessWidget {
   // La rutina de hoy, o null si hoy no toca ninguna
   final Workout? workout;
   // Se llama con la rutina de hoy, o con null para un entrenamiento vacío
   final ValueChanged<Workout?> onStart;
+  // Lo siguiente que toca, para el día de descanso
+  final String? nextText;
+  // "Entrenar igualmente" en el día de descanso; sin él se empieza un entreno vacío
+  final VoidCallback? onTrainAnyway;
+  // "Añadir ejercicios" cuando la rutina de hoy está vacía
+  final VoidCallback? onAddExercises;
+  // La mascota que duerme en el día de descanso
+  final Widget? mascot;
 
-  const TodayCard({super.key, required this.workout, required this.onStart});
+  const TodayCard({
+    super.key,
+    required this.workout,
+    required this.onStart,
+    this.nextText,
+    this.onTrainAnyway,
+    this.onAddExercises,
+    this.mascot,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final w = workout;
-
-    return Card(
-      margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide(color: scheme.outlineVariant)),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: w == null ? _rest(context) : _routine(context, w),
-      ),
-    );
+    return _Entrance(child: w == null ? _rest(context) : _routine(context, w));
   }
 
-  Widget _chip(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+  Widget _routine(BuildContext context, Workout w) {
+    final ink = onMetal(context, Metal.gold);
+    final text = Theme.of(context).textTheme.bodyMedium?.copyWith(color: ink);
+    final sets = w.exercises.fold<int>(0, (sum, e) => sum + e.sets);
+    final more = w.exercises.length - 6;
+    // La figura sale si cabe al lado de la lista sin estrecharla
+    final wide = MediaQuery.sizeOf(context).width >= 360 && MediaQuery.textScalerOf(context).scale(10) <= 11.5;
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(color: scheme.primary.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(8)),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
+    return MetalSurface(
+      metal: Metal.gold,
+      radius: 32,
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
+      child: Stack(
+        clipBehavior: Clip.none,
         children: [
-          Icon(Icons.today, size: 14, color: scheme.primary),
-          const SizedBox(width: 6),
-          Text('Hoy toca', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: scheme.primary)),
+          // La figura va impresa en el oro, por debajo del texto
+          if (wide && w.exercises.isNotEmpty) Positioned(right: -8, top: -6, child: HeroFigure(workout: w)),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: wide ? 236 : double.infinity),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Hoy toca', style: text?.copyWith(fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 8),
+                    Semantics(
+                      header: true,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(w.name.toUpperCase(), maxLines: 1, style: displayStyle(context, size: 46, color: ink)),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      w.exercises.isEmpty
+                          ? 'Aún no tiene ejercicios.'
+                          : '$sets ${sets == 1 ? 'serie' : 'series'}, unos ${estimatedMinutes(w)} min',
+                      style: text,
+                    ),
+                    if (w.exercises.isNotEmpty) const SizedBox(height: 14),
+                    for (final e in w.exercises.take(6))
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Row(
+                          children: [
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(minWidth: 52),
+                              child: Text('${e.sets} × ${e.reps}', style: displayStyle(context, size: 15, color: ink)),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(child: Text(e.exercise.displayName(), maxLines: 2, overflow: TextOverflow.ellipsis, style: text)),
+                          ],
+                        ),
+                      ),
+                    if (more > 0)
+                      Text('y $more ${more == 1 ? 'ejercicio' : 'ejercicios'} más', style: text),
+                  ],
+                ),
+              ),
+          const SizedBox(height: 18),
+          if (w.exercises.isEmpty)
+            MetalButton(label: 'Añadir ejercicios', icon: Icons.add, kind: MetalButtonKind.dark, onPressed: onAddExercises)
+          else
+            MetalButton(label: 'Empezar', icon: Icons.play_arrow_rounded, kind: MetalButtonKind.dark, height: 62, onPressed: () => onStart(w)),
+            ],
+          ),
         ],
       ),
     );
   }
 
-  Widget _routine(BuildContext context, Workout w) {
-    final scheme = Theme.of(context).colorScheme;
-    final series = w.exercises.fold<int>(0, (sum, e) => sum + e.sets);
-    final more = w.exercises.length - 3;
+  Widget _rest(BuildContext context) {
+    final muted = Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            _chip(context),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                '${w.exercises.length} ${w.exercises.length == 1 ? 'ejercicio' : 'ejercicios'} · $series series',
-                textAlign: TextAlign.end,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+    return MetalSurface(
+      metal: Metal.plain,
+      radius: 32,
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Hoy no hay rutina', style: muted),
+                    const SizedBox(height: 8),
+                    Semantics(header: true, child: Text('HOY DESCANSAS', style: displayStyle(context, size: 30))),
+                    if (nextText != null) ...[const SizedBox(height: 8), Text(nextText!)],
+                  ],
+                ),
               ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        Text(w.name.toUpperCase(), style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold)),
-        const SizedBox(height: 8),
-        for (final e in w.exercises.take(3))
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Row(
-              children: [
-                Expanded(child: Text(e.exercise.displayName(), maxLines: 1, overflow: TextOverflow.ellipsis)),
-                Text('${e.sets} × ${e.reps}', style: TextStyle(color: scheme.onSurfaceVariant)),
-              ],
-            ),
+              if (mascot != null) ...[const SizedBox(width: 8), mascot!],
+            ],
           ),
-        if (more > 0) Padding(padding: const EdgeInsets.only(top: 4), child: Text('y $more ${more == 1 ? 'ejercicio' : 'ejercicios'} más', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant))),
-        const SizedBox(height: 16),
-        SizedBox(
-          width: double.infinity,
-          child: FilledButton.icon(onPressed: () => onStart(w), icon: const Icon(Icons.play_arrow_outlined), label: Text('Empezar ${w.name}')),
-        ),
-        // El entrenamiento vacío sigue a mano, pero sin competir con el botón amarillo
-        Center(child: TextButton(onPressed: () => onStart(null), child: const Text('Empezar entrenamiento vacío'))),
-      ],
+          const SizedBox(height: 16),
+          MetalButton(label: 'Entrenar igualmente', onPressed: onTrainAnyway ?? () => onStart(null)),
+        ],
+      ),
     );
   }
+}
 
-  Widget _rest(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+// Entrada de la tarjeta: fundido y subida suave (260 ms, easeOutCubic). Con las animaciones
+// reducidas se muestra directa, sin animación.
+class _Entrance extends StatefulWidget {
+  final Widget child;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _chip(context),
-        const SizedBox(height: 12),
-        Text('Hoy no toca ninguna rutina', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
-        const SizedBox(height: 4),
-        Text('Descansa, o apunta un entrenamiento libre.', style: TextStyle(color: scheme.onSurfaceVariant)),
-        const SizedBox(height: 16),
-        SizedBox(
-          width: double.infinity,
-          child: FilledButton.icon(onPressed: () => onStart(null), icon: const Icon(Icons.add), label: const Text('Empezar entrenamiento vacío')),
-        ),
-      ],
+  const _Entrance({required this.child});
+
+  @override
+  State<_Entrance> createState() => _EntranceState();
+}
+
+class _EntranceState extends State<_Entrance> with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 260));
+  late final CurvedAnimation _curve = CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.stop();
+      _controller.value = 1.0;
+    } else {
+      _controller.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _curve.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      key: const Key('today-card-entrance'),
+      opacity: _curve,
+      child: SlideTransition(
+        position: Tween<Offset>(begin: const Offset(0, 0.05), end: Offset.zero).animate(_curve),
+        child: widget.child,
+      ),
     );
   }
 }

@@ -8,11 +8,14 @@ import 'package:app_spotter/providers/auth_provider.dart';
 import 'package:app_spotter/screens/profile_edit_screen.dart';
 import 'package:app_spotter/screens/session_detail_screen.dart';
 import 'package:app_spotter/utils/weight_input.dart';
+import 'package:app_spotter/widgets/access_field.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'session_detail_rows.dart';
 
 // Las calorías de un entreno: el peso del usuario, el campo de peso del perfil y el detalle del entreno.
 void main() {
@@ -93,6 +96,8 @@ void main() {
         ),
       ));
 
+      await openExerciseRows(tester);
+
       expect(find.text('54 kcal'), findsOneWidget);
       expect(find.text('46 kcal'), findsOneWidget);
       // Solo los dos ejercicios con calorías enseñan kcal
@@ -162,7 +167,7 @@ void main() {
       await open(tester, auth);
 
       // Hay dos campos vacíos (peso y objetivo): se elige el del peso por su etiqueta
-      await tester.enterText(find.widgetWithText(TextFormField, 'Peso (kg)'), '62,5');
+      await tester.enterText(find.descendant(of: find.widgetWithText(AccessField, 'Peso (kg)'), matching: find.byType(TextFormField)), '62,5');
       await tester.ensureVisible(find.text('Guardar'));
       await tester.tap(find.text('Guardar'));
       await tester.pumpAndSettle();
@@ -174,7 +179,7 @@ void main() {
     testWidgets('un peso negativo enseña un mensaje y no se guarda', (tester) async {
       await open(tester, session());
 
-      await tester.enterText(find.widgetWithText(TextFormField, 'Peso (kg)'), '-5');
+      await tester.enterText(find.descendant(of: find.widgetWithText(AccessField, 'Peso (kg)'), matching: find.byType(TextFormField)), '-5');
       await tester.ensureVisible(find.text('Guardar'));
       await tester.tap(find.text('Guardar'));
       await tester.pumpAndSettle();
