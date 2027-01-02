@@ -141,10 +141,12 @@ void main() {
       expect(find.text('Récord en Sentadilla'), findsNothing);
     });
 
-    testWidgets('si no bate ningún récord, no sale ningún aviso', (tester) async {
+    testWidgets('si no bate ningún récord, no sale ninguna tarjeta de récord', (tester) async {
       await finish(tester, isRecord: false);
 
-      expect(find.text('Genial'), findsNothing);
+      // El entreno guardado sí abre su pantalla, pero para la foto, sin récord que enseñar (#376)
+      expect(find.text('Entreno guardado'), findsOneWidget);
+      expect(find.text('Récord en Sentadilla'), findsNothing);
       expect(find.byType(AlertDialog), findsNothing);
     });
   });

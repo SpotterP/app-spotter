@@ -229,10 +229,12 @@ void main() {
       expect(find.text('50 kg en Sentadilla'), findsNothing);
     });
 
-    testWidgets('si no llega a ningún hito nuevo, no sale ningún aviso', (tester) async {
+    testWidgets('si no llega a ningún hito nuevo, no sale ninguna tarjeta de logro', (tester) async {
       await finish(tester, achievements: []);
 
-      expect(find.text('Genial'), findsNothing);
+      // El entreno guardado sí abre su pantalla, pero para la foto, sin logro que enseñar (#376)
+      expect(find.text('Entreno guardado'), findsOneWidget);
+      expect(find.text('Nuevo logro'), findsNothing);
       expect(find.byType(AlertDialog), findsNothing);
     });
   });
