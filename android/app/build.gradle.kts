@@ -108,6 +108,8 @@ kotlin {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    // Canal de datos con el reloj Wear OS: publica el entreno en curso y apunta lo que llega del reloj
+    implementation("com.google.android.gms:play-services-wearable:19.0.0")
 }
 
 flutter {
