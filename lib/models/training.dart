@@ -10,17 +10,32 @@ const setTypes = {
 
 // Una serie que el usuario ha apuntado durante el entrenamiento: repeticiones, peso en kg, tipo y RPE.
 // Sin elegir tipo es una serie normal. El RPE (esfuerzo, de 1 a 10) es opcional: sin apuntarlo es null
+// Lo máximo que admite una nota de serie (el mismo límite que guarda el servidor)
+const maxSetNoteLength = 200;
+
+// Una serie que el usuario ha apuntado durante el entrenamiento: repeticiones, peso en kg, tipo, RPE y nota.
+// Sin elegir tipo es una serie normal. El RPE (esfuerzo, de 1 a 10) es opcional: sin apuntarlo es null.
+// La nota es opcional y va en la misma serie: es donde acaba lo que se dicta desde el reloj
 class ActiveSet {
   final int reps;
   final double weight;
   final String type;
   final int? rpe;
+  final String? note;
 
-  ActiveSet({required this.reps, required this.weight, this.type = 'NORMAL', this.rpe});
+  ActiveSet({required this.reps, required this.weight, this.type = 'NORMAL', this.rpe, this.note});
+}
+
+// Deja una nota en la serie con la forma que guarda el servidor: sin espacios de sobra, sin saltos de
+// línea repetidos y como mucho 200 caracteres. Sin nada que guardar devuelve null
+String? cleanSetNote(String? note) {
+  final clean = (note ?? '').replaceAll(RegExp(r'\s+'), ' ').trim();
+  if (clean.isEmpty) return null;
+  return clean.length <= maxSetNoteLength ? clean : clean.substring(0, maxSetNoteLength).trim();
 }
 
 // Una fila de la tabla de series tal como se ve: lo escrito, el tipo y la serie si tiene el tick
-typedef TableRowData = ({String weight, String reps, String type, int? rpe, ActiveSet? saved});
+typedef TableRowData = ({String weight, String reps, String type, int? rpe, String? note, ActiveSet? saved});
 
 // Un ejercicio del entrenamiento en curso, con las series que se van apuntando
 class ActiveExercise {

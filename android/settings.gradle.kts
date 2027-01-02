@@ -21,6 +21,10 @@ plugins {
     id("dev.flutter.flutter-plugin-loader") version "1.0.0"
     id("com.android.application") version "9.1.1" apply false
     id("org.jetbrains.kotlin.android") version "2.4.0" apply false
+    // Compose se compila con el plugin de Kotlin (el compilador de Compose va con Kotlin 2)
+    id("org.jetbrains.kotlin.plugin.compose") version "2.4.0" apply false
 }
 
 include(":app")
+// La app del reloj Wear OS: enseña el entreno en curso y apunta las repeticiones
+include(":wear")
