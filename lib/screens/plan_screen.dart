@@ -9,8 +9,6 @@ import '../services/http_client.dart';
 import '../services/local_reminder_notifier.dart';
 import '../services/progress_service.dart';
 import '../services/reminder_service.dart';
-import '../services/training_draft_store.dart';
-import '../services/usage_tracker.dart';
 import '../services/workout_service.dart';
 import '../widgets/kit/kit.dart';
 import '../widgets/plan/day_sheet.dart';
@@ -22,6 +20,7 @@ import '../widgets/routine_dialogs.dart';
 import '../widgets/state_view.dart';
 import 'routine_edit_screen.dart';
 import 'session_detail_screen.dart';
+import 'start_session.dart';
 import 'template_picker_screen.dart';
 import 'training_session_screen.dart';
 
@@ -261,36 +260,12 @@ class _PlanScreenState extends State<PlanScreen> {
 
   // Empieza la rutina. Con un entreno a medias no se empieza otro sin decidir qué hacer con él
   Future<void> _start(Workout workout) async {
-    final userId = context.read<AuthProvider>().user?.id;
-    final draft = userId == null ? null : await TrainingDraftStore.load(userId);
-    if (!mounted) return;
-
-    if (draft != null) {
-      final choice = await showDialog<String>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Ya tienes un entrenamiento en curso'),
-          content: Text(draft.workoutName ?? 'Entrenamiento libre'),
-          actions: [
-            TextButton(onPressed: () => Navigator.of(context).pop('discard'), child: const Text('Descartar y empezar otro')),
-            FilledButton(onPressed: () => Navigator.of(context).pop('continue'), child: const Text('Continuar')),
-          ],
-        ),
-      );
-      if (!mounted) return;
-      if (choice == 'continue') {
-        await Navigator.of(context).push(MaterialPageRoute(builder: (_) => TrainingSessionScreen(draft: draft)));
-        // El entreno puede haber terminado: cambian los días entrenados y las cifras
-        if (mounted) {
-          await _loadDone();
-          widget.onSessionCompleted?.call();
-        }
-      }
-      if (choice != 'discard') return;
-      UsageTracker.instance.workoutDiscarded();
-      await TrainingDraftStore.clear();
-      if (!mounted) return;
-    }
+    final free = await confirmFreeToStart(context, onSessionCompleted: () async {
+      // El entreno puede haber terminado: cambian los días entrenados y las cifras
+      await _loadDone();
+      widget.onSessionCompleted?.call();
+    });
+    if (!free || !mounted) return;
 
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => TrainingSessionScreen(workout: workout)));
     // El entreno puede haber terminado: cambian los días entrenados y las cifras

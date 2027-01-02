@@ -14,7 +14,6 @@ import '../services/pending_session_store.dart';
 import '../services/pending_session_sync.dart';
 import '../services/progress_service.dart';
 import '../services/training_draft_store.dart';
-import '../services/usage_tracker.dart';
 import '../services/workout_service.dart';
 import '../theme/app_palette.dart';
 import '../widgets/chrome_card.dart';
@@ -33,6 +32,7 @@ import 'pet_growth_screen.dart';
 import 'pet_screen.dart';
 import 'profile_edit_screen.dart';
 import 'routine_edit_screen.dart';
+import 'start_session.dart';
 import 'template_picker_screen.dart';
 import 'training_session_screen.dart';
 
@@ -244,45 +244,15 @@ class _TrainingScreenState extends State<TrainingScreen> with WidgetsBindingObse
 
   // Con un entreno a medias no se puede empezar otro sin decidir qué hacer con él.
   // Devuelve true si se puede seguir (no había ninguno o se ha descartado)
-  Future<bool> _freeToStart(String? userId) async {
-    if (userId == null) return true;
-
-    final draft = await TrainingDraftStore.load(userId);
-    if (draft == null) return true;
-    if (!mounted) return false;
-
-    final choice = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Ya tienes un entrenamiento en curso'),
-        content: Text(draft.workoutName ?? 'Entrenamiento libre'),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop('discard'), child: const Text('Descartar y empezar otro')),
-          FilledButton(onPressed: () => Navigator.of(context).pop('continue'), child: const Text('Continuar')),
-        ],
-      ),
-    );
-
-    if (choice == 'discard') {
-      UsageTracker.instance.workoutDiscarded();
-      await TrainingDraftStore.clear();
-      return true;
-    }
-    if (choice == 'continue' && mounted) {
-      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => TrainingSessionScreen(draft: draft)));
-      // El entreno puede haber terminado: se repiten los datos propios y se avisa a las demás pestañas
-      if (mounted) {
+  Future<bool> _freeToStart() => confirmFreeToStart(context, onSessionCompleted: () async {
+        // El entreno puede haber terminado: se repiten los datos propios y se avisa a las demás pestañas
         await _loadPlan();
         widget.onSessionCompleted?.call();
-      }
-    }
-    return false;
-  }
+      });
 
   // Abre un entrenamiento: con la rutina elegida, o vacío si es null
   Future<void> _start(Workout? workout) async {
-    final userId = context.read<AuthProvider>().user?.id;
-    if (!await _freeToStart(userId) || !mounted) return;
+    if (!await _freeToStart() || !mounted) return;
 
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => TrainingSessionScreen(workout: workout)));
     // El entreno puede haber terminado: se repiten los datos propios y se avisa a las demás pestañas

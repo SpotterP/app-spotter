@@ -47,10 +47,13 @@ class TrainingSessionScreen extends StatefulWidget {
   final Workout? workout;
   // Un entrenamiento a medias que se continúa. Si lo hay, manda sobre la rutina
   final TrainingDraft? draft;
+  // Repetir un entrenamiento de antes: sus ejercicios y series previstas, vacíos de series hechas.
+  // Manda sobre la rutina y trae la suya para que el entreno cuente igual que desde el plan
+  final RepeatWorkout? repeat;
   // El servicio de Health Connect / Apple Salud. Por defecto, el real; los tests ponen uno falso
   final HealthSyncService? healthService;
 
-  const TrainingSessionScreen({super.key, this.workout, this.draft, this.healthService});
+  const TrainingSessionScreen({super.key, this.workout, this.draft, this.repeat, this.healthService});
 
   @override
   State<TrainingSessionScreen> createState() => _TrainingSessionScreenState();
@@ -60,9 +63,10 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
   // Momento en que se empezó el entrenamiento (el del borrador, si se continúa uno)
   late final DateTime _startedAt = widget.draft?.startedAt ?? DateTime.now();
 
-  // La rutina que se hace y su nombre. Salen del borrador o de la rutina elegida; son null en un entrenamiento libre
-  String? get _workoutId => widget.draft != null ? widget.draft!.workoutId : widget.workout?.id;
-  String? get _workoutName => widget.draft != null ? widget.draft!.workoutName : widget.workout?.name;
+  // La rutina que se hace y su nombre. Salen del borrador, de la rutina elegida o del entreno que se repite;
+  // son null en un entrenamiento libre
+  String? get _workoutId => widget.draft != null ? widget.draft!.workoutId : (widget.workout?.id ?? widget.repeat?.routineId);
+  String? get _workoutName => widget.draft != null ? widget.draft!.workoutName : (widget.workout?.name ?? widget.repeat?.routineName);
 
   // Los ejercicios, la serie que toca, el descanso y el teclado
   late final SessionController _session;
@@ -99,10 +103,13 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
     if (widget.draft == null) UsageTracker.instance.workoutStarted();
     final kept = widget.draft == null ? null : TrainingDraftStore.takeRestTimer();
     _session = SessionController(
-      // Con borrador, partimos de lo que había apuntado. Con rutina, de sus ejercicios y de lo que tenía previsto en cada uno
-      exercises: widget.draft != null
-          ? widget.draft!.exercises
-          : (widget.workout?.exercises ?? []).map((e) => ActiveExercise(exercise: e.exercise, plannedSets: e.sets, plannedReps: e.reps, supersetGroup: e.supersetGroup)).toList(),
+      // Con borrador, partimos de lo que había apuntado. Al repetir uno de antes, de sus ejercicios ya
+      // montados. Con rutina, de sus ejercicios y de lo que tenía previsto en cada uno
+      exercises: widget.repeat != null
+          ? widget.repeat!.exercises
+          : widget.draft != null
+              ? widget.draft!.exercises
+              : (widget.workout?.exercises ?? []).map((e) => ActiveExercise(exercise: e.exercise, plannedSets: e.sets, plannedReps: e.reps, supersetGroup: e.supersetGroup)).toList(),
       restTimer: kept ?? (RestTimer()..load()),
       saveDraft: _saveDraft,
       workout: widget.workout,
