@@ -107,10 +107,11 @@ void main() {
     expect(find.text('¡Nuevo logro!'), findsNothing);
   });
 
-  testWidgets('un entreno sin récord ni logro no abre ninguna ventana', (tester) async {
+  testWidgets('un entreno sin récord ni logro no abre ninguna tarjeta, solo la pantalla de la foto', (tester) async {
     await finish(tester, isRecord: false);
 
-    expect(find.text('Genial'), findsNothing);
+    // Desde #376, al guardar se abre siempre la pantalla del entreno guardado, con la foto
+    expect(find.text('Entreno guardado'), findsOneWidget);
     expect(find.text('Récord en Sentadilla'), findsNothing);
     expect(find.text('Nuevo logro'), findsNothing);
     expect(find.byType(AlertDialog), findsNothing);

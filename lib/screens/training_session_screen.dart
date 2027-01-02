@@ -474,10 +474,10 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
       }
     }
 
-    // Récords y logros nuevos: dentro de la pantalla de marcas (tarjetas, como en el resumen),
-    // no en dos diálogos seguidos con «Genial» (#354). Si no hubo ninguno, no se abre nada
-    if ((saved.records.isNotEmpty || saved.achievements.isNotEmpty) && mounted) {
-      await showSavedMarks(context, records: saved.records, achievements: saved.achievements);
+    // Récords y logros nuevos y la foto del entreno: dentro de la pantalla de lo conseguido (tarjetas,
+    // como en el resumen), no en dos diálogos seguidos con «Genial» (#354, #376)
+    if (mounted) {
+      await showSessionSaved(context, sessionId: sessionId, records: saved.records, achievements: saved.achievements);
     }
     if (mounted) Navigator.of(context).pop();
   }

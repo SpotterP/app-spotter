@@ -8,6 +8,7 @@ import '../models/progress.dart';
 import '../models/soreness.dart';
 import '../models/training.dart';
 import '../providers/auth_provider.dart';
+import '../services/session_photo_picker.dart';
 import '../services/usage_tracker.dart';
 import '../theme/app_palette.dart';
 import '../utils/dumbbell_load.dart';
@@ -22,6 +23,7 @@ import '../widgets/finish/soreness_picker.dart';
 import '../widgets/finish/summary_header.dart';
 import '../widgets/kit/kit.dart';
 import '../widgets/session_detail_stats.dart';
+import '../widgets/session_photos.dart';
 
 // Lo que el usuario apunta al terminar: una nota, de 1 a 5, dónde entrenó y las molestias por grupo. Todo es opcional
 class SessionSummary {
@@ -293,20 +295,33 @@ class _SessionSummaryScreenState extends State<SessionSummaryScreen> {
   }
 }
 
-// La pantalla de marcas que sale después de guardar cuando el entreno trajo récords o logros nuevos
-// (solo lo sabe el servidor al guardar). Van dentro de tarjetas, como en el resumen, y no en dos
-// diálogos seguidos con «Genial» (#354)
-Future<void> showSavedMarks(BuildContext context, {required List<NewRecord> records, required List<NewAchievement> achievements}) {
+// La pantalla que sale después de guardar el entreno: lo que ha conseguido (récords y logros, si los
+// hubo), la foto del entreno y «Genial» para cerrar. Van dentro de tarjetas, como en el resumen, y no
+// en dos diálogos seguidos (#354). La foto se pone aquí, con el entreno recién guardado, sin tener que
+// buscarlo luego en el historial (#376)
+Future<void> showSessionSaved(
+  BuildContext context, {
+  required String? sessionId,
+  required List<NewRecord> records,
+  required List<NewAchievement> achievements,
+  SessionPhotoPicker? pick,
+}) {
   return Navigator.of(context).push(
-    MaterialPageRoute(builder: (_) => SavedMarksScreen(records: records, achievements: achievements)),
+    MaterialPageRoute(builder: (_) => SessionSavedScreen(sessionId: sessionId, records: records, achievements: achievements, pick: pick)),
   );
 }
 
-class SavedMarksScreen extends StatelessWidget {
+class SessionSavedScreen extends StatelessWidget {
+  // El entrenamiento guardado, que es el que recibe la foto. Si la API no manda el id, no hay fotos
+  final String? sessionId;
   final List<NewRecord> records;
   final List<NewAchievement> achievements;
+  // Cómo se elige la foto. Por defecto, la cámara o la galería del móvil; los tests ponen la suya
+  final SessionPhotoPicker? pick;
 
-  const SavedMarksScreen({super.key, required this.records, required this.achievements});
+  const SessionSavedScreen({super.key, this.sessionId, this.records = const [], this.achievements = const [], this.pick});
+
+  bool get _hasMarks => records.isNotEmpty || achievements.isNotEmpty;
 
   @override
   Widget build(BuildContext context) {
@@ -319,7 +334,7 @@ class SavedMarksScreen extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 24, 16, 16),
           children: [
-            Semantics(header: true, child: Text('Lo que has conseguido hoy', style: displayStyle(context, size: 28))),
+            Semantics(header: true, child: Text(_hasMarks ? 'Lo que has conseguido hoy' : 'Entreno guardado', style: displayStyle(context, size: 28))),
             const SizedBox(height: 16),
             for (final r in records)
               RecordCard(
@@ -329,6 +344,12 @@ class SavedMarksScreen extends StatelessWidget {
               ),
             for (final a in achievements)
               RecordCard(title: 'Nuevo logro', detail: '${kilos(a.weight)} kg en ${a.name}', icon: Icons.military_tech),
+            if (!_hasMarks)
+              Text('Ya está guardado. Puedes añadirle una foto del entreno.', style: TextStyle(color: palette.inkMuted)),
+            if (sessionId != null) ...[
+              const SizedBox(height: 8),
+              SessionPhotos(sessionId: sessionId!, pick: pick ?? pickSessionPhoto),
+            ],
             const SizedBox(height: 8),
             MetalButton(label: 'Genial', kind: MetalButtonKind.gold, height: 56, onPressed: () => Navigator.of(context).pop()),
           ],
