@@ -3,10 +3,12 @@ import 'package:provider/provider.dart';
 
 import '../models/progress.dart';
 import '../models/soreness.dart';
+import '../models/training.dart';
 import '../providers/auth_provider.dart';
 import '../services/http_client.dart';
 import '../services/share_service.dart';
 import '../services/usage_tracker.dart';
+import '../services/workout_service.dart';
 import '../theme/app_palette.dart';
 import '../utils/session_stats.dart';
 import '../widgets/finish/finish_pet.dart';
@@ -19,6 +21,8 @@ import '../widgets/session_detail_exercise.dart';
 import '../widgets/session_detail_stats.dart';
 import '../widgets/session_photos.dart';
 import '../widgets/session_tracks.dart';
+import 'start_session.dart';
+import 'training_session_screen.dart';
 
 // Detalle de un entrenamiento: sus ejercicios con las series que se hicieron.
 // Recibe el entrenamiento ya cargado, porque la lista de la API ya trae los ejercicios y las series.
@@ -119,21 +123,69 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
     }
   }
 
-  // El menú «⋯»: compartir con un enlace o dejar de hacerlo
+  // El menú «⋯»: repetir el entreno, compartirlo con un enlace o dejar de compartirlo
   Future<void> _options() async {
-    final share = await showKitSheet<bool>(
+    final share = _shared;
+    final choice = await showKitSheet<String>(
       context,
       title: 'Este entreno',
-      builder: (sheet) => KitRow(
-        leading: Icon(_shared ? Icons.link_off : Icons.share),
-        title: _shared ? 'Dejar de compartir' : 'Compartir con un enlace',
-        subtitle: _shared ? 'El enlace que mandaste dejará de funcionar' : 'Lo ve quien tenga el enlace, sin tu nota ni tus fotos',
-        last: true,
-        onTap: () => Navigator.of(sheet).pop(true),
+      builder: (sheet) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          KitRow(
+            key: const ValueKey('repeat-session'),
+            leading: const Icon(Icons.replay),
+            title: 'Repetir este entreno',
+            subtitle: 'Los mismos ejercicios y series, vacíos para apuntar',
+            onTap: () => Navigator.of(sheet).pop('repeat'),
+          ),
+          KitRow(
+            leading: Icon(share ? Icons.link_off : Icons.share),
+            title: share ? 'Dejar de compartir' : 'Compartir con un enlace',
+            subtitle: share ? 'El enlace que mandaste dejará de funcionar' : 'Lo ve quien tenga el enlace, sin tu nota ni tus fotos',
+            last: true,
+            onTap: () => Navigator.of(sheet).pop('share'),
+          ),
+        ],
       ),
     );
-    if (share != true || !mounted) return;
+    if (choice == null || !mounted) return;
+    if (choice == 'repeat') return _repeat();
     await (_shared ? _unshare() : _share());
+  }
+
+  // Repetir este entreno: los mismos ejercicios, con sus series de trabajo previstas y vacíos de series
+  // hechas. Se piden al catálogo, así que el ejercicio que ya no existe no se puede poner: se avisa
+  Future<void> _repeat() async {
+    final auth = context.read<AuthProvider>();
+    setState(() => _busy = true);
+
+    final ({List<ActiveExercise> exercises, List<String> missing}) repeat;
+    try {
+      repeat = await WorkoutService.repeatSession(auth, session);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      _say('No se ha podido repetir: ${e.message}');
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _busy = false);
+
+    if (repeat.exercises.isEmpty) return _say('Este entreno no tiene ejercicios que se puedan repetir');
+    // Con un entreno a medias se pregunta antes qué hacer con él
+    if (!await confirmFreeToStart(context) || !mounted) return;
+
+    // El aviso de lo que no se ha podido poner se lee al empezar: viaja a la pantalla del entreno
+    final names = repeat.missing.join(', ');
+    if (names.isNotEmpty) {
+      _say(repeat.missing.length == 1 ? 'No se ha podido añadir $names: ya no está en el catálogo' : 'No se han podido añadir $names: ya no están en el catálogo');
+    }
+    await Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => TrainingSessionScreen(
+        repeat: RepeatWorkout(exercises: repeat.exercises, routineId: session.workoutId, routineName: widget.routineName),
+      ),
+    ));
   }
 
   // El mejor peso de ese ejercicio en los entrenos anteriores. null si no se sabe

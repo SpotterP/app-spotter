@@ -4,6 +4,7 @@ import '../models/soreness.dart';
 import '../models/training.dart';
 import '../models/workout.dart';
 import '../providers/auth_provider.dart';
+import 'http_client.dart';
 
 // Llamadas a la API de rutinas, ejercicios y entrenamientos.
 // Son rutas protegidas, así que usan auth.authorizedRequest (manda el token y lo renueva si caduca).
@@ -45,6 +46,48 @@ class WorkoutService {
     final data = await auth.authorizedRequest('/users/me/workouts/$id');
 
     return Workout.fromJson(data['workout']);
+  }
+
+  // GET /exercises/:id. Un ejercicio del catálogo, con su material y su foto. Si ya no existe, la API
+  // contesta 404 y authorizedRequest lanza ApiException
+  static Future<Exercise> exercise(AuthProvider auth, String id) async {
+    final data = await auth.authorizedRequest('/exercises/$id');
+
+    return Exercise.fromJson(data['exercise']);
+  }
+
+  // Prepara el entreno para repetir uno de antes: los mismos ejercicios, en el orden en que se
+  // hicieron, con las series de trabajo que tenían y vacío de series hechas. Los ejercicios se piden
+  // al catálogo porque de ahí salen el material y el nombre como se enseñan hoy; los que ya no están
+  // en el catálogo no se pueden repetir y vuelven aparte, por su nombre, para poder avisar. Cualquier
+  // otro fallo (sin conexión, servidor caído) se lanza: mejor no empezar a medias
+  static Future<({List<ActiveExercise> exercises, List<String> missing})> repeatSession(AuthProvider auth, TrainingSession session) async {
+    final exercises = <ActiveExercise>[];
+    final missing = <String>[];
+
+    for (final item in session.exercises) {
+      final Exercise found;
+      try {
+        found = await exercise(auth, item.id);
+      } on ApiException catch (e) {
+        if (e.status != 404) rethrow;
+        missing.add(item.displayName());
+        continue;
+      }
+
+      // Las series de trabajo son las previstas: el calentamiento no se repite
+      final working = item.sets.where((set) => set.type != 'WARMUP').toList();
+      final planned = working.isEmpty ? item.sets : working;
+      exercises.add(ActiveExercise(
+        exercise: found,
+        plannedSets: planned.isEmpty ? null : planned.length,
+        plannedReps: planned.isEmpty ? null : planned.first.reps,
+        supersetGroup: item.supersetGroup,
+        height: item.height,
+      ));
+    }
+
+    return (exercises: exercises, missing: missing);
   }
 
   // GET /users/me/workouts/:id/history. Las veces que el usuario ha hecho esa rutina,

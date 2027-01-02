@@ -50,6 +50,16 @@ class ActiveExercise {
   bool get isDone => plannedSets == null ? workingSets > 0 : workingSets >= plannedSets!;
 }
 
+// Un entrenamiento de antes que se repite: los mismos ejercicios, ya montados y vacíos de series hechas,
+// con la rutina a la que pertenecían (si tenían) para que el entreno cuente igual que desde el plan
+class RepeatWorkout {
+  final String? routineId;
+  final String? routineName;
+  final List<ActiveExercise> exercises;
+
+  RepeatWorkout({required this.exercises, this.routineId, this.routineName});
+}
+
 // Cómo va el entrenamiento en curso: lo hecho, lo que toca y lo que queda.
 // Se calcula cada vez a partir de los ejercicios y sus series, así nunca se desincroniza.
 class TrainingProgress {
