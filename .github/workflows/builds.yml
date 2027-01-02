@@ -1,0 +1,95 @@
+# Compila lo que el workflow de release arma (el APK del reloj Wear OS y el proyecto de iOS con su
+# app de reloj) en cada PR. No publica nada: deja los artefactos para poder probarlos.
+#
+# Son minutos de macOS en cada PR, y eso se paga: existe porque el proyecto de iOS y el módulo del
+# reloj solo se compilaban al etiquetar una versión, y así un fallo se veía con el tag ya puesto.
+name: builds
+
+on:
+  pull_request:
+    branches: [dev, main]
+  workflow_dispatch:
+
+# Un push nuevo al mismo PR cancela la compilación anterior, que ya no sirve.
+concurrency:
+  group: builds-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  wear:
+    name: APK del reloj Wear OS
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+
+      # Debug: el release en CI exige el keystore, que es un secreto y aquí no hace falta.
+      # Este paso deja listo el wrapper de Gradle que usa el siguiente.
+      - run: flutter build apk --debug
+
+      # El mismo comando que el workflow de release, para compilar lo que se publica.
+      - name: Compilar la app del reloj
+        run: cd android && ./gradlew :wear:assembleDebug
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: wear-debug-apk
+          path: build/wear/outputs/apk/debug/wear-debug.apk
+          if-no-files-found: error
+
+  ios:
+    name: iOS con la app del reloj
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+
+      # Sin firma: en el PR no hay certificados. Comprueba que el proyecto de iOS compila y que la
+      # app del reloj se monta dentro de Runner.app/Watch.
+      - name: Compilar para dispositivo, sin firma
+        run: flutter build ios --release --no-codesign --dart-define=API_URL="${{ vars.API_URL }}"
+
+      - name: Comprobar que el reloj va dentro de la app
+        run: ls -R build/ios/iphoneos/Runner.app/Watch
+
+      # Con app de reloj, `flutter build ios --simulator` necesita un simulador concreto.
+      - name: Elegir un simulador de iPhone
+        id: simulator
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for xs in d.values() for x in xs if "iPhone" in x["name"] and x.get("isAvailable")))')
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+
+      - name: Compilar para simulador
+        run: flutter build ios --simulator --debug -d "${{ steps.simulator.outputs.udid }}" --dart-define=API_URL="${{ vars.API_URL }}"
+
+      # Un .app del simulador listo para probar sin compilar nada
+      - name: Guardar la app del simulador
+        run: cd build/ios/iphonesimulator && zip -qry "$GITHUB_WORKSPACE/app-simulator.zip" Runner.app
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: app-simulator
+          path: app-simulator.zip
+          if-no-files-found: error
