@@ -251,6 +251,8 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
     switch (option) {
       case ExerciseOption.howTo:
         showExerciseMediaSheet(context, exercise);
+      case ExerciseOption.replace:
+        await _replaceExercise(exercise);
       case ExerciseOption.add:
         await _addExercise();
       case ExerciseOption.remove:
@@ -305,6 +307,20 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
     );
 
     if (chosen != null) _session.addExercise(chosen);
+  }
+
+  // Abre el selector y cambia el ejercicio por el elegido, en el mismo sitio de la lista
+  Future<void> _replaceExercise(ActiveExercise current) async {
+    _session.hideKeypad();
+    final chosen = await Navigator.of(context).push<Exercise>(
+      MaterialPageRoute(builder: (_) => ExercisePickerScreen(selectedIds: _exercises.map((e) => e.exercise.id).toSet())),
+    );
+    if (!mounted || chosen == null || chosen.id == current.exercise.id) return;
+
+    final undo = _session.replaceExercise(current, chosen);
+    _notice('${current.exercise.displayName()} sustituido por ${chosen.displayName()}', onUndo: () {
+      if (mounted && !_saving) undo();
+    });
   }
 
   // Pide confirmación y, si el usuario acepta, descarta el entrenamiento y vuelve atrás
