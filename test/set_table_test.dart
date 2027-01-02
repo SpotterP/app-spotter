@@ -157,7 +157,8 @@ void main() {
       [for (final set in exercise.sets) (set.weight, set.reps, set.type, set.rpe)],
       [(60, 10, 'WARMUP', 7), (70, 10, 'NORMAL', null)],
     );
-    expect(exercise.plannedSets, 3);
+    // Las previstas cuentan solo las de trabajo: la serie de calentamiento no es una serie más
+    expect(exercise.plannedSets, 2);
     expect(other.sets, isEmpty);
     expect(other.plannedSets, 2);
     expect(viewedExercise(tester), 'PRENSA');

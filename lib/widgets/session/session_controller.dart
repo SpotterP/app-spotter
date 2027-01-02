@@ -155,6 +155,15 @@ class SessionController extends ChangeNotifier {
     changed();
   }
 
+  // Propone el calentamiento del ejercicio: dos series con el 50 % y el 70 % de su primera serie
+  // de trabajo. Devuelve los pesos puestos, o vacío si todavía no hay peso del que sacarlos
+  List<double> addWarmup(SetRows table) {
+    hideKeypad();
+    final weights = table.addWarmup();
+    if (weights.isNotEmpty) changed();
+    return weights;
+  }
+
   void addExercise(Exercise chosen) {
     final exercise = ActiveExercise(exercise: chosen);
     exercises.add(exercise);

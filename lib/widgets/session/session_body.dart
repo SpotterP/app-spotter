@@ -21,6 +21,7 @@ class SessionBody extends StatelessWidget {
     required this.onToggle,
     required this.onDelete,
     required this.onAddExercise,
+    required this.onAddWarmup,
   });
 
   final SessionController session;
@@ -31,6 +32,8 @@ class SessionBody extends StatelessWidget {
   final void Function(SetRows rows, int index) onToggle;
   final void Function(SetRows rows, int index) onDelete;
   final VoidCallback onAddExercise;
+  // Se piden las series de calentamiento del ejercicio que se ve
+  final ValueChanged<SetRows> onAddWarmup;
 
   @override
   Widget build(BuildContext context) {
@@ -77,6 +80,7 @@ class SessionBody extends StatelessWidget {
       onToggle: (i) => onToggle(rows, i),
       onDelete: (i) => onDelete(rows, i),
       onAdd: () => session.addSet(rows),
+      onWarmup: () => onAddWarmup(rows),
       peek: true,
     );
   }
