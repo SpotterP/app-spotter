@@ -39,4 +39,7 @@ async function main() {
   requireBackend('./src/server.ts');
 }
 
-main();
+main().catch((error) => {
+  console.error('No se pudo arrancar el backend para el e2e:', error);
+  process.exit(1);
+});
