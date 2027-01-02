@@ -54,7 +54,8 @@ List<Map<String, dynamic>> exercisesToJson(List<ActiveExercise> exercises) => [
           if (e.supersetGroup != null) 'supersetGroup': e.supersetGroup,
           if (e.height != null) 'height': e.height,
           'sets': [
-            for (final s in e.sets) {'reps': s.reps, 'weight': s.weight, 'type': s.type, if (s.rpe != null) 'rpe': s.rpe},
+            for (final s in e.sets)
+              {'reps': s.reps, 'weight': s.weight, 'type': s.type, if (s.rpe != null) 'rpe': s.rpe, if (s.note != null) 'note': s.note},
           ],
         },
     ];
@@ -80,7 +81,13 @@ List<ActiveExercise>? exercisesFromJson(dynamic json) {
         final type = setTypes.containsKey(set['type']) ? set['type'] as String : 'NORMAL';
         // Un borrador antiguo tampoco trae el RPE: sin RPE
         final rpe = set['rpe'] is int && set['rpe'] >= 1 && set['rpe'] <= 10 ? set['rpe'] as int : null;
-        exercise.sets.add(ActiveSet(reps: (set['reps'] as num).toInt(), weight: (set['weight'] as num).toDouble(), type: type, rpe: rpe));
+        exercise.sets.add(ActiveSet(
+          reps: (set['reps'] as num).toInt(),
+          weight: (set['weight'] as num).toDouble(),
+          type: type,
+          rpe: rpe,
+          note: cleanSetNote(set['note'] is String ? set['note'] as String : null),
+        ));
       }
     }
     exercises.add(exercise);

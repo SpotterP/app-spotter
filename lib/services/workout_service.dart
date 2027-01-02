@@ -164,7 +164,10 @@ class WorkoutService {
           for (final e in sent)
             {
               'exercise': e.exercise.id,
-              'sets': [for (final s in e.sets) {'reps': s.reps, 'weight': s.weight, 'type': s.type, if (s.rpe != null) 'rpe': s.rpe}],
+              'sets': [
+                for (final s in e.sets)
+                  {'reps': s.reps, 'weight': s.weight, 'type': s.type, if (s.rpe != null) 'rpe': s.rpe, if (s.note != null) 'note': s.note},
+              ],
               if (e.supersetGroup != null) 'supersetGroup': e.supersetGroup,
               if (e.height != null) 'height': e.height,
             },

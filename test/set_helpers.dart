@@ -3,6 +3,7 @@
 import 'package:app_spotter/models/progress.dart';
 import 'package:app_spotter/models/training.dart';
 import 'package:app_spotter/models/training_draft.dart';
+import 'package:app_spotter/models/user.dart';
 import 'package:app_spotter/providers/auth_provider.dart';
 import 'package:app_spotter/screens/training_session_screen.dart';
 import 'package:app_spotter/services/rest_alert.dart';
@@ -25,7 +26,7 @@ void useAvailableRestAlert() {
 
 // Abre el entreno con estos ejercicios, como al continuar un borrador. Con last, el primero
 // tiene esas series como las de la última vez
-Future<void> openSession(WidgetTester tester, List<ActiveExercise> exercises, {List<SessionSet>? last, Size size = const Size(400, 900)}) async {
+Future<void> openSession(WidgetTester tester, List<ActiveExercise> exercises, {List<SessionSet>? last, Size size = const Size(400, 900), User? user}) async {
   SharedPreferences.setMockInitialValues({});
   FlutterSecureStorage.setMockInitialValues({});
   tester.view.physicalSize = size;
@@ -52,6 +53,8 @@ Future<void> openSession(WidgetTester tester, List<ActiveExercise> exercises, {L
   );
   auth.token = 'token';
   auth.refreshToken = 'refresh';
+  // Con usuario, lo apuntado se guarda en el móvil como borrador (sin usuario no hay a nombre de quién)
+  auth.user = user;
 
   await tester.pumpWidget(
     ChangeNotifierProvider<AuthProvider>.value(

@@ -11,24 +11,28 @@ class SetRow {
   final TextEditingController reps;
   String type;
   int? rpe;
+  // Nota de la serie: es donde acaba lo que se dicta desde el reloj
+  String? note;
   ActiveSet? saved;
 
   SetRow({this.saved})
       : weight = TextEditingController(text: saved == null ? '' : kilos(saved.weight)),
         reps = TextEditingController(text: saved?.reps.toString() ?? ''),
         type = saved?.type ?? 'NORMAL',
-        rpe = saved?.rpe;
+        rpe = saved?.rpe,
+        note = saved?.note;
 
   SetRow.from(TableRowData data)
       : weight = TextEditingController(text: data.weight),
         reps = TextEditingController(text: data.reps),
         type = data.type,
         rpe = data.rpe,
+        note = data.note,
         saved = data.saved;
 
   bool get done => saved != null;
 
-  TableRowData get data => (weight: weight.text, reps: reps.text, type: type, rpe: rpe, saved: saved);
+  TableRowData get data => (weight: weight.text, reps: reps.text, type: type, rpe: rpe, note: note, saved: saved);
 
   void dispose() {
     weight.dispose();
@@ -130,7 +134,7 @@ class SetRows {
     final weight = this.weight(i);
     final reps = this.reps(i);
     if (weight == null || reps == null) return null;
-    return ActiveSet(reps: reps, weight: weight, type: rows[i].type, rpe: rows[i].rpe);
+    return ActiveSet(reps: reps, weight: weight, type: rows[i].type, rpe: rows[i].rpe, note: cleanSetNote(rows[i].note));
   }
 
   // Marca la serie. Es false si le falta un dato
@@ -189,7 +193,7 @@ class SetRows {
   void _retag(int i) {
     final row = rows[i];
     final saved = row.saved;
-    if (saved != null) row.saved = ActiveSet(reps: saved.reps, weight: saved.weight, type: row.type, rpe: row.rpe);
+    if (saved != null) row.saved = ActiveSet(reps: saved.reps, weight: saved.weight, type: row.type, rpe: row.rpe, note: saved.note);
     _sync();
   }
 

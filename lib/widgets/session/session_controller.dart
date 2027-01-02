@@ -9,8 +9,10 @@ import '../../models/training.dart';
 import '../../models/workout.dart';
 import '../../services/home_widget_service.dart';
 import '../../services/rest_timer.dart';
+import '../../services/watch_link.dart';
 import '../../services/workout_lock_screen.dart';
 import '../../utils/equipment.dart';
+import '../../utils/weight_load.dart';
 import '../load/load_memory.dart';
 import '../numeric_keypad.dart';
 import 'session_rows.dart';
@@ -24,6 +26,13 @@ class SessionController extends ChangeNotifier {
     _restState = restTimer.state;
     // El descanso avisa cada 250 ms: solo se publica en la pantalla de bloqueo si cambia de verdad algo
     restTimer.addListener(_onRestTimerChanged);
+    // Lo que apunta el reloj (Wear OS o Apple Watch) entra por el mismo camino que lo apuntado en el móvil
+    watch = WatchBridge(
+      exercises: exercises,
+      routineName: () => routineName,
+      onSetDone: markFromWatch,
+    );
+    unawaited(watch.listen());
     memory.load().then((_) => _notify());
     publishLock();
   }
@@ -40,6 +49,8 @@ class SessionController extends ChangeNotifier {
 
   // Las filas de series de cada ejercicio
   final SessionRows rows = SessionRows();
+  // El puente con el reloj: publica el ejercicio y la serie que tocan y apunta lo que llega del reloj
+  late final WatchBridge watch;
   // La barra y los discos puestos en cada ejercicio
   final LoadMemory memory = LoadMemory();
   // Última altura anotada para la máquina de cada ejercicio
@@ -162,6 +173,24 @@ class SessionController extends ChangeNotifier {
     changed();
   }
 
+  // Apunta la serie que manda el reloj por el mismo camino que marcarla en el móvil: la escribe en la
+  // fila que toca, con su RPE y su nota, y la marca (el descanso arranca igual). Es false si le falta un dato
+  bool markFromWatch(ActiveExercise exercise, ActiveSet set) {
+    final table = rows.of(exercise);
+    // Si el ejercicio ya tiene todas sus series hechas, la serie del reloj es una más
+    if (table.firstPending < 0) table.add();
+
+    final index = table.firstPending;
+    if (index < 0) return false;
+
+    final row = table.rows[index];
+    row.weight.text = kilos(set.weight);
+    row.reps.text = '${set.reps}';
+    row.rpe = set.rpe ?? row.rpe;
+    row.note = set.note ?? row.note;
+    return mark((rows: table, index: index));
+  }
+
   // Quita un ejercicio sin perder los demás ni cerrar el entreno. Devuelve cómo deshacerlo
   VoidCallback removeExercise(ActiveExercise exercise) {
     hideKeypad();
@@ -250,6 +279,13 @@ class SessionController extends ChangeNotifier {
 
   // Publica el ejercicio, la serie y el descanso en la pantalla de bloqueo (o lo quita si no hay ejercicios)
   void publishLock() {
+    // El reloj se actualiza con el mismo estado: enseña el mismo ejercicio, la misma serie y el mismo descanso
+    unawaited(watch.publish(watch.snapshot(
+      restState: restTimer.state,
+      restEndsAt: restTimer.endsAt,
+      restTotal: restTimer.duration,
+      restRemaining: restTimer.remaining,
+    )));
     if (_lockCleared) return;
 
     final state = buildWorkoutLockState(
@@ -281,6 +317,7 @@ class SessionController extends ChangeNotifier {
     _lockState = null;
     _lockCleared = true;
     unawaited(WorkoutLockScreen.clear());
+    unawaited(watch.clear());
     unawaited(_publishHomePlanned());
   }
 
@@ -296,6 +333,8 @@ class SessionController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    // El reloj deja de apuntar series en este entreno: la pantalla ya no está
+    watch.dispose();
     restTimer.removeListener(_onRestTimerChanged);
     rows.dispose();
     super.dispose();
