@@ -1,0 +1,30 @@
+# Comprobación temporal de la app del reloj: compila el proyecto de iOS en macOS, que es lo único
+# que valida el target de watchOS. Se borra antes de que el PR salga de draft.
+name: iOS watch check
+
+on:
+  push:
+    paths:
+      - 'ios/**'
+      - '.github/workflows/ios-watch-check.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    name: Build iOS (unsigned)
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Build iOS against a fake API, unsigned
+        run: flutter build ios --release --no-codesign --dart-define=API_URL=https://api.example.com
+      - name: Ver que el reloj va dentro de la app
+        run: ls -R build/ios/iphoneos/Runner.app/Watch || true
