@@ -64,17 +64,13 @@ cd android && ./gradlew :wear:assembleDebug   # build/wear/outputs/apk/debug/wea
 
 Lo que apunta el reloj sin el móvil cerca se queda guardado en el reloj y se envía al recuperar la conexión; el id de cada serie evita que se apunte dos veces. El micrófono solo sale en los relojes que saben dictar (si el sistema no tiene reconocimiento de voz, la serie se guarda sin nota).
 
-## Entrenar desde el Apple Watch (a falta del target de Xcode)
+## Entrenar desde el Apple Watch
 
-El lado del móvil está hecho y compila con el target `Runner`: `AppDelegate.swift` atiende el canal `spotter/watch`, publica el entreno en curso en el contexto de `WatchConnectivity` y apunta las series que llegan del reloj. Lo que apunta el reloj viaja como transferencia pendiente, así que `WatchConnectivity` lo guarda y lo reintenta cuando el móvil vuelve a estar cerca; el id de cada serie evita que se apunte dos veces.
+La app del reloj está en `ios/SpotterWatch/` (SwiftUI + `WatchConnectivity`) y ya tiene su target en `ios/Runner.xcodeproj` (producto `SpotterWatch`, con la fase *Embed Watch Content* en `Runner`): se compila con el proyecto, sin abrir Xcode. Enseña el ejercicio que toca, la serie, el descanso y el siguiente ejercicio, cuenta las repeticiones con un toque y apunta el esfuerzo y una nota corta (el teclado del reloj deja dictarla si el sistema lo permite).
 
-La app del reloj está en `ios/SpotterWatch/` (SwiftUI + `WatchConnectivity`, las mismas pantallas que en Wear OS). **Falta registrarla como target en Xcode**, que no se puede hacer sin macOS:
+El móvil sigue siendo el único que guarda: `AppDelegate.swift` atiende el canal `spotter/watch`, publica el entreno en curso en el contexto de `WatchConnectivity` y apunta las series que llegan del reloj. Las series viajan como transferencia pendiente, así que `WatchConnectivity` las guarda y las reintenta cuando el móvil vuelve a estar cerca; el id de cada serie evita apuntarla dos veces.
 
-1. Abrir `ios/Runner.xcworkspace` en Xcode.
-2. *File > New > Target > watchOS > App*, nombre `SpotterWatch`, sin tests, y desmarcar la opción de app independiente (va con el móvil).
-3. Sustituir los archivos que crea Xcode por los de `ios/SpotterWatch/` (`SpotterWatchApp`, `WatchLink`, `WatchWorkout`, `WatchScreens` e `Info.plist`).
-4. En el `Info.plist` del reloj tienen que quedar `WKApplication = true` y `WKCompanionAppBundleIdentifier = com.example.eaSeminari9Flutter`.
-5. En el target `Runner`, comprobar que queda la fase **Embed Watch Content** con el producto de `SpotterWatch`.
+Con app de reloj, `flutter build ios --simulator` pide un simulador concreto (`-d <udid>`); el workflow de release ya lo elige solo.
 
 ## Cómo arrancarlo
 
