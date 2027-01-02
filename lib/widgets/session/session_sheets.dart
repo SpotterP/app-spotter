@@ -71,10 +71,10 @@ Future<({ActiveExercise? exercise, bool add})?> showExercisesSheet(
   );
 }
 
-enum ExerciseOption { howTo, add, remove }
+enum ExerciseOption { howTo, replace, add, remove }
 
 // Lo que se puede hacer con el ejercicio que se está viendo: su descanso, cómo se hace, la altura
-// de la máquina, añadir otro o quitarlo
+// de la máquina, sustituirlo, añadir otro o quitarlo
 Future<ExerciseOption?> showOptionsSheet(
   BuildContext context, {
   required ActiveExercise exercise,
@@ -104,6 +104,7 @@ Future<ExerciseOption?> showOptionsSheet(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   KitRow(leading: const Icon(Icons.play_arrow_rounded), title: 'Ver cómo se hace', onTap: () => pop(ExerciseOption.howTo)),
+                  KitRow(leading: const Icon(Icons.swap_horiz_rounded), title: 'Sustituir ejercicio', onTap: () => pop(ExerciseOption.replace)),
                   KitRow(leading: const Icon(Icons.add), title: 'Añadir otro ejercicio', onTap: () => pop(ExerciseOption.add)),
                   _RemoveRow(onTap: () => pop(ExerciseOption.remove)),
                 ],

@@ -162,6 +162,34 @@ class SessionController extends ChangeNotifier {
     changed();
   }
 
+  // Cambia un ejercicio por otro del catálogo, en el mismo sitio y con las series previstas del anterior.
+  // Devuelve cómo deshacerlo
+  VoidCallback replaceExercise(ActiveExercise current, Exercise replacement) {
+    hideKeypad();
+    final index = exercises.indexOf(current);
+    if (index < 0) return () {};
+
+    final next = ActiveExercise(
+      exercise: replacement,
+      plannedSets: current.plannedSets,
+      plannedReps: current.plannedReps,
+      supersetGroup: current.supersetGroup,
+    );
+    exercises[index] = next;
+    _selected = next;
+    editing = false;
+    if (target == null) restTimer.cancel();
+    changed();
+    return () {
+      final now = exercises.indexOf(next);
+      if (now < 0) return;
+      exercises[now] = current;
+      _selected = current;
+      editing = false;
+      changed();
+    };
+  }
+
   // Quita un ejercicio sin perder los demás ni cerrar el entreno. Devuelve cómo deshacerlo
   VoidCallback removeExercise(ActiveExercise exercise) {
     hideKeypad();
