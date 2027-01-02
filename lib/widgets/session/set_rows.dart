@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../models/progress.dart';
 import '../../models/training.dart';
 import '../../utils/equipment.dart';
+import '../../utils/warmup.dart';
 import '../../utils/weight_load.dart';
 
 // Una fila de series: lo escrito en sus casillas, el tipo y, si ya está hecha, la serie
@@ -18,6 +19,13 @@ class SetRow {
         reps = TextEditingController(text: saved?.reps.toString() ?? ''),
         type = saved?.type ?? 'NORMAL',
         rpe = saved?.rpe;
+
+  // Una fila vacía con el peso ya puesto: la del calentamiento que propone la app. Las repeticiones
+  // se quedan sin escribir y salen en gris, como en cualquier fila nueva
+  SetRow.blank({String weight = '', this.type = 'NORMAL'})
+      : weight = TextEditingController(text: weight),
+        reps = TextEditingController(),
+        saved = null;
 
   SetRow.from(TableRowData data)
       : weight = TextEditingController(text: data.weight),
@@ -199,6 +207,38 @@ class SetRows {
     _planned();
   }
 
+  // Series de calentamiento que ya tiene: las haya propuesto la app o las haya puesto Marta a mano
+  bool get hasWarmup => rows.any((row) => row.type == 'WARMUP');
+
+  // El peso de la primera serie de trabajo, que es de donde salen las dos del calentamiento.
+  // Es null si aún no tiene peso (ni escrito ni el de la última vez)
+  double? get workingWeight {
+    final i = rows.indexWhere((row) => row.type != 'WARMUP');
+    return i < 0 ? null : weight(i);
+  }
+
+  // Si se le puede proponer calentamiento: hay peso de trabajo y no lo tiene ya
+  bool get canAddWarmup {
+    if (hasWarmup) return false;
+    final working = workingWeight;
+    return working != null && working > 0;
+  }
+
+  // Los pesos que pondría el calentamiento ahora mismo. Vacío si no se puede proponer
+  List<double> get warmupPreview => canAddWarmup ? warmupWeights(workingWeight!) : const [];
+
+  // Pone delante las dos series de calentamiento que propone la app y devuelve sus pesos
+  // (vacío si no se puede). Las series de trabajo no cambian
+  List<double> addWarmup() {
+    if (!canAddWarmup) return const [];
+    final weights = warmupWeights(workingWeight!);
+    for (var i = 0; i < weights.length; i++) {
+      rows.insert(i, SetRow.blank(weight: kilos(weights[i]), type: 'WARMUP'));
+    }
+    _planned();
+    return weights;
+  }
+
   // Quita una fila y devuelve cómo estaba, para poder deshacerlo
   TableRowData removeAt(int i) {
     final row = rows.removeAt(i);
@@ -214,7 +254,8 @@ class SetRows {
   }
 
   void _planned() {
-    if (exercise.plannedSets != null) exercise.plannedSets = rows.length;
+    // Las previstas son las de trabajo: el calentamiento no cambia lo que toca hacer
+    if (exercise.plannedSets != null) exercise.plannedSets = rows.where((row) => row.type != 'WARMUP').length;
     _sync();
   }
 

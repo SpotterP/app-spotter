@@ -40,8 +40,8 @@ class TrainingDraft {
     );
   }
 
-  // Series apuntadas en todo el borrador
-  int get doneSets => exercises.fold(0, (sum, e) => sum + e.sets.length);
+  // Series de trabajo apuntadas en todo el borrador: el calentamiento no cuenta
+  int get doneSets => exercises.fold(0, (sum, e) => sum + e.workingSets);
 }
 
 // Los ejercicios con sus series, para guardarlos en el móvil

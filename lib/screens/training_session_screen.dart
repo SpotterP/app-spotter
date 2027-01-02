@@ -18,6 +18,7 @@ import '../services/rest_timer.dart';
 import '../services/training_draft_store.dart';
 import '../services/usage_tracker.dart';
 import '../services/workout_service.dart';
+import '../utils/weight_load.dart';
 import '../widgets/chrome_scaffold.dart';
 import '../widgets/exercise_media.dart';
 import '../widgets/kit/kit.dart';
@@ -309,6 +310,15 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
     if (chosen != null) _session.addExercise(chosen);
   }
 
+  // Pone las dos series de calentamiento que propone la app: la mitad y el 70 % de la primera
+  // serie de trabajo. Solo salen mientras el ejercicio no tenga ya calentamiento
+  void _addWarmup(SetRows rows) {
+    final weights = _session.addWarmup(rows);
+    if (weights.isEmpty) return;
+    _notice('Calentamiento: ${kilos(weights.first)} y ${kilos(weights.last)} kg');
+    _showTarget();
+  }
+
   // Abre el selector y cambia el ejercicio por el elegido, en el mismo sitio de la lista
   Future<void> _replaceExercise(ActiveExercise current) async {
     _session.hideKeypad();
@@ -523,6 +533,7 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
                     onToggle: _toggle,
                     onDelete: _delete,
                     onAddExercise: _addExercise,
+                    onAddWarmup: _addWarmup,
                   ),
                 ),
                 if (viewed != null)
